@@ -1,0 +1,39 @@
+{
+  "id": "nasa-tp-2862-short-calorimeter-throat-hg",
+  "what": "Gas-side throat heat-transfer coefficient h_g: MadPhy's Bartz (SP-125 eqs. 4-13, 4-14 with CEA chamber properties) versus NASA TP-2862 Fig. 10, LOX/RP-1, short water-cooled calorimeter, uniform-mixture-ratio injector, 4.32 MPa",
+  "citation": {
+    "key": "nasa-tp-2862",
+    "authors": "Masters, P. A.; Armstrong, E. S.; Price, H. G.",
+    "title": "High-Pressure Calorimeter Chamber Tests for Liquid Oxygen/Kerosene (LOX/RP-1) Rocket Combustion",
+    "year": 1988,
+    "publisher": "NASA TP-2862",
+    "locator": "p. 5 and Fig. 2 (geometry); Fig. 10, p. 11 (h_g); Summary of Results",
+    "url": "https://ntrs.nasa.gov/citations/19890006608"
+  },
+  "conditions": {
+    "chamber_pressure_mpa": 4.32,
+    "throat_diameter_cm": 6.59,
+    "fuel": "RP-1",
+    "oxidizer": "O2(L)",
+    "fuel_temperature_k": 298.15,
+    "oxidizer_temperature_k": 90.17
+  },
+  "assumptions": [
+    "RP-1 'ambient temperature' (p. 6) taken as 298.15 K; LOX at its normal boiling point 90.17 K",
+    "throat radius of curvature not given in TP-2862: shown for R/r_t = 1 and 2",
+    "gas-side wall temperature not reported: sigma evaluated for T_wg = 500 K and 1000 K (assumed span for a water-cooled copper wall)",
+    "published values are the paper's best-fit lines in Fig. 10, read from plot (about +/-0.03 W/(cm^2 K)); individual points scatter about +/-0.4 around them",
+    "the soot-free line is itself calculated by TP-2862 from the measured soot-coated data with an empirical deposit resistance (eq. 10)"
+  ],
+  "published_hg_w_cm2k": {
+    "note": "read from plot, Fig. 10 best-fit lines: soot-free 1.52 at O/F 2.0 to 2.70 at 3.2; soot-coated 1.00 at 2.0 to 1.554 at 3.2",
+    "mixture_ratio": [2.4, 2.6, 2.8, 3.0],
+    "soot_free": [1.913, 2.110, 2.307, 2.503],
+    "soot_coated": [1.185, 1.277, 1.369, 1.462]
+  },
+  "achieved": {
+    "note": "Bartz band (min, max over R/r_t and T_wg) divided by the published value; regression values, re-derive if the model changes",
+    "vs_soot_free": [[0.691, 0.805], [0.616, 0.717], [0.556, 0.646], [0.506, 0.588]],
+    "vs_soot_coated": [[1.116, 1.300], [1.018, 1.185], [0.936, 1.089], [0.866, 1.007]]
+  }
+}

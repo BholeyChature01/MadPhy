@@ -333,9 +333,11 @@ def design_cooling(d: Design, cooling: Cooling | None, cea_args: dict[str, Any])
         *([f"cooling: {coolant.stand_in}"] if coolant.stand_in else []),
         *(
             [
-                "cooling: LOX/RP-1 carbon deposits can lower the gas-side coefficient by about "
-                "40 % (NASA TP-2862, Summary of Results 3); not modelled, so wall temperatures "
-                "are high on that account"
+                "cooling: LOX/RP-1 carbon deposits lower the gas-side coefficient by about 40 % "
+                "(NASA TP-2862, Summary of Results 3) and are not modelled. Benchmark "
+                "(benchmarks/cooling/tp2862_short.json): Bartz throat h_g is 0.51-0.81 x "
+                "TP-2862's soot-free values and 0.87-1.30 x its measured soot-coated values, so "
+                "a clean wall would run hotter than predicted"
             ]
             if cea_args["fuel"] == "RP-1"
             else []

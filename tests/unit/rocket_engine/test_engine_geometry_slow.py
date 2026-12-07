@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 import pytest
@@ -19,7 +20,12 @@ EXAMPLES = Path(__file__).resolve().parents[3] / "examples"
 )
 def test_cadquery_engine_solid(tmp_path: Path, example: str, genus: list[int]) -> None:
     pytest.importorskip("cadquery")
-    run = run_design(EXAMPLES / example / "spec.json", tmp_path)
+    data = json.loads((EXAMPLES / example / "spec.json").read_text(encoding="utf-8"))
+    # Geometry is built only for passing designs; drop the honestly failing structure section.
+    data["nozzle"].get("cooling", {}).pop("structure", None)
+    spec = tmp_path / "spec.json"
+    spec.write_text(json.dumps(data), encoding="utf-8")
+    run = run_design(spec, tmp_path / "runs")
     settings = GeometrySettings(kernel="cadquery", fallback_to_cadquery=False)
     res = build_run_geometry(run.run_dir, settings, log=lambda _: None)
     mc = res.summary["mesh_check"]

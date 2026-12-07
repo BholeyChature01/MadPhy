@@ -74,6 +74,7 @@ def test_tank_limit_check_trips() -> None:
 def test_feed_without_injector_is_not_computed() -> None:
     data = json.loads((EXAMPLES / "methalox_5kN_bell" / "spec.json").read_text(encoding="utf-8"))
     data["feed"] = FEED
+    del data["injector"]
     d = PLUGIN.design(RocketEngineSpec.model_validate(data))
     assert isinstance(d.card["feed"], NotComputed)
     assert _status(d) == CheckStatus.NOT_APPLICABLE

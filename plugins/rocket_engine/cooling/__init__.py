@@ -336,8 +336,8 @@ def design_cooling(d: Design, cooling: Cooling | None, cea_args: dict[str, Any])
         "throat curvature ratio",
         "cooling: Dittus-Boelter near the coolant's pseudo-critical temperature (supercritical "
         "pressure) is low confidence; coking and decomposition are not modelled",
-        "cooling: injector pressure drop not modelled until Phase 5; the outlet-pressure check "
-        "only requires p_out > p_c",
+        "cooling: the outlet-pressure check only requires p_out > p_c; with an injector "
+        "section, fuel_injection_pressure_available also covers the injector pressure drop",
         *([f"cooling: {coolant.stand_in}"] if coolant.stand_in else []),
         *(
             [

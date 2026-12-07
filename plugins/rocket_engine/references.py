@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from madphy.core.provenance import Citation
 
-__all__ = ["NACA_1135", "RP_1311_P1", "RP_1311_P2", "TP_2002_211556"]
+__all__ = ["ALDO_ARGROW_1994", "NACA_1135", "RP_1311_P1", "RP_1311_P2", "TP_2002_211556"]
 
 NACA_1135 = Citation(
     key="naca-1135",
@@ -46,4 +46,13 @@ TP_2002_211556 = Citation(
     year=2002,
     publisher="NASA TP-2002-211556",
     url="https://ntrs.nasa.gov/citations/20020085330",
+)
+
+ALDO_ARGROW_1994 = Citation(
+    key="aldo-argrow-1994",
+    authors="Aldo, A. C.; Argrow, B. M.",
+    title="Supersonic Minimum Length Nozzle Design for Dense Gases",
+    year=1994,
+    publisher="NASA NTRS 19940019183 (N94-23656), pp. 329-342",
+    url="https://ntrs.nasa.gov/citations/19940019183",
 )

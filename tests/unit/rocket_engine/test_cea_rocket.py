@@ -77,3 +77,18 @@ def test_transport_does_not_disturb_frozen_performance() -> None:
     c.CHAMBER_VISCOSITY(**CHAMBER)
     fr = c.VACUUM_SPECIFIC_IMPULSE.at_exit_pressure(**{**KEROLOX, "chemistry": "frozen_throat"})
     assert fr.m_as("m/s") > 2000
+
+
+def test_injector_end_pressure_exceeds_stagnation_and_tends_to_it() -> None:
+    pc = CHAMBER["chamber_pressure"].m_as("bar")
+    narrow = c.INJECTOR_END_PRESSURE(**CHAMBER, contraction_ratio=Q_(1.6, "")).m_as("bar")
+    wide = c.INJECTOR_END_PRESSURE(**CHAMBER, contraction_ratio=Q_(20.0, "")).m_as("bar")
+    # Rayleigh loss in a finite-area combustor: injector pressure above nozzle stagnation,
+    # shrinking towards it as the chamber gets wider (RP-1311 FAC).
+    assert narrow > wide > pc
+    assert wide / pc - 1 < 0.01 < narrow / pc - 1 < 0.2
+
+
+def test_injector_end_pressure_rejects_contraction_ratio_at_or_below_one() -> None:
+    with pytest.raises(ValueError, match="contraction"):
+        c.INJECTOR_END_PRESSURE(**CHAMBER, contraction_ratio=Q_(1.0, ""))

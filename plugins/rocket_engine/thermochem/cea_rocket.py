@@ -18,6 +18,7 @@ from functools import lru_cache
 from typing import Any
 
 import numpy as np
+from scipy.optimize import brentq
 
 from madphy.core.errors import MadPhyError
 from madphy.core.provenance import Fidelity, ModelFunction, Source, model
@@ -36,6 +37,7 @@ __all__ = [
     "CHEMISTRY",
     "EXIT_MACH",
     "EXIT_PRESSURE",
+    "INJECTOR_END_PRESSURE",
     "THROAT_GAMMA",
     "VACUUM_SPECIFIC_IMPULSE",
     "CeaOutput",
@@ -277,3 +279,86 @@ CHAMBER_CP_FROZEN = _transport_model(
 CHAMBER_PRANDTL_FROZEN = _transport_model(
     2, "chamber_prandtl_frozen", "[]", "", "chamber frozen-composition Prandtl number"
 )
+
+
+def _fac_inf_pressure(
+    fuel: str, oxidizer: str, t_fuel_k: float, t_ox_k: float, of_ratio: float,
+    p_inj_bar: float, contraction_ratio: float,
+) -> float:  # fmt: skip
+    """FAC solve at injector pressure p_inj; returns the 'infinite-area' point pressure, bar.
+
+    cea point order for FAC: 0 injector, 1 infinite-area (RP-1311 Fig. 6.1(a)), 2 combustor end.
+    """
+    try:
+        reac = cea.Mixture([fuel, oxidizer])
+        prod = cea.Mixture([fuel, oxidizer], products_from_reactants=True)
+        solver = cea.RocketSolver(prod, reactants=reac)
+        sol = cea.RocketSolution(solver)
+        weights = reac.of_ratio_to_weights(np.array([0.0, 1.0]), np.array([1.0, 0.0]), of_ratio)
+        hc = reac.calc_property(cea.ENTHALPY, weights, np.array([t_fuel_k, t_ox_k])) / cea.R
+        solver.solve(sol, weights, p_inj_bar, [2.0], hc=hc, iac=False, ac_at=contraction_ratio)
+    except RuntimeError as exc:
+        raise ThermochemistryError(f"CEA FAC failed for {fuel}/{oxidizer}: {exc}") from exc
+    if not sol.converged or not np.isfinite(sol.P[1]):
+        raise ThermochemistryError(f"CEA FAC did not converge for {fuel}/{oxidizer}")
+    return float(sol.P[1])
+
+
+@lru_cache(maxsize=64)
+def _injector_end_pressure(
+    fuel: str, oxidizer: str, t_fuel_k: float, t_ox_k: float, of_ratio: float,
+    pc_bar: float, contraction_ratio: float,
+) -> float:  # fmt: skip
+    """Injector-face pressure (bar) whose FAC infinite-area pressure equals pc_bar."""
+    if contraction_ratio <= 1.0:
+        raise ValueError(f"contraction ratio must be > 1, got {contraction_ratio}")
+    args = (fuel, oxidizer, t_fuel_k, t_ox_k, of_ratio)
+
+    def residual(p_inj: float) -> float:
+        return _fac_inf_pressure(*args, p_inj, contraction_ratio) - pc_bar
+
+    # The Rayleigh loss only lowers pressure, so the root lies above pc; brentq raises
+    # loudly if 2x pc does not bracket it.
+    return float(brentq(residual, pc_bar, 2.0 * pc_bar, xtol=1e-9 * pc_bar))
+
+
+@model(
+    source=Source.from_library(
+        "cea",
+        function="RocketSolver(iac=False, ac_at): finite-area combustor, injector-face pressure",
+        citations=(
+            RP_1311_P1.model_copy(update={"locator": "ch. 6, Fig. 6.1 and sec. 6.4 (FAC)"}),
+            TP_2002_211556,
+        ),
+    ),
+    fidelity=Fidelity.L1,
+    inputs={**_COMMON_INPUTS, "contraction_ratio": "[]"},
+    options=("fuel", "oxidizer"),
+    output="[pressure]",
+    assumptions=(
+        "finite-area combustor (FAC): 1D, adiabatic, equilibrium; the Rayleigh (heat-addition) "
+        "pressure loss between injector face and combustor end",
+        "spec chamber pressure = the FAC infinite-area point (nozzle stagnation, used for c*); "
+        "performance stays on the IAC model at that pressure",
+    ),
+)
+def injector_end_pressure(
+    fuel_temperature: Quantity,
+    oxidizer_temperature: Quantity,
+    mixture_ratio: Quantity,
+    chamber_pressure: Quantity,
+    contraction_ratio: Quantity,
+    fuel: str,
+    oxidizer: str,
+) -> Quantity:
+    """(p_c)_i of SP-125 eq. (4-44): pressure at the injector face for a finite chamber."""
+    return Q_(
+        _injector_end_pressure(
+            fuel, oxidizer, _f(fuel_temperature, "K"), _f(oxidizer_temperature, "K"),
+            _f(mixture_ratio, ""), _f(chamber_pressure, "bar"), _f(contraction_ratio, ""),
+        ),
+        "bar",
+    )  # fmt: skip
+
+
+INJECTOR_END_PRESSURE = injector_end_pressure

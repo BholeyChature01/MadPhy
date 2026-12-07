@@ -45,9 +45,12 @@ class BenchmarkCase(BaseModel):
 
 
 def load_cases(root: Path = CASES_DIR) -> list[tuple[Path, BenchmarkCase]]:
-    """All case files under ``root/<nozzle_type>/*.json``, validated, sorted by path."""
+    """All case files under ``root/<nozzle_type>/*.json``, validated, sorted by path.
+
+    ``cooling/`` holds correlation-level cases with their own format and test.
+    """
     out = []
-    for path in sorted(root.glob("*/*.json")):
+    for path in sorted(p for p in root.glob("*/*.json") if p.parent.name != "cooling"):
         case = BenchmarkCase.model_validate(json.loads(path.read_text(encoding="utf-8")))
         if case.nozzle_type != path.parent.name:
             raise ValueError(f"{path}: nozzle_type {case.nozzle_type!r} is in the wrong folder")

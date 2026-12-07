@@ -181,7 +181,6 @@ def main(argv: list[str] | None = None) -> int:
                     cmd.append("nostl")
                 m = _run(cmd, RUNS / rid, args.reuse)
                 log(f"done  {rid}: ok={m.get('ok')} build={m.get('build_s')} err={m.get('error')}")
-                filled = m.get("kernel_volume_voids_filled")
                 row = {
                     "kernel": "picogk",
                     "variant": v,
@@ -195,11 +194,6 @@ def main(argv: list[str] | None = None) -> int:
                     "n_triangles": m.get("n_triangles"),
                     "stl_bytes": m.get("stl_bytes") or m.get("stl_bytes_predicted"),
                     "stl_export_s": m.get("stl_export_s"),
-                    "kernel_volume_voids_filled_err_pct": (
-                        100 * (filled - (ref_solid + ref_cavity)) / (ref_solid + ref_cavity)
-                        if filled
-                        else None
-                    ),
                 }
                 if m.get("stl_path"):
                     log(f"check {rid}")

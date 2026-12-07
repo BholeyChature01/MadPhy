@@ -38,22 +38,30 @@ static class Prog
             float pad = 2f * voxel + 1f;
             var bodyBox = new BBox3(new Vector3(g.XMin - pad, -g.RMax - pad, -g.RMax - pad),
                                     new Vector3(g.XMax + pad, g.RMax + pad, g.RMax + pad));
-            using Voxels body = new(lib, new BandImplicit(g), bodyBox);
+            // Explicit Dispose (not `using`) frees each voxel field as soon as it is no longer needed.
+            Stage("body");
+            Voxels body = new(lib, new BandImplicit(g), bodyBox);
             metrics["body_s"] = sw.Elapsed.TotalSeconds;
 
             sw.Restart();
+            Stage("cavity");
             float rc = g.RCavityMax + pad;
             var cavBox = new BBox3(new Vector3(g.XChStart - pad, -rc, -rc),
                                    new Vector3(g.XMan1 + pad, rc, rc));
-            using Voxels cavity = new(lib, new CavityImplicit(g), cavBox);
+            Voxels cavity = new(lib, new CavityImplicit(g), cavBox);
             metrics["cavity_s"] = sw.Elapsed.TotalSeconds;
 
             sw.Restart();
+            Stage("boolean");
             body.BoolSubtract(cavity);
+            cavity.Dispose();
             metrics["boolean_s"] = sw.Elapsed.TotalSeconds;
+            metrics["voxels_mem_mb"] = lib.nVoxelsMemUsage() / 1048576.0;
 
             sw.Restart();
+            Stage("mesh");
             using Mesh msh = new(body);
+            body.Dispose();
             metrics["mesh_s"] = sw.Elapsed.TotalSeconds;
             metrics["n_triangles"] = msh.nTriangleCount();
 
@@ -62,20 +70,16 @@ static class Prog
             if (!(args.Length > 3 && args[3] == "nostl"))
             {
                 sw.Restart();
+                Stage("stl");
                 string stl = Path.Combine(outDir, "part.stl");
                 msh.SaveToStlFile(stl);
                 metrics["stl_export_s"] = sw.Elapsed.TotalSeconds;
                 metrics["stl_path"] = stl;
                 metrics["stl_bytes"] = new FileInfo(stl).Length;
             }
-
-            sw.Restart();
-            // NB: CalculateProperties re-voxelizes from the mesh, which fills enclosed voids,
-            // so this is the volume *without* the internal cavity (finding for ADR-0003).
-            body.CalculateProperties(out float vol, out BBox3 _);
-            metrics["kernel_volume_voids_filled"] = vol;
-            metrics["volume_s"] = sw.Elapsed.TotalSeconds;
-            metrics["voxels_mem_mb"] = lib.nVoxelsMemUsage() / 1048576.0;
+            // CalculateProperties is not used: it re-meshes and re-voxelizes the whole part
+            // (doubling peak memory) and fills enclosed voids, so its volume omits the cavity.
+            // Volumes come from meshcheck.py instead.
             metrics["build_s"] = (double)metrics["body_s"]! + (double)metrics["cavity_s"]! + (double)metrics["boolean_s"]!;
             metrics["ok"] = true;
         }
@@ -87,6 +91,9 @@ static class Prog
         }
         return Finish(metrics, outDir);
     }
+
+    // Progress marker on stderr, so a native out-of-memory crash still shows the last stage.
+    static void Stage(string name) => Console.Error.WriteLine($"stage: {name} (working set {Environment.WorkingSet / 1048576} MB)");
 
     static int Finish(Dictionary<string, object?> m, string outDir)
     {

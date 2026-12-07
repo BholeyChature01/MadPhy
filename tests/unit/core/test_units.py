@@ -195,3 +195,9 @@ def test_dict_round_trip_property(value: float, unit: str) -> None:
     back = quantity_from_dict(quantity_to_dict(q))
     assert back.units == q.units
     assert back.magnitude == q.magnitude
+
+
+def test_integer_magnitudes_are_normalized_to_float() -> None:
+    m = _PressureModel(p={"value": 7, "unit": "MPa"})  # type: ignore[arg-type]
+    assert isinstance(m.p.magnitude, float)
+    assert _PressureModel(p="7 MPa").p.magnitude.__class__ is float  # type: ignore[arg-type]

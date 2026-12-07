@@ -103,6 +103,14 @@ def magnitude_in(q: Quantity, unit: str) -> float:
     return float(q.to(unit).magnitude)
 
 
+def _as_float(q: Quantity) -> Quantity:
+    """Normalize integer magnitudes to float, so ``7 MPa`` and ``7.0 MPa`` serialize alike."""
+    mag = q.magnitude
+    if isinstance(mag, int) and not isinstance(mag, bool):
+        return Q_(float(mag), q.units)
+    return q
+
+
 def quantity_to_dict(q: Quantity) -> dict[str, Any]:
     """Serialize a scalar quantity as ``{"value": float, "unit": str}`` (long unit names)."""
     return {"value": float(q.magnitude), "unit": str(q.units)}
@@ -163,6 +171,7 @@ class QuantityAnnotation:
                 f"expected a quantity with a unit, e.g. '7 MPa' or "
                 f"{{'value': 7, 'unit': 'MPa'}}; got bare {type(raw).__name__} {raw!r}"
             )
+        q = _as_float(q)
         if self.dimensionality is not None:
             return require_dimensionality(q, self.dimensionality)
         _ensure_finite(q)

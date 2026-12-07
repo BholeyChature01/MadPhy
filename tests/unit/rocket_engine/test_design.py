@@ -123,7 +123,9 @@ def test_example_design_card_is_consistent() -> None:
     assert np.interp(1.0, pa, cf) == pytest.approx(c["thrust_coefficient"].m, rel=1e-9)
     report = run_checks(d, PLUGIN.checks())
     assert report.passed, [r.message for r in report.failures()]
-    assert not report.warnings()
+    # Viscous RP-1 stand-in near the channel inlet is below Dittus-Boelter's Re range: flagged.
+    warned = [r.check_id for r in report.warnings()]
+    assert warned == ["rocket_engine.cooling_correlation_validity"]
 
 
 def test_inconsistent_chamber_inputs_fail_the_cylinder_check() -> None:

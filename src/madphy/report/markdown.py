@@ -135,11 +135,15 @@ def _assumptions_section(design: Design) -> list[str]:
     for a in design.assumptions:
         if a not in seen:
             seen.append(a)
+    by_text: dict[str, list[str]] = {}  # one line per assumption, listing every model using it
     for v in design.graph.values():
         for a in v.provenance.assumptions:
-            item = f"{a} (model `{v.provenance.source.name}`)"
-            if item not in seen:
-                seen.append(item)
+            models = by_text.setdefault(a, [])
+            if v.provenance.source.name not in models:
+                models.append(v.provenance.source.name)
+    for a, models in by_text.items():
+        label = "model" if len(models) == 1 else "models"
+        seen.append(f"{a} ({label} {', '.join(f'`{m}`' for m in models)})")
     return [*lines, *(f"- {a}" for a in seen), ""] if seen else [*lines, "None stated.", ""]
 
 

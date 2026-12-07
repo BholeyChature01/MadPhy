@@ -2,7 +2,7 @@
   "schema_version": "3",
   "domain": "rocket_engine",
   "name": "kerolox-5kN-bell",
-  "description": "Example inputs (including chamber, wall and cowl dimensions), not a recommendation: LOX/RP-1, 5 kN, 20 bar, O/F 2.3, expanded to 1 atm at sea level. L0/L1 ideal performance and an ideal minimum-length bell contour.",
+  "description": "Example inputs (including chamber, wall and cowl dimensions), not a recommendation: LOX/RP-1, 5 kN, 20 bar, O/F 2.3, expanded to 1 atm at sea level. L0/L1 ideal performance, an ideal minimum-length bell contour and a regenerative-cooling march (RP-1 coolant modelled by an n-dodecane stand-in). Cooling inputs (channels, roughness, throat curvature, inlet pressure) and both wall temperature limits are example placeholders, not allowables: set your own.",
   "propellants": {
     "fuel": {
       "name": "RP-1",
@@ -29,6 +29,18 @@
       "contraction_ratio": 4.0,
       "convergent_half_angle": "30 deg"
     },
-    "wall_thickness": "2 mm"
+    "wall_thickness": "2 mm",
+    "cooling": {
+      "material": "cucrzr_lpbf_aged",
+      "channel_count": 90,
+      "channel_height": "0.6 mm",
+      "rib_width": "1.0 mm",
+      "liner_thickness": "1.0 mm",
+      "channel_roughness": "10 um",
+      "throat_curvature_ratio": 1.5,
+      "coolant_inlet_pressure": "60 bar",
+      "hot_wall_temperature_limit": "1000 K",
+      "coolant_wall_temperature_limit": "1000 K"
+    }
   }
 }

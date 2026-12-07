@@ -102,6 +102,8 @@ class SourceKind(StrEnum):
     """A spec field the user left at its schema default (always flagged)."""
     CONSTANT = "constant"
     """A physical constant (must be cited or carry a source note)."""
+    SETTING = "setting"
+    """A numerical setting chosen by the code (an evaluation grid), not physics; has a note."""
     MEASUREMENT = "measurement"
     """Test data (Phase 8; must be cited or carry a source note)."""
 
@@ -124,7 +126,7 @@ class Source(BaseModel):
             raise ValueError(f"EQUATION source {self.name!r} needs at least one citation (§3)")
         if self.kind is SourceKind.LIBRARY and not (self.library and self.library_version):
             raise ValueError(f"LIBRARY source {self.name!r} needs library and library_version")
-        if self.kind in (SourceKind.CONSTANT, SourceKind.MEASUREMENT) and not (
+        if self.kind in (SourceKind.CONSTANT, SourceKind.MEASUREMENT, SourceKind.SETTING) and not (
             self.citations or (self.note and self.note.strip())
         ):
             raise ValueError(f"{self.kind.value} source {self.name!r} needs a citation or note")
@@ -560,6 +562,12 @@ class ProvenanceGraph(BaseModel):
     def constant(self, name: str, quantity: Quantity, *, note: str) -> Value:
         """Record a physical constant with its source note."""
         src = Source(kind=SourceKind.CONSTANT, name=name, note=note)
+        return self.add(Value.create(quantity, source=src, fidelity=None))
+
+    def setting(self, name: str, quantity: Quantity, *, note: str) -> Value:
+        """Record a numerical setting (for example an evaluation grid) with its reason."""
+        quantity = QuantityAnnotation(allow_array=True).validate(quantity)
+        src = Source(kind=SourceKind.SETTING, name=name, note=note)
         return self.add(Value.create(quantity, source=src, fidelity=None))
 
     def evaluate(

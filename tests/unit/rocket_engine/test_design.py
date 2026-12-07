@@ -8,6 +8,7 @@ import re
 from pathlib import Path
 from typing import Any
 
+import numpy as np
 import pytest
 from typer.testing import CliRunner
 
@@ -87,6 +88,12 @@ def test_example_design_card_is_consistent() -> None:
         c["exit_area"].m_as("m^2"), rel=5e-3
     )
     assert 0 < c["throat_wall_angle"].m_as("degree") < 90
+    # C_F curve: vacuum end = Ivac/c*, and it passes through the design point (pa = 1 atm)
+    pa, cf = c["ambient_pressure_grid"].m_as("atm"), c["thrust_coefficient_curve"].m
+    assert pa[0] == 0.0 and cf[0] == pytest.approx(
+        (c["vacuum_specific_impulse"] / c["characteristic_velocity"]).m_as("")
+    )
+    assert np.interp(1.0, pa, cf) == pytest.approx(c["thrust_coefficient"].m, rel=1e-9)
     report = run_checks(d, PLUGIN.checks())
     assert report.passed, [r.message for r in report.failures()]
     assert not report.warnings()

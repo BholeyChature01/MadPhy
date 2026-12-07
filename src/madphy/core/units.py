@@ -19,6 +19,7 @@ import math
 from dataclasses import dataclass
 from typing import Annotated, Any
 
+import numpy as np
 import pint
 from pydantic import GetCoreSchemaHandler, GetJsonSchemaHandler
 from pydantic.json_schema import JsonSchemaValue
@@ -48,6 +49,7 @@ __all__ = [
     "Temperature",
     "Time",
     "Velocity",
+    "is_array",
     "is_quantity",
     "magnitude_in",
     "quantity_from_dict",
@@ -64,12 +66,10 @@ def is_quantity(obj: object) -> bool:
 
 def _ensure_finite(q: Quantity) -> None:
     mag = q.magnitude
-    try:
-        finite = math.isfinite(float(mag))
-    except TypeError:  # array magnitudes
-        import numpy as np
-
+    if isinstance(mag, np.ndarray):
         finite = bool(np.all(np.isfinite(mag)))
+    else:
+        finite = math.isfinite(float(mag))
     if not finite:
         raise UnitError(f"magnitude must be finite, got {q!r}")
 
@@ -108,11 +108,26 @@ def _as_float(q: Quantity) -> Quantity:
     mag = q.magnitude
     if isinstance(mag, int) and not isinstance(mag, bool):
         return Q_(float(mag), q.units)
+    if isinstance(mag, np.ndarray) and mag.dtype != np.float64:
+        return Q_(mag.astype(np.float64), q.units)
     return q
 
 
+def is_array(q: Quantity) -> bool:
+    """True if ``q`` holds a list of values (a contour or curve) instead of one number."""
+    return isinstance(q.magnitude, np.ndarray)
+
+
 def quantity_to_dict(q: Quantity) -> dict[str, Any]:
-    """Serialize a scalar quantity as ``{"value": float, "unit": str}`` (long unit names)."""
+    """Serialize as ``{"value": float | list[float], "unit": str}`` (long unit names).
+
+    1-D arrays (list-valued results) become JSON lists; anything with more dimensions is refused.
+    """
+    if is_array(q):
+        mag = np.asarray(q.magnitude, dtype=np.float64)
+        if mag.ndim != 1:
+            raise UnitError(f"only 1-D list-valued quantities are supported, got shape {mag.shape}")
+        return {"value": [float(x) for x in mag], "unit": str(q.units)}
     return {"value": float(q.magnitude), "unit": str(q.units)}
 
 
@@ -137,7 +152,11 @@ def quantity_from_dict(data: dict[str, Any]) -> Quantity:
             f"quantity dict must have exactly keys 'value' and 'unit', got {sorted(data)}"
         )
     value, unit = data["value"], data["unit"]
-    if isinstance(value, bool) or not isinstance(value, int | float):
+    if isinstance(value, list):
+        if not value or any(isinstance(v, bool) or not isinstance(v, int | float) for v in value):
+            raise UnitError(f"quantity 'value' list must be non-empty numbers, got {value!r}")
+        value = np.asarray(value, dtype=np.float64)
+    elif isinstance(value, bool) or not isinstance(value, int | float):
         raise UnitError(f"quantity 'value' must be a number, got {value!r}")
     if not isinstance(unit, str) or not unit.strip():
         raise UnitError(f"quantity 'unit' must be a non-empty string, got {unit!r}")
@@ -157,6 +176,7 @@ class QuantityAnnotation:
     """
 
     dimensionality: str | None = None
+    allow_array: bool = False  # spec fields stay scalar; provenance Values may be lists
 
     def validate(self, raw: object) -> Quantity:
         if is_quantity(raw):
@@ -172,6 +192,8 @@ class QuantityAnnotation:
                 f"{{'value': 7, 'unit': 'MPa'}}; got bare {type(raw).__name__} {raw!r}"
             )
         q = _as_float(q)
+        if is_array(q) and not self.allow_array:
+            raise UnitError(f"expected a single value, got a list: {q!r}")
         if self.dimensionality is not None:
             return require_dimensionality(q, self.dimensionality)
         _ensure_finite(q)

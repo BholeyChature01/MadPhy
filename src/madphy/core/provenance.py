@@ -29,7 +29,12 @@ from typing import Annotated, Any, Literal, Self
 from pydantic import BaseModel, ConfigDict, Field, PrivateAttr, StringConstraints, model_validator
 
 from madphy.core.errors import OutOfRangeError, ProvenanceError, UnitError
-from madphy.core.units import Quantity, QuantityAnnotation, require_dimensionality
+from madphy.core.units import (
+    Quantity,
+    QuantityAnnotation,
+    quantity_to_dict,
+    require_dimensionality,
+)
 
 __all__ = [
     "Citation",
@@ -52,7 +57,7 @@ __all__ = [
 ]
 
 NonEmptyStr = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
-AnyQuantity = Annotated[Quantity, QuantityAnnotation()]
+AnyQuantity = Annotated[Quantity, QuantityAnnotation(allow_array=True)]
 OptionValue = str | int | float | bool
 
 _FROZEN = ConfigDict(frozen=True, extra="forbid")
@@ -427,7 +432,7 @@ class Provenance(BaseModel):
 
 def _content_id(quantity: Quantity, provenance_fields: Mapping[str, Any]) -> str:
     payload = {
-        "quantity": {"value": float(quantity.magnitude), "unit": str(quantity.units)},
+        "quantity": quantity_to_dict(quantity),
         "provenance": provenance_fields,
     }
     text = json.dumps(payload, sort_keys=True, separators=(",", ":"), allow_nan=False)

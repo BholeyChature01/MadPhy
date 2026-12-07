@@ -8,7 +8,7 @@ Phases and gates follow CLAUDE.md §12. A phase starts only after the previous g
 | 1 | Gas dynamics L0 + thermochemistry wrappers | **Gate criteria met** (2026-12-07): NACA 1135 known answers and the RP-1311 Example 8 CEA benchmark pass; `madphy design examples/kerolox_5kN_bell/spec.json` gives ideal (L0/L1) LOX/RP-1 performance and sizing, reproducible with `madphy verify`. |
 | 2 | Nozzle design: bell, aerospike, truncation, channel option | **In progress, gate open** (2026-12-07). Built so far:<br>• spec v2 with a `nozzle` section whose `type` picks the designer;<br>• the method-of-characteristics engine (planar known answers, axisymmetric convergence study);<br>• the ideal minimum-length bell, with its C_F-versus-ambient curve;<br>• the ideal full-length annular aerospike (plug) by MOC;<br>• benchmark slots in `plugins/rocket_engine/benchmarks/`.<br>Still to do: Angelino as a cross-check, the aerospike performance curve, the rounded throat, truncation and channels. Published-case benchmarks are deferred by the owner, so the gate is not met. |
 | 3 | Nozzle and chamber solids with the chosen kernel | **Built, gate pending** (2026-12-07). Started before Phase 2's gate passed, by the owner's explicit waiver ("start phase 3 with benchmarks pending"). Built:<br>• spec v3: chamber from user-supplied L\*, contraction ratio and convergent angle (NASA SP-125), plus wall and cowl inputs;<br>• `madphy geometry build <run_dir>`, which builds the solids of a reproducible design run;<br>• bell: a single wall; aerospike: plug + cowl ring;<br>• watertight, valid and STEP/STL exports from CadQuery; PicoGK checked at 0.2 mm (`docs/theory/chamber.md`);<br>• the desktop window, routed by spec `domain` (Design, then Build geometry).<br>No claim beyond T0 until Phase 2's published benchmarks pass. |
-| 4 | Regenerative cooling model + channel generator | Not started |
+| 4 | Regenerative cooling model + channel generator | **Built, gate pending** (2026-12-07). Started before the Phase 2 and 3 gates passed, by the owner's explicit waiver ("start phase 4 with benchmarks pending"). Built:<br>• optional `nozzle.cooling` spec section (bell): straight axial channels, user-supplied dimensions, roughness, throat curvature, inlet pressure and wall temperature limits;<br>• 1D counter-flow march: Bartz gas side with CEA transport properties, CuCrZr k(T) liner, Dittus-Boelter + rib fins, Colebrook pressure drop, CoolProp coolant (methane; n-dodecane stand-in for RP-1 with its error reported);<br>• margin checks (hot wall, coolant wall and boiling, outlet pressure, channel width and fit, correlation ranges);<br>• `examples/methalox_5kN_bell` and cooling on `kerolox_5kN_bell`;<br>• gas-side benchmark vs NASA TP-2862 (`docs/theory/cooling.md`).<br>Gate not met: the coolant-side and pressure-drop comparison with a published regeneratively cooled case is still open. No claim beyond T0. |
 | 5 | Injector, feed budget, structure checks | Not started |
 | 6 | Full engine assembly + AM rule checker (T1, then T2) | Not started |
 | 7 | CFD-ready exports and result import | Not started |
@@ -39,8 +39,7 @@ Phases and gates follow CLAUDE.md §12. A phase starts only after the previous g
   through the `madphy.plugins` entry point.
 - First propellant combination (CLAUDE.md §17 #3): LOX/RP-1, chosen 2026-12-07. RP-1 has no
   CoolProp model, so the Phase 4 coolant needs a flagged surrogate.
-- The design report repeats each CEA model's assumptions once per output; de-duplicate them
-  in the report.
+- Resolved: the design report lists each model assumption once, with every model that uses it.
 - Resolved: list-valued `Value`s (contours and curves) are in the core. The `SETTING` source kind records evaluation grids.
 - Phase 2 benchmarks: add published cases as JSON in `plugins/rocket_engine/benchmarks/{bell,annular_aerospike}/`. The candidates are in each folder's README.
 - The bell v1 throat is a sharp corner. Real throats are rounded: add a circular arc plus Sauer's transonic start line (NACA TM 1147), once it has been read and cited.
@@ -54,3 +53,13 @@ Phases and gates follow CLAUDE.md §12. A phase starts only after the previous g
 - Phase 3 geometry gaps: fillet radii and a rounded throat; the injector face (Phase 5); the
   aerospike subsonic feed passage and supports; mounting and instrument ports.
 - The bell C_F curve has no flow-separation model. A separation criterion is empirical and needs the owner's approval.
+- Phase 4 gaps:
+  - a published regeneratively cooled case for the coolant side and pressure drop (candidates
+    in `plugins/rocket_engine/benchmarks/cooling/README.md`);
+  - cited allowables for printed CuCrZr wall temperature and for RP-1 coking and methane
+    decomposition, which are user-supplied for now;
+  - three locators are unchecked against a copy: Incropera (Dittus-Boelter range, fin
+    efficiency, Re 2300) and Kays & Crawford (turbulent recovery factor);
+  - the RP-1 stand-in error is known only at 288.7 K and 1 atm (Huber et al. 2009 Table 3);
+  - channel dimensions that vary along the axis; channel solids (Phase 6); film cooling and
+    soot models; aerospike cooling; liner stress (Phase 5).

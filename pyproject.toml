@@ -17,6 +17,10 @@ dependencies = [
     "typer>=0.12",
 ]
 
+[project.optional-dependencies]
+# ADR-0003 kernels: CadQuery here; PicoGK is the C# helper in tools/picogk_helper (.NET 10 SDK).
+geometry = ["cadquery>=2.8,<2.9"]
+
 [dependency-groups]
 dev = [
     "hypothesis>=6.100",
@@ -34,10 +38,11 @@ packages = ["src/madphy"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["src", "."]
-addopts = ["-ra", "--strict-markers", "--strict-config"]
+addopts = ["-ra", "--strict-markers", "--strict-config", "-m", "not slow"]
 markers = [
     "benchmark: model validation benchmarks against published literature data",
     "hardware: hardware test data comparison suite",
+    "slow: real kernel builds (run with: uv run pytest -m slow)",
 ]
 
 [tool.ruff]
@@ -67,5 +72,5 @@ init_typed = true
 warn_required_dynamic_aliases = true
 
 [[tool.mypy.overrides]]
-module = ["scipy.*"]
+module = ["scipy.*", "cadquery.*", "OCP.*"]
 ignore_missing_imports = true

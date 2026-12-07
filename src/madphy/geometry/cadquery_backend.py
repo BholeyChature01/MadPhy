@@ -1,0 +1,148 @@
+"""CadQuery (OpenCASCADE B-rep) backend: builds the benchmark section, exports STEP and STL.
+
+Run as a subprocess (``python -m madphy.geometry.cadquery_backend <project.json> <out_dir>``)
+under the memory watchdog, mirroring the PicoGK helper: progress goes to stderr as
+``stage:`` lines, results to ``<out_dir>/metrics.json``.
+
+The body is a revolved spline profile between r_w(x) and r_out(x). Each channel is a loft
+through annular-sector wires at ``loft_stations`` axial positions, rotated by theta_c(x) for
+case B. The manifold is a revolved band. All cavities go in one multi-tool boolean cut.
+Code copied from the ADR-0003 prototype (``prototypes/kernel_eval/cadquery_build.py``).
+"""
+
+from __future__ import annotations
+
+import json
+import math
+import sys
+import time
+import traceback
+from pathlib import Path
+from typing import Any
+
+import numpy as np
+
+from madphy.core.units import magnitude_in
+from madphy.geometry.benchmark import Case, load_case, tables
+from madphy.geometry.project import load_project
+
+try:
+    import cadquery as cq
+    from OCP.BRepGProp import BRepGProp
+    from OCP.GProp import GProp_GProps
+except ImportError as exc:  # optional extra
+    raise ImportError(
+        "CadQuery is not installed. Install the geometry extra: uv sync --extra geometry"
+    ) from exc
+
+AXIS0, AXIS1 = cq.Vector(0, 0, 0), cq.Vector(1, 0, 0)
+
+
+def _stage(name: str) -> None:
+    print(f"stage: {name}", file=sys.stderr, flush=True)
+
+
+def _pt(x: float, r: float, th: float) -> cq.Vector:
+    return cq.Vector(x, r * math.cos(th), r * math.sin(th))
+
+
+def _resample(t: dict[str, np.ndarray], x: np.ndarray) -> dict[str, np.ndarray]:
+    return {k: np.interp(x, t["x"], v) for k, v in t.items()}
+
+
+def _band(x: np.ndarray, r_in: np.ndarray, r_out: np.ndarray) -> cq.Solid:
+    inner = cq.Edge.makeSpline([cq.Vector(a, b, 0) for a, b in zip(x, r_in, strict=True)])
+    outer = cq.Edge.makeSpline(
+        [cq.Vector(a, b, 0) for a, b in zip(x[::-1], r_out[::-1], strict=True)]
+    )
+    wire = cq.Wire.assembleEdges(
+        [
+            inner,
+            cq.Edge.makeLine(cq.Vector(x[-1], r_in[-1], 0), cq.Vector(x[-1], r_out[-1], 0)),
+            outer,
+            cq.Edge.makeLine(cq.Vector(x[0], r_out[0], 0), cq.Vector(x[0], r_in[0], 0)),
+        ]
+    )
+    return cq.Solid.revolve(wire, [], 360.0, AXIS0, AXIS1)
+
+
+def _sector_wire(x: float, r1: float, r2: float, th0: float, th1: float) -> cq.Wire:
+    tm = 0.5 * (th0 + th1)
+    return cq.Wire.assembleEdges(
+        [
+            cq.Edge.makeThreePointArc(_pt(x, r1, th0), _pt(x, r1, tm), _pt(x, r1, th1)),
+            cq.Edge.makeLine(_pt(x, r1, th1), _pt(x, r2, th1)),
+            cq.Edge.makeThreePointArc(_pt(x, r2, th1), _pt(x, r2, tm), _pt(x, r2, th0)),
+            cq.Edge.makeLine(_pt(x, r2, th0), _pt(x, r1, th0)),
+        ]
+    )
+
+
+def adaptive_volume(shape: cq.Shape, eps: float = 1e-7) -> float:
+    """Volume by OCC's adaptive integration; ``Shape.Volume()`` is off by up to -0.14 % here."""
+    props = GProp_GProps()
+    BRepGProp.VolumeProperties_s(shape.wrapped, props, eps)
+    return float(props.Mass())
+
+
+def build(case: Case, variant: str, stations: int, profile_points: int = 400) -> cq.Shape:
+    t = tables(case, variant)  # type: ignore[arg-type]
+    c = case.contour
+    xb = np.linspace(c.x_min, c.x_max, profile_points)
+    body = _band(xb, np.interp(xb, t["x"], t["r_w"]), np.interp(xb, t["x"], t["r_out"]))
+
+    n = int(case.p["channels"]["count"])
+    xm0, xm1 = case.x_manifold
+    x_end = xm0 + float(case.p["channels"]["overlap_into_manifold"])
+    xs = _resample(t, np.linspace(case.x_channel_start, x_end, stations))
+    tools: list[cq.Shape] = []
+    for k in range(n):
+        wires = []
+        for i in range(stations):
+            centre = xs["theta_c"][i] + 2 * math.pi * k / n
+            half = xs["phi"][i] / 2
+            wires.append(
+                _sector_wire(xs["x"][i], xs["r1"][i], xs["r2"][i], centre - half, centre + half)
+            )
+        tools.append(cq.Solid.makeLoft(wires, ruled=False))
+    xr = np.linspace(xm0, xm1, 40)
+    rr = _resample(t, xr)
+    tools.append(_band(xr, rr["r1"], rr["r2"]))
+    return body.cut(*tools)
+
+
+def main(argv: list[str] | None = None) -> int:
+    project_path, out_dir = (argv if argv is not None else sys.argv[1:])[:2]
+    out = Path(out_dir)
+    out.mkdir(parents=True, exist_ok=True)
+    m: dict[str, Any] = {"kernel": "cadquery", "cadquery_version": cq.__version__}
+    try:
+        proj = load_project(project_path)
+        g = proj.geometry
+        m |= {"variant": proj.case, "loft_stations": g.loft_stations}
+        _stage("build")
+        t0 = time.perf_counter()
+        shape = build(load_case(), proj.case, g.loft_stations)
+        m["build_s"] = time.perf_counter() - t0
+        m["is_valid"] = bool(shape.isValid())
+        m["kernel_volume"] = adaptive_volume(shape)
+        _stage("step")
+        step = out / "part.step"
+        shape.exportStep(str(step))
+        m["step_path"] = str(step)
+        _stage("stl")
+        stl = out / "part.stl"
+        tol = magnitude_in(g.stl_tolerance, "mm")
+        shape.exportStl(str(stl), tolerance=tol, angularTolerance=0.1, relative=False)
+        m["stl_path"] = str(stl)
+        m["ok"] = True
+    except Exception as exc:  # recorded in metrics.json, never hidden
+        m["ok"] = False
+        m["error"] = f"{type(exc).__name__}: {exc}"
+        m["traceback"] = traceback.format_exc()
+    (out / "metrics.json").write_text(json.dumps(m, indent=2), encoding="utf-8")
+    return 0 if m["ok"] else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -1,4 +1,4 @@
-"""Command-line interface: ``madphy design | verify | plugins``.
+"""Command-line interface: ``madphy design | verify | plugins | geometry build | gui``.
 
 Exit codes: 0 success; 1 design checks failed (the run directory is still written);
 2 bad input (spec, path or plugin); 3 a stored run is not reproducible.
@@ -26,6 +26,8 @@ app = typer.Typer(
     no_args_is_help=True,
     add_completion=False,
 )
+geometry_app = typer.Typer(help="Geometry builds (ADR-0003 kernels).", no_args_is_help=True)
+app.add_typer(geometry_app, name="geometry")
 
 
 def _fail(message: str, code: int) -> typer.Exit:
@@ -96,3 +98,40 @@ def list_plugins() -> None:
         typer.echo(f"{name} (spec schema {p.spec_model.SCHEMA_VERSION})")
         for m in p.models():
             typer.echo(f"  {m.name} [{m.fidelity.value}] {m.source.describe()}")
+
+
+@geometry_app.command("build")
+def geometry_build(
+    project: Annotated[Path, typer.Argument(help="Path to a geometry project JSON file.")],
+    kernel: Annotated[
+        str | None, typer.Option(help="Override the project's kernel: picogk or cadquery.")
+    ] = None,
+    voxel_size: Annotated[
+        float | None, typer.Option(help="Override the PicoGK voxel size, in mm.")
+    ] = None,
+    runs_dir: Annotated[
+        Path, typer.Option("--runs-dir", help="Directory that receives the run folder.")
+    ] = Path("runs"),
+) -> None:
+    """Build the benchmark section with PicoGK or CadQuery and check the mesh."""
+    from madphy.geometry.build import build_geometry
+    from madphy.geometry.project import BenchmarkProject, load_project
+
+    try:
+        proj = load_project(project)
+        vox = None if voxel_size is None else f"{voxel_size} mm"
+        overrides = {"kernel": kernel, "voxel_size": vox}
+        data = proj.model_dump(mode="json")
+        data["geometry"] |= {k: v for k, v in overrides.items() if v is not None}
+        proj = BenchmarkProject.model_validate(data)
+        result = build_geometry(proj, runs_dir, log=typer.echo)
+    except (MadPhyError, ValueError) as exc:
+        raise _fail(f"error: {exc}", EXIT_INPUT_ERROR) from exc
+    mc = result.summary.get("mesh_check")
+    if mc:
+        typer.echo(
+            f"backend {result.summary['backend_used']}: watertight {mc['watertight']}, "
+            f"genus {mc['genus']}, volume error {mc['volume_error_pct']:+.3f} %"
+        )
+    if not result.ok:
+        raise typer.Exit(code=EXIT_CHECKS_FAILED)

@@ -15,7 +15,7 @@ import subprocess
 import sys
 import threading
 import time
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -106,11 +106,12 @@ def run_watched(
     cancel: threading.Event | None = None,
     poll_s: float = 0.5,
     cwd: str | Path | None = None,
+    env: Mapping[str, str] | None = None,
 ) -> WatchedRun:
     """Run ``cmd``, streaming its stderr lines to ``on_line``, and kill it past ``budget_gb``."""
     t0 = time.perf_counter()
     proc = subprocess.Popen(
-        list(cmd), stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, cwd=cwd
+        list(cmd), stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, cwd=cwd, env=env
     )
     err: list[str] = []
     out: list[str] = []

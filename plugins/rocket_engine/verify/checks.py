@@ -37,6 +37,7 @@ __all__ = [
     "DISCHARGE_COEFFICIENT_RANGE",
     "INJECTOR_DP_FRACTION",
     "PLUG_TANGENCY_TOLERANCE_DEG",
+    "THIN_WALL_RATIO",
     "rocket_checks",
 ]
 
@@ -349,6 +350,90 @@ def _tank_budget(design: Design) -> Outcome:
     )
 
 
+def _no_structure(design: Design) -> Outcome | None:
+    if _value(design, "liner_stress_profile") is None:
+        entry = design.card.get("structure")
+        reason = entry.reason if isinstance(entry, NotComputed) else "structure not computed"
+        return Outcome(passed=None, message=reason)
+    return None
+
+
+def _stress_margin(profile: str, what: str) -> Callable[[Design], Outcome]:
+    def fn(design: Design) -> Outcome:
+        if skip := _no_structure(design):
+            return skip
+        vals = {k: _value(design, k) for k in (profile, "yield_strength", "safety_factor")}
+        assert all(v is not None for v in vals.values())
+        s = np.abs(vals[profile].quantity.m_as("MPa"))  # type: ignore[union-attr]
+        sf = float(vals["safety_factor"].quantity.m_as(""))  # type: ignore[union-attr]
+        sy = float(vals["yield_strength"].quantity.m_as("MPa"))  # type: ignore[union-attr]
+        i = int(np.argmax(s))
+        x = _value(design, "cooling_station_x")
+        at = f" at x = {x.quantity.m_as('mm')[i]:.1f} mm" if x is not None else ""
+        peak = float(s[i])
+        return Outcome(
+            passed=peak * sf <= sy,
+            message=(
+                f"max {what} {peak:.1f} MPa{at} x safety factor {sf:g} = {peak * sf:.1f} MPa vs "
+                f"user yield strength {sy:.1f} MPa"
+            ),
+            measured=Q_(peak * sf, "MPa"),
+            limit=f"<= {sy:.1f} MPa",
+        )
+
+    return fn
+
+
+def _allowable_temperature(design: Design) -> Outcome:
+    if skip := _no_structure(design):
+        return skip
+    twg, twc, lim = (
+        _value(design, k)
+        for k in (
+            "hot_wall_temperature_profile",
+            "coolant_wall_temperature_profile",
+            "yield_strength_temperature",
+        )
+    )
+    assert twg is not None and twc is not None and lim is not None
+    mean = float((0.5 * (twg.quantity.m_as("K") + twc.quantity.m_as("K"))).max())
+    tl = float(lim.quantity.m_as("K"))
+    return Outcome(
+        passed=mean <= tl,
+        message=f"max liner mean temperature {mean:.0f} K vs yield strength given up to {tl:.0f} K",
+        measured=Q_(mean, "K"),
+        limit=f"<= {tl:.0f} K",
+    )
+
+
+# Screening threshold, not a cited limit: thin-shell pR/t formulas lose accuracy as t/R grows;
+# the common thin-wall rule of thumb (R/t >= 10) is used to flag it. A hit is a WARNING.
+THIN_WALL_RATIO = 0.1
+
+
+def _thin_wall(design: Design) -> Outcome:
+    if skip := _no_structure(design):
+        return skip
+    keys = ("cooling_wall_radius", "liner_thickness", "channel_height", "wall_thickness")
+    r, tw, hc, wt = (_value(design, k) for k in keys)
+    assert r is not None and tw is not None and hc is not None and wt is not None
+    rm, t, h, w = (
+        r.quantity.m_as("m"),
+        tw.quantity.m_as("m"),
+        hc.quantity.m_as("m"),
+        wt.quantity.m_as("m"),
+    )
+    liner = float((t / (rm + 0.5 * t)).max())
+    jacket = float(((w - t - h) / (rm + t + h)).max())
+    return Outcome(
+        passed=max(liner, jacket) <= THIN_WALL_RATIO,
+        message=(
+            f"max t/R: liner {liner:.3f}, jacket {jacket:.3f} "
+            f"(thin-wall screening bound {THIN_WALL_RATIO})"
+        ),
+    )
+
+
 def _contour_area(design: Design) -> Outcome:
     re, ae = design.card.get("exit_radius"), design.card.get("exit_area")
     if not isinstance(re, Value) or not isinstance(ae, Value):
@@ -543,6 +628,38 @@ def rocket_checks() -> CheckRegistry:
                 Severity.ERROR,
                 _tank_budget,
                 (SP_125.model_copy(update={"locator": "Table 3-3 p. 70"}),),
+            ),
+            Check(
+                "rocket_engine.liner_stress_margin",
+                "Liner combined stress (SP-125 eq. 4-31) x safety factor within the user's yield",
+                CheckCategory.MARGIN,
+                Severity.ERROR,
+                _stress_margin("liner_stress_profile", "liner stress"),
+                (SP_125.model_copy(update={"locator": "eq. (4-31) p. 109"}),),
+            ),
+            Check(
+                "rocket_engine.jacket_stress_margin",
+                "Jacket hoop stress x safety factor within the user's yield",
+                CheckCategory.MARGIN,
+                Severity.ERROR,
+                _stress_margin("jacket_hoop_stress_profile", "jacket hoop stress"),
+                (SP_125.model_copy(update={"locator": "p. 109 (outer shell)"}),),
+            ),
+            Check(
+                "rocket_engine.structural_allowable_temperature",
+                "Liner mean temperature within the range the user's yield strength applies to",
+                CheckCategory.MARGIN,
+                Severity.ERROR,
+                _allowable_temperature,
+                (SP_125.model_copy(update={"locator": "Sample Calc 4-4 p. 111 (F_ty at T)"}),),
+            ),
+            Check(
+                "rocket_engine.thin_wall_validity",
+                "Liner and jacket are thin enough for the pR/t stress formulas",
+                CheckCategory.SANITY,
+                Severity.WARNING,
+                _thin_wall,
+                (SP_125.model_copy(update={"locator": "eq. (4-31) p. 109"}),),
             ),
             Check(
                 "rocket_engine.c_star_ideal_gas_consistency",

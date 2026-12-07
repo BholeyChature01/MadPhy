@@ -27,6 +27,7 @@ from rocket_engine.injector import MODELS as INJECTOR_MODELS
 from rocket_engine.injector import design_injector
 from rocket_engine.nozzle import DESIGNERS, NozzleInputs
 from rocket_engine.spec import BellNozzle, ExitPressure, RocketEngineSpec
+from rocket_engine.structure import design_structure
 from rocket_engine.thermochem import cea_rocket as cr
 from rocket_engine.verify.checks import rocket_checks
 
@@ -184,6 +185,7 @@ class RocketEnginePlugin:
             d.not_computed("cooling", "regenerative cooling is modelled for bell nozzles only")
         design_injector(d, spec, cea_args)
         design_feed(d, spec)
+        design_structure(d, spec)
         d.assumptions += [
             "ideal performance: no combustion, divergence or boundary-layer losses (L0/L1)",
             "infinite-area combustor; thrust and Isp at the design ambient pressure",

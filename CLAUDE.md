@@ -304,7 +304,9 @@ uv run madphy design examples/methalox_5kN_bell/spec.json --runs-dir runs     # 
 uv run madphy design examples/kerolox_5kN_aerospike/spec.json --runs-dir runs   # same engine, plug nozzle
 uv run --extra geometry madphy geometry build runs/<run_dir> --kernel cadquery   # solids + STEP/STL into <run_dir>/geometry/
 uv run madphy gui examples/kerolox_5kN_bell/spec.json   # Design, then Build geometry
-uv run pytest tests/benchmarks -rs                      # CEA, published nozzle cases, TP-2862 cooling (-s prints ratios)
+uv run pytest tests/benchmarks -rs                      # CEA, nozzle cases, TP-2862 cooling, SP-125 Phase 5 (-s prints ratios)
+# Phase 5: optional "injector" (triplet_ofo) and "feed" sections, "nozzle.cooling.structure" (user-supplied allowables).
+# The bell examples fail their structure checks on purpose (room-temperature yield only): exit 1, run still written.
 # add a published nozzle case: one JSON in plugins/rocket_engine/benchmarks/<bell|annular_aerospike>/
 
 # end-to-end smoke test with the toy test plugin (not physics):

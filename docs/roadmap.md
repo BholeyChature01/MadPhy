@@ -9,7 +9,7 @@ Phases and gates follow CLAUDE.md §12. A phase starts only after the previous g
 | 2 | Nozzle design: bell, aerospike, truncation, channel option | **In progress, gate open** (2026-12-07). Built so far:<br>• spec v2 with a `nozzle` section whose `type` picks the designer;<br>• the method-of-characteristics engine (planar known answers, axisymmetric convergence study);<br>• the ideal minimum-length bell, with its C_F-versus-ambient curve;<br>• the ideal full-length annular aerospike (plug) by MOC;<br>• benchmark slots in `plugins/rocket_engine/benchmarks/`.<br>Still to do: Angelino as a cross-check, the aerospike performance curve, the rounded throat, truncation and channels. Published-case benchmarks are deferred by the owner, so the gate is not met. |
 | 3 | Nozzle and chamber solids with the chosen kernel | **Built, gate pending** (2026-12-07). Started before Phase 2's gate passed, by the owner's explicit waiver ("start phase 3 with benchmarks pending"). Built:<br>• spec v3: chamber from user-supplied L\*, contraction ratio and convergent angle (NASA SP-125), plus wall and cowl inputs;<br>• `madphy geometry build <run_dir>`, which builds the solids of a reproducible design run;<br>• bell: a single wall; aerospike: plug + cowl ring;<br>• watertight, valid and STEP/STL exports from CadQuery; PicoGK checked at 0.2 mm (`docs/theory/chamber.md`);<br>• the desktop window, routed by spec `domain` (Design, then Build geometry).<br>No claim beyond T0 until Phase 2's published benchmarks pass. |
 | 4 | Regenerative cooling model + channel generator | **Built, gate pending** (2026-12-07). Started before the Phase 2 and 3 gates passed, by the owner's explicit waiver ("start phase 4 with benchmarks pending"). Built:<br>• optional `nozzle.cooling` spec section (bell): straight axial channels, user-supplied dimensions, roughness, throat curvature, inlet pressure and wall temperature limits;<br>• 1D counter-flow march: Bartz gas side with CEA transport properties, CuCrZr k(T) liner, Dittus-Boelter + rib fins, Colebrook pressure drop, CoolProp coolant (methane; n-dodecane stand-in for RP-1 with its error reported);<br>• margin checks (hot wall, coolant wall and boiling, outlet pressure, channel width and fit, correlation ranges);<br>• `examples/methalox_5kN_bell` and cooling on `kerolox_5kN_bell`;<br>• gas-side benchmark vs NASA TP-2862 (`docs/theory/cooling.md`).<br>Gate not met: the coolant-side and pressure-drop comparison with a published regeneratively cooled case is still open. No claim beyond T0. |
-| 5 | Injector, feed budget, structure checks | **In progress** (2026-12-08). Started before the Phase 2, 3 and 4 gates passed, by the owner's explicit waiver ("start phase 5"; the owner chose to find benchmarks now). Plan: O-F-O triplet injector (isentropic CoolProp orifice flow), CEA finite-area-combustor injector-end pressure, pressure-fed budget, SP-125 eq. (4-31) liner and jacket hoop stress with user-supplied allowables. |
+| 5 | Injector, feed budget, structure checks | **Built, gate pending** (2026-12-08). Started before the Phase 2, 3 and 4 gates passed, by the owner's explicit waiver ("start phase 5"). Built:<br>• optional `injector` (O-F-O triplet), `feed` and `nozzle.cooling.structure` spec sections (schema stays "3");<br>• injector-end pressure from CEA's finite-area combustor;<br>• isentropic real-fluid (CoolProp) orifice sizing with choking; hole sizes, velocities, momentum ratio (SP-125 eqs. 4-39 to 4-44);<br>• pressure-fed tank budget;<br>• SP-125 eq. (4-31) liner stress and jacket hoop stress per cooling segment, against user-supplied allowables;<br>• ten new checks (`docs/theory/injector.md`, `feed.md`, `structure.md`).<br>Benchmarks: SP-125 Sample Calcs 4-8 and 4-4 and Table 3-3 reproduced (known answers); CEA FAC vs Table 3-3 −1.0 %. Gate not met: no measured injector pressure drop or structural test case yet. The examples fail their structure checks on purpose (room-temperature yield only). No claim beyond T0. |
 | 6 | Full engine assembly + AM rule checker (T1, then T2) | Not started |
 | 7 | CFD-ready exports and result import | Not started |
 | 8 | Hardware test data loop (T3) | Not started |
@@ -50,7 +50,7 @@ Phases and gates follow CLAUDE.md §12. A phase starts only after the previous g
   extrapolates above the 14 GB budget, and the watchdog would kill the build. Recalibrate
   from logged builds, for example by scaling with surface area. Until then, use CadQuery or
   0.2 mm for engine solids. Not yet run at 0.1 mm.
-- Phase 3 geometry gaps: fillet radii and a rounded throat; the injector face (Phase 5); the
+- Phase 3 geometry gaps: fillet radii and a rounded throat; the injector face (Phase 6); the
   aerospike subsonic feed passage and supports; mounting and instrument ports.
 - The bell C_F curve has no flow-separation model. A separation criterion is empirical and needs the owner's approval.
 - Phase 4 gaps:
@@ -62,4 +62,15 @@ Phases and gates follow CLAUDE.md §12. A phase starts only after the previous g
     efficiency, Re 2300) and Kays & Crawford (turbulent recovery factor);
   - the RP-1 stand-in error is known only at 288.7 K and 1 atm (Huber et al. 2009 Table 3);
   - channel dimensions that vary along the axis; channel solids (Phase 6); film cooling and
-    soot models; aerospike cooling; liner stress (Phase 5).
+    soot models; aerospike cooling.
+- Phase 5 gaps:
+  - a published injector case with hole geometry, flows and measured pressure drops (TP-2862
+    gives geometry only); a structural test case;
+  - cited temperature-dependent allowables, modulus, expansion and Poisson's ratio for printed
+    C-18150 (Springer s12540-021-01052-0 and ScienceDirect S2352179115300089 block automated
+    access: a local copy would let them be read and cited);
+  - rib-span bending, low-cycle fatigue, creep and buckling of the liner;
+  - injector geometry, manifolds and other element types; start transients; pressurant and
+    tank sizing;
+  - because geometry build and the GUI refuse failing designs, the two bell examples build no
+    geometry until real allowables replace the room-temperature yield.

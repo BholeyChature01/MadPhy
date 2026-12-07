@@ -1,0 +1,64 @@
+# Liner and jacket stress (Phase 5, L0)
+
+Code: `plugins/rocket_engine/structure/`. Runs for a cooled bell with a `cooling.structure`
+section, at every cooling-march segment.
+
+## Liner
+
+NASA SP-125 eq. (4-31), p. 109, gives the coaxial-shell inner wall. Its maximum compressive
+stress is at the gas-side surface:
+
+    S_c = (p_co − p_g) R / t + E α q t / (2 (1 − ν) k)
+
+- With q t / k = T_wg − T_wc (SP-125 eq. 4-19, the same 1D conduction the march solves), the
+  thermal term is E α (T_wg − T_wc) / (2 (1 − ν)).
+- p_co is the march's coolant pressure.
+- p_g is the local static gas pressure, p_c (1 + (γ−1)/2 M²)^(−γ/(γ−1)) (NACA 1135 eq. 44, at
+  the march's Mach).
+- R is the liner mid-surface radius, r + t/2.
+
+## Jacket
+
+The outer shell "is subjected only to the hoop stress induced by the coolant pressure" (SP-125
+p. 109). So σ = p_co R_o / t_o, with:
+- R_o = r + t_liner + h_channel;
+- t_o = wall_thickness − t_liner − h_channel.
+
+## Benchmark
+
+SP-125 Sample Calc 4-4 (pp. 109–112) evaluates the same two terms for tube walls (eq. 4-27,
+without the bending term M_A):
+
+| Case | MadPhy | SP-125 |
+|---|---|---|
+| A-1 | 52,435 psi | 52,500 psi |
+| A-2 | 68,679 psi | 68,750 psi |
+
+## Checks
+
+| Check | Severity | Rule |
+|---|---|---|
+| `liner_stress_margin` | ERROR | max S_c × safety factor ≤ yield strength |
+| `jacket_stress_margin` | ERROR | max jacket hoop stress × safety factor ≤ yield strength |
+| `structural_allowable_temperature` | ERROR | max liner mean temperature ≤ the temperature the yield strength applies to |
+| `thin_wall_validity` | WARNING | t/R > 0.1 for liner or jacket. This is a screening threshold, not a cited limit. |
+
+## Material data
+
+Modulus, expansion, Poisson's ratio, yield strength (and its temperature) and the safety factor
+are all **user-supplied**. MadPhy has no cited temperature-dependent allowables for printed
+CuCrZr. The only cited value found is NASA AIAA-2019-4390 Table 2: vendor L-PBF C-18150 after
+HIP, solution and aging has a 26 ksi (179 MPa) yield at room temperature, with "a lot of
+scatter". The paper also notes reduced strength at elevated temperature.
+
+The examples use that value, valid to 293 K, so their structure checks fail. That is the
+honest result: no data shows the liner holds at about 900 K.
+
+## Limits
+
+- **Elastic only.** In real channel-wall chambers the liner usually yields thermally, so life
+  is set by low-cycle fatigue and creep. Neither is modelled.
+- **Coaxial shell.** Ribs give neither hoop support nor span bending in this model. The liner
+  at the nozzle exit, under a large coolant-to-gas pressure difference, therefore reads high.
+- **Not modelled:** buckling (SP-125 eqs. 4-28, 4-29 need tangent moduli) and SP-125's tube
+  bending term (4-30 is for adjacent tubes).

@@ -8,7 +8,7 @@ material, process, margins) with a schema bump.
 
 from __future__ import annotations
 
-from typing import Any, ClassVar, Literal
+from typing import Annotated, Any, ClassVar, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
@@ -16,6 +16,7 @@ from madphy.core.spec import SpecBase
 from madphy.core.units import Q_, Force, Pressure, Quantity, Temperature
 
 __all__ = [
+    "AnnularAerospikeNozzle",
     "AreaRatio",
     "BellNozzle",
     "ExitPressure",
@@ -88,8 +89,17 @@ class BellNozzle(BaseModel):
     contour: Literal["ideal_minimum_length"] = "ideal_minimum_length"
 
 
-# One model per nozzle type, discriminated on "type"; it becomes a union as types are added.
-Nozzle = BellNozzle
+class AnnularAerospikeNozzle(BaseModel):
+    """Annular aerospike (plug). v1 contour: ideal full-length plug (method of characteristics)."""
+
+    model_config = _FROZEN
+
+    type: Literal["annular_aerospike"]
+    contour: Literal["ideal_full_length"] = "ideal_full_length"
+
+
+# One model per nozzle type, discriminated on "type".
+Nozzle = Annotated[BellNozzle | AnnularAerospikeNozzle, Field(discriminator="type")]
 
 _V1_HINT = (
     'schema "1" is no longer supported: set "schema_version": "2" and replace '

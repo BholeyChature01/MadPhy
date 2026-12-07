@@ -18,9 +18,19 @@ from madphy.core.verification import (
     bounds_check,
     margin_check,
 )
-from rocket_engine.references import ALDO_ARGROW_1994, NACA_1135, RP_1311_P1
+from rocket_engine.references import (
+    ALDO_ARGROW_1994,
+    ELHIRTSI_ZEBBICHE_2023,
+    NACA_1135,
+    RP_1311_P1,
+)
 
-__all__ = ["CONTOUR_AREA_TOLERANCE", "C_STAR_TOLERANCE", "rocket_checks"]
+__all__ = [
+    "CONTOUR_AREA_TOLERANCE",
+    "C_STAR_TOLERANCE",
+    "PLUG_TANGENCY_TOLERANCE_DEG",
+    "rocket_checks",
+]
 
 # Code-verification threshold, not physics: CEA's c* vs the ideal-gas c* from CEA's own chamber
 # gamma_s, M and T_c. They agree to 0.03 % for RP-1311 Example 8; 1 % leaves room for
@@ -55,6 +65,12 @@ def _c_star_consistency(design: Design) -> Outcome:
 CONTOUR_AREA_TOLERANCE = 0.005
 
 
+# Code-verification threshold: the plug wall is placed by mass conservation, so it must also be
+# a streamline. The study in docs/theory/nozzle_moc.md gives 0.08-0.18 deg (n = 80-20); 0.5 deg
+# leaves room across gamma and area ratio. A miss is an ERROR: the contour is inconsistent.
+PLUG_TANGENCY_TOLERANCE_DEG = 0.5
+
+
 def _contour_valid(design: Design) -> Outcome:
     xs, rs = design.card.get("nozzle_contour_x"), design.card.get("nozzle_contour_r")
     if not isinstance(xs, Value) or not isinstance(rs, Value):
@@ -66,11 +82,26 @@ def _contour_valid(design: Design) -> Outcome:
     else:
         if not np.all(np.diff(x) > 0):
             problems.append("x not strictly increasing")
-        if not np.all(r > 0):
-            problems.append("radius not positive")
+        if not (r[0] > 0 and np.all(r >= 0)):
+            problems.append("radius negative (or zero at the throat)")
     return Outcome(
         passed=not problems,
-        message="; ".join(problems) or f"{len(x)} points, x increasing, r > 0",
+        message="; ".join(problems) or f"{len(x)} points, x increasing, r >= 0",
+    )
+
+
+def _plug_streamline(design: Design) -> Outcome:
+    err = design.card.get("plug_tangency_error")
+    if not isinstance(err, Value):
+        return Outcome(passed=None, message="not an aerospike design")
+    deg = float(err.quantity.m_as("degree"))
+    return Outcome(
+        passed=deg <= PLUG_TANGENCY_TOLERANCE_DEG,
+        message=(
+            f"plug wall vs local flow direction: max {deg:.3f} deg over interior segments "
+            f"(tolerance {PLUG_TANGENCY_TOLERANCE_DEG} deg)"
+        ),
+        margin=PLUG_TANGENCY_TOLERANCE_DEG - deg,
     )
 
 
@@ -141,6 +172,14 @@ def rocket_checks() -> CheckRegistry:
                 Severity.ERROR,
                 _contour_area,
                 (moc, NACA_1135.model_copy(update={"locator": "eq. (80)"})),
+            ),
+            Check(
+                "rocket_engine.plug_wall_is_streamline",
+                "Aerospike plug wall (placed by mass conservation) follows the local flow",
+                CheckCategory.CONSISTENCY,
+                Severity.ERROR,
+                _plug_streamline,
+                (ELHIRTSI_ZEBBICHE_2023.model_copy(update={"locator": "sec. 2.2"}),),
             ),
             Check(
                 "rocket_engine.c_star_ideal_gas_consistency",

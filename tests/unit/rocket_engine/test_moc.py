@@ -12,8 +12,9 @@ import math
 
 import numpy as np
 import pytest
+from scipy.optimize import brentq
 
-from rocket_engine.nozzle.moc import minimum_length_nozzle
+from rocket_engine.nozzle.moc import ideal_plug, minimum_length_nozzle
 
 GAMMA = 1.4
 
@@ -63,3 +64,39 @@ def test_contour_is_a_valid_wall() -> None:
 def test_rejects_subsonic_exit() -> None:
     with pytest.raises(ValueError):
         minimum_length_nozzle(0.9, GAMMA, axisymmetric=True)
+
+
+# --- ideal plug (annular aerospike) -------------------------------------------------------------
+
+
+def test_planar_plug_matches_simple_wave_closed_form() -> None:
+    """Planar plug: each fan line is a simple-wave Mach line with uniform state, so mass
+    conservation puts the wall at distance h* M A/A*(M) from the lip (exact)."""
+    n, me = 20, 3.0
+    p = ideal_plug(me, GAMMA, axisymmetric=False, n_char=n)
+    assert len(p.x) == n + 1
+    eps, nu_e = _area_ratio(me, GAMMA), _nu(me, GAMMA)
+    for j, i in enumerate(range(n, 0, -1)):  # B (sonic, i = n) ... line 1
+        nu = nu_e * (n - i) / n
+        m = brentq(lambda mm, nu=nu: _nu(mm, GAMMA) - nu, 1.0, 50.0) if nu > 0 else 1.0
+        phi = (nu - nu_e) - math.asin(1.0 / m)
+        length = m * _area_ratio(m, GAMMA) / eps
+        assert p.x[j] == pytest.approx(length * math.cos(phi), abs=2e-3)
+        assert p.y[j] == pytest.approx(1.0 + length * math.sin(phi), abs=2e-3)
+    assert p.x[-1] == pytest.approx(math.sqrt(me * me - 1.0)) and p.y[-1] == 0.0
+
+
+def test_plug_throat_angle_sp8120_known_answer() -> None:
+    """SP-8120 p. 21: throat flow angle = nu(Me), 'about 70 deg' for area ratio 10."""
+    for g in (1.15, 1.2, 1.25):
+        me = brentq(lambda m, g=g: _area_ratio(m, g) - 10.0, 1.01, 20.0)
+        angle = math.degrees(ideal_plug(me, g, axisymmetric=True, n_char=10).throat_angle)
+        assert 65.0 < angle < 75.0
+
+
+def test_annular_plug_is_a_streamline_and_converges() -> None:
+    errs = [ideal_plug(3.0, 1.4, axisymmetric=True, n_char=n).tangency_error for n in (20, 80)]
+    assert errs[1] < errs[0] < math.radians(0.25)
+    p = ideal_plug(3.0, 1.4, axisymmetric=True, n_char=40)
+    assert 0 < p.y[0] < 1.0 and p.y[-1] == 0.0
+    assert np.all(np.diff(p.x) > 0) and np.all(np.diff(p.y) < 0)

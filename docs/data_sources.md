@@ -13,5 +13,5 @@ license (CLAUDE.md §3, §13).
 
 No material property tables have been added yet.
 | Method-of-characteristics equations and the minimum-length nozzle procedure | `rocket_engine/nozzle/moc.py` | Aldo & Argrow, *Supersonic Minimum Length Nozzle Design for Dense Gases*, NASA NTRS 19940019183 (1994), p. 332, eqs. (1a)–(1b), Fig. 1 | NASA NTRS (public) | Read from page images (the scan has no text layer) |
-| 15° reference cone and the "% bell" length convention; ideal plug design principle | `rocket_engine/nozzle/bell.py`, aerospike (planned) | NASA SP-8120, *Liquid Rocket Engine Nozzles* (1976), pp. 12, 20–21 | NASA publication (public) | Read from page images |
-| Axisymmetric plug nozzle by MOC (planned aerospike designer; benchmark candidate) | `rocket_engine/benchmarks/annular_aerospike/README.md` | Abdallah Elhirtsi & Zebbiche, INCAS Bulletin 15(3) 3–18 (2023), doi:10.13111/2066-8201.2023.15.3.1 | CC BY-NC-ND 4.0 | Text layer extracted; cite only, do not copy |
+| 15° reference cone and the "% bell" length convention; ideal plug design principle | `rocket_engine/nozzle/bell.py`, `rocket_engine/nozzle/aerospike.py` | NASA SP-8120, *Liquid Rocket Engine Nozzles* (1976), pp. 12, 20–21 | NASA publication (public) | Read from page images |
+| Axisymmetric plug nozzle by MOC (aerospike designer; also a benchmark candidate) | `rocket_engine/nozzle/aerospike.py`, `moc.ideal_plug` | Abdallah Elhirtsi & Zebbiche, INCAS Bulletin 15(3) 3–18 (2023), doi:10.13111/2066-8201.2023.15.3.1 | CC BY-NC-ND 4.0 | Text layer extracted; cite only, do not copy |

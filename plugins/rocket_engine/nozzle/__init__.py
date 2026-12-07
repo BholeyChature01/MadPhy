@@ -13,6 +13,7 @@ from dataclasses import dataclass
 from madphy.core.design import Design
 from madphy.core.provenance import Value
 from rocket_engine.gasdyn.nozzle_ideal import thrust_coefficient_at_ambient
+from rocket_engine.nozzle.aerospike import AEROSPIKE_MODELS
 from rocket_engine.nozzle.bell import (
     BELL_MODELS,
     bell_length_fraction,
@@ -73,4 +74,23 @@ def design_bell(d: Design, v: NozzleInputs) -> None:
     )
 
 
-DESIGNERS: dict[str, Callable[[Design, NozzleInputs], None]] = {"bell": design_bell}
+def design_annular_aerospike(d: Design, v: NozzleInputs) -> None:
+    g = d.graph
+    for key, fn in AEROSPIKE_MODELS.items():
+        d.put(
+            key,
+            g.evaluate(
+                fn, throat_area=v.throat_area, area_ratio=v.area_ratio, throat_gamma=v.throat_gamma
+            ),
+        )
+    d.not_computed(
+        "thrust_coefficient_curve",
+        "aerospike performance versus ambient pressure (altitude compensation) needs a cited "
+        "public model; not yet implemented (Phase 2 follow-up)",
+    )
+
+
+DESIGNERS: dict[str, Callable[[Design, NozzleInputs], None]] = {
+    "bell": design_bell,
+    "annular_aerospike": design_annular_aerospike,
+}

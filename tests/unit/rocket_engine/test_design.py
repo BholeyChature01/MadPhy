@@ -15,8 +15,10 @@ from typer.testing import CliRunner
 from madphy.cli import app
 from madphy.core import plugin as plugin_mod
 from madphy.core.errors import SpecError
+from madphy.core.provenance import NotComputed
 from madphy.core.spec import load_spec
 from madphy.core.verification import run_checks
+from rocket_engine.gasdyn.isentropic import _nu
 from rocket_engine.plugin import PLUGIN
 from rocket_engine.spec import RocketEngineSpec
 
@@ -45,6 +47,7 @@ def _write(tmp_path: Path, data: dict[str, Any]) -> Path:
         {"thrust": "5 kg"},
         {"nozzle": {"type": "aerospike"}},
         {"nozzle": {"type": "bell", "contour": "rao"}},
+        {"nozzle": {"type": "annular_aerospike", "contour": "angelino"}},
         {"nozzle_type": "bell"},
         {"chemistry": "magic"},
         {"burn_time": "10 s"},
@@ -123,4 +126,42 @@ def test_cli_design_and_verify(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) 
     assert "specific_impulse" in report and "validated" not in report.lower()
     res = runner.invoke(app, ["verify", str(run_dir)])
     assert res.exit_code == 0, res.output
+    plugin_mod.clear_plugins()
+
+
+AEROSPIKE = EXAMPLE.parents[1] / "kerolox_5kN_aerospike" / "spec.json"
+
+
+def test_aerospike_example_same_engine_other_nozzle() -> None:
+    bell = load_spec(EXAMPLE, spec_models=MODELS)
+    spike = load_spec(AEROSPIKE, spec_models=MODELS)
+    assert isinstance(bell, RocketEngineSpec) and isinstance(spike, RocketEngineSpec)
+    d, c = _design(spike)
+    _, b = _design(bell)
+    # same engine sizing: the nozzle type only changes the contour
+    assert c["throat_area"].m_as("m^2") == pytest.approx(b["throat_area"].m_as("m^2"))
+    # plug: starts below the lip, ends on the axis; lip circle is the exit area
+    r = c["nozzle_contour_r"].m_as("m")
+    assert 0 < r[0] < c["exit_radius"].m_as("m") and r[-1] == 0.0
+    assert (math.pi * c["exit_radius"] ** 2).m_as("m^2") == pytest.approx(
+        c["exit_area"].m_as("m^2")
+    )
+    # SP-8120 p. 21: throat flow inclined at nu(Me) toward the axis
+    assert c["throat_wall_angle"].m_as("degree") == pytest.approx(
+        math.degrees(_nu(c["contour_exit_mach"].m, c["throat_gamma"].m))
+    )
+    assert isinstance(d.card["thrust_coefficient_curve"], NotComputed)
+    report = run_checks(d, PLUGIN.checks())
+    assert report.passed, [r.message for r in report.failures()]
+    assert not report.warnings()
+
+
+def test_cli_design_aerospike(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv(plugin_mod.EXTRA_PLUGINS_ENV, raising=False)
+    plugin_mod.clear_plugins()
+    runner = CliRunner()
+    res = runner.invoke(app, ["design", str(AEROSPIKE), "--runs-dir", str(tmp_path)])
+    assert res.exit_code == 0, res.output
+    (run_dir,) = [p for p in tmp_path.iterdir() if p.is_dir()]
+    assert runner.invoke(app, ["verify", str(run_dir)]).exit_code == 0
     plugin_mod.clear_plugins()

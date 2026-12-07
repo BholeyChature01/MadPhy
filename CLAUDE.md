@@ -298,12 +298,13 @@ uv run madphy gui examples/benchmark_section/project.json          # desktop win
 uv run madphy geometry build examples/benchmark_section/project.json [--kernel cadquery] [--voxel-size 0.1]
 uv run pytest -m slow                                   # real kernel builds (slow, opt-in)
 
-# rocket engine (spec schema 3): LOX/RP-1 example, ideal L0/L1 performance, chamber + MOC contour
-uv run madphy design examples/kerolox_5kN_bell/spec.json --runs-dir runs
+# rocket engine (spec schema 3): ideal L0/L1 performance, chamber + MOC contour, optional cooling march
+uv run madphy design examples/kerolox_5kN_bell/spec.json --runs-dir runs      # LOX/RP-1 (n-dodecane coolant stand-in)
+uv run madphy design examples/methalox_5kN_bell/spec.json --runs-dir runs     # LOX/CH4, methane-cooled
 uv run madphy design examples/kerolox_5kN_aerospike/spec.json --runs-dir runs   # same engine, plug nozzle
 uv run --extra geometry madphy geometry build runs/<run_dir> --kernel cadquery   # solids + STEP/STL into <run_dir>/geometry/
 uv run madphy gui examples/kerolox_5kN_bell/spec.json   # Design, then Build geometry
-uv run pytest tests/benchmarks -rs                      # CEA benchmark + published nozzle cases
+uv run pytest tests/benchmarks -rs                      # CEA, published nozzle cases, TP-2862 cooling (-s prints ratios)
 # add a published nozzle case: one JSON in plugins/rocket_engine/benchmarks/<bell|annular_aerospike>/
 
 # end-to-end smoke test with the toy test plugin (not physics):

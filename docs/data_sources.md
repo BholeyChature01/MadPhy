@@ -8,5 +8,7 @@ license (CLAUDE.md §3, §13).
 | Standard gravity g0 = 9.80665 m/s² | `core/constants.py` | `scipy.constants.g`; exact by definition (3rd CGPM, 1901; NIST SP 330, 2019) | SciPy: BSD-3-Clause | Exact |
 | Molar gas constant R = N_A·k | `core/constants.py` | `scipy.constants.R`; exact since the 2019 SI redefinition (BIPM SI Brochure, 9th ed.) | SciPy: BSD-3-Clause | Exact; SciPy 1.18 bundles CODATA 2022 |
 | Unit definitions (e.g. 1 atm = 101325 Pa) | `core/units.py` | pint `default_en.txt` | pint: BSD-3-Clause | SI-defined conversions |
+| Thermodynamic data of combustion species (incl. RP-1, O2(L), H2(L)) | `rocket_engine/thermochem` via `cea` | Thermo database shipped with NASA `cea` 3.3.4: McBride, Zehe & Gordon, *NASA Glenn Coefficients for Calculating Thermodynamic Properties of Individual Species*, NASA TP-2002-211556 (2002) | Apache-2.0 (`cea`); NASA publication | Valid ranges per species as fitted (to 6000 K or 20000 K) |
+| RP-1311 Example 8 published output (benchmark) | `tests/benchmarks/test_cea_rp1311.py` | Gordon & McBride, *Computer Program for Calculation of Complex Chemical Equilibrium Compositions and Applications, Part II: Users Manual and Program Description*, NASA RP-1311 (1996), pp. 145–146 | NASA publication (public) | Values transcribed with page numbers |
 
-No material property tables or benchmark datasets have been added yet (Phase 1 onward).
+No material property tables have been added yet.

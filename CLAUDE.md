@@ -293,6 +293,12 @@ uv run madphy design <spec.json> --runs-dir runs        # exit 1 if checks fail 
 uv run madphy verify runs/<run_dir>                     # byte-for-byte reproducibility, exit 3 if not
 # not yet implemented: uv run madphy export runs/<run_dir> --format step   (Phase 3)
 
+# geometry (ADR-0003): PicoGK first (needs the .NET 10 SDK), CadQuery as memory fallback and for STEP
+uv sync --extra geometry                                # installs CadQuery
+uv run madphy gui examples/benchmark_section/project.json          # desktop window: kernel, voxel size, build
+uv run madphy geometry build examples/benchmark_section/project.json [--kernel cadquery] [--voxel-size 0.1]
+uv run pytest -m slow                                   # real kernel builds (slow, opt-in)
+
 # end-to-end smoke test with the toy test plugin (not physics):
 MADPHY_EXTRA_PLUGINS=tests.fixtures.toy_plugin:PLUGIN uv run python -m madphy design tests/fixtures/toy_spec.json --runs-dir runs
 ```

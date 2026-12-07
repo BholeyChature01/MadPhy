@@ -24,6 +24,15 @@ Phases and gates follow CLAUDE.md §12. A phase starts only after the previous g
 - [x] ADR-0003 prototypes built (`prototypes/kernel_eval/`)
 - [x] ADR-0003 accepted by the project owner (2026-12-07)
 
+## Started early at the owner's request
+
+- **Geometry kernel switch and desktop window** (Phase 3 scope, 2026-12-07). `madphy gui` and
+  `madphy geometry build` build the ADR-0003 benchmark section, which is test geometry, not a
+  design. PicoGK is used by default at 0.1 mm voxels. CadQuery is used when it is requested,
+  when PicoGK's predicted peak exceeds the memory budget (default 60 % of physical RAM), or
+  when the memory watchdog kills PicoGK. Real nozzle geometry plugs in after Phases 1–2. The
+  Phase 3 gate is not claimed.
+
 ## Known follow-ups
 
 - The `plugins/rocket_engine` package sits outside `src/`. Before Phase 1, decide how it is

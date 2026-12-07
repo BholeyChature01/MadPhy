@@ -1,0 +1,8 @@
+{
+  "schema_version": "1",
+  "domain": "toy",
+  "name": "toy-too-big",
+  "width": "20 m",
+  "height": "1 m",
+  "max_area": "10 m**2"
+}

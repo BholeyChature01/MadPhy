@@ -6,13 +6,20 @@ from madphy.core.provenance import Citation
 
 __all__ = [
     "ALDO_ARGROW_1994",
+    "BARTZ_1957",
+    "COLEBROOK_1939",
+    "DITTUS_BOELTER_1930",
     "ELHIRTSI_ZEBBICHE_2023",
+    "INCROPERA_2007",
+    "KAYS_CRAWFORD_1993",
     "NACA_1135",
     "RP_1311_P1",
     "RP_1311_P2",
     "SP_125",
     "SP_8120",
     "TP_2002_211556",
+    "TP_2862",
+    "WINTERTON_1998",
 ]
 
 NACA_1135 = Citation(
@@ -91,4 +98,81 @@ SP_125 = Citation(
     year=1971,
     publisher="NASA SP-125",
     url="https://ntrs.nasa.gov/citations/19710019929",
+)
+
+# --- Phase 4 cooling ---------------------------------------------------------------------
+# "unchecked" in a locator: taken from the standard text, not re-read against a copy here.
+
+BARTZ_1957 = Citation(
+    key="bartz-1957",
+    authors="Bartz, D. R.",
+    title=(
+        "A Simple Equation for Rapid Estimation of Rocket Nozzle Convective Heat Transfer "
+        "Coefficients"
+    ),
+    year=1957,
+    publisher="Jet Propulsion 27(1), 49-51",
+    doi="10.2514/8.12572",
+)
+
+TP_2862 = Citation(
+    key="nasa-tp-2862",
+    authors="Masters, P. A.; Armstrong, E. S.; Price, H. G.",
+    title=(
+        "High-Pressure Calorimeter Chamber Tests for Liquid Oxygen/Kerosene (LOX/RP-1) Rocket "
+        "Combustion"
+    ),
+    year=1988,
+    publisher="NASA TP-2862",
+    url="https://ntrs.nasa.gov/citations/19890006608",
+)
+
+DITTUS_BOELTER_1930 = Citation(
+    key="dittus-boelter-1930",
+    authors="Dittus, F. W.; Boelter, L. M. K.",
+    title="Heat Transfer in Automobile Radiators of the Tubular Type",
+    year=1930,
+    publisher=(
+        "University of California Publications in Engineering 2(13), 443-461; reprinted in "
+        "Int. Commun. Heat Mass Transfer 12 (1985) 3-22"
+    ),
+    doi="10.1016/0735-1933(85)90003-X",
+)
+
+WINTERTON_1998 = Citation(
+    key="winterton-1998",
+    authors="Winterton, R. H. S.",
+    title="Where did the Dittus and Boelter equation come from?",
+    year=1998,
+    publisher="Int. J. Heat Mass Transfer 41(4-5), 809-810",
+    locator="Nu = 0.023 Re^0.8 Pr^0.4 (heating) as the form in use",
+    doi="10.1016/S0017-9310(97)00177-4",
+)
+
+COLEBROOK_1939 = Citation(
+    key="colebrook-1939",
+    authors="Colebrook, C. F.",
+    title=(
+        "Turbulent Flow in Pipes, with Particular Reference to the Transition Region between "
+        "the Smooth and Rough Pipe Laws"
+    ),
+    year=1939,
+    publisher="Journal of the Institution of Civil Engineers 11(4), 133-156",
+    doi="10.1680/ijoti.1939.13150",
+)
+
+INCROPERA_2007 = Citation(
+    key="incropera-2007",
+    authors="Incropera, F. P.; DeWitt, D. P.; Bergman, T. L.; Lavine, A. S.",
+    title="Fundamentals of Heat and Mass Transfer, 6th edition",
+    year=2007,
+    publisher="Wiley",
+)
+
+KAYS_CRAWFORD_1993 = Citation(
+    key="kays-crawford-1993",
+    authors="Kays, W. M.; Crawford, M. E.",
+    title="Convective Heat and Mass Transfer, 3rd edition",
+    year=1993,
+    publisher="McGraw-Hill",
 )

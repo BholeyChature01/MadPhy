@@ -8,8 +8,10 @@ __all__ = [
     "ALDO_ARGROW_1994",
     "BARTZ_1957",
     "COLEBROOK_1939",
+    "COOLPROP_2014",
     "DITTUS_BOELTER_1930",
     "ELHIRTSI_ZEBBICHE_2023",
+    "HUBER_2009",
     "INCROPERA_2007",
     "KAYS_CRAWFORD_1993",
     "NACA_1135",
@@ -175,4 +177,30 @@ KAYS_CRAWFORD_1993 = Citation(
     title="Convective Heat and Mass Transfer, 3rd edition",
     year=1993,
     publisher="McGraw-Hill",
+)
+
+COOLPROP_2014 = Citation(
+    key="coolprop-2014",
+    authors="Bell, I. H.; Wronski, J.; Quoilin, S.; Lemort, V.",
+    title=(
+        "Pure and Pseudo-pure Fluid Thermophysical Property Evaluation and the Open-Source "
+        "Thermophysical Property Library CoolProp"
+    ),
+    year=2014,
+    publisher="Ind. Eng. Chem. Res. 53(6), 2498-2508",
+    doi="10.1021/ie4033999",
+)
+
+HUBER_2009 = Citation(
+    key="huber-2009-rp1",
+    authors="Huber, M. L.; Lemmon, E. W.; Ott, L. S.; Bruno, T. J.",
+    title=(
+        "Preliminary Surrogate Mixture Models for the Thermophysical Properties of Rocket "
+        "Propellants RP-1 and RP-2"
+    ),
+    year=2009,
+    publisher="Energy & Fuels 23, 3083-3088",
+    locator="Table 3 (288.7 K, 101.325 kPa); Conclusions",
+    doi="10.1021/ef900216z",
+    url="https://tsapps.nist.gov/publication/get_pdf.cfm?pub_id=900238",
 )

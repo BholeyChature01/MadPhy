@@ -1,0 +1,23 @@
+{
+  "title": "CuCrZr (C-18150, Cu-1.5Cr-0.5Zr wt.%), laser powder-bed fusion",
+  "condition": "L-PBF, heat-treated (second thermal cycle to 1000 degC). As-built material is far lower (about 105 W/(m K) at room temperature, same figure), so parts must be aged.",
+  "note": "Values read from plot (Fig. 1c, curve 'Angled-2', the lowest of the three second-cycle orientations, chosen because lower k gives a hotter wall). Reading resolution about +/-5 W/(m K); orientation spread up to about 25 W/(m K) (Horizontal-2 is highest). Second-cycle data end at 800 degC.",
+  "citation": {
+    "key": "zeng-2021-c18150",
+    "authors": "Zeng, C.; Wen, H.; Bernard, B. C.; Raush, J. R.; Gradl, P. R.; Khonsari, M.; Guo, S. M.",
+    "title": "Effect of Temperature History on Thermal Properties of Additively Manufactured C-18150 Alloy Samples",
+    "year": 2021,
+    "publisher": "Manufacturing Letters 28",
+    "locator": "Fig. 1c (curve Angled-2)",
+    "doi": "10.1016/j.mfglet.2021.02.002",
+    "url": "https://ntrs.nasa.gov/citations/20210010991"
+  },
+  "conductivity": {
+    "temperature_unit": "degC",
+    "unit": "W/(m*K)",
+    "points": [
+      [25, 248], [50, 249], [100, 254], [200, 271], [300, 277], [350, 275],
+      [400, 276], [450, 278], [500, 292], [600, 296], [700, 284], [800, 273]
+    ]
+  }
+}

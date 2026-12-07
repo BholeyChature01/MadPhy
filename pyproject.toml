@@ -11,6 +11,7 @@ license = { text = "Apache-2.0" }
 requires-python = ">=3.12"
 dependencies = [
     "cea>=3.3.4,<4",
+    "coolprop>=8.1.0",
     "numpy>=1.26,<3.0",
     "pint>=0.24",
     "pydantic>=2.7,<3.0",

@@ -4,7 +4,7 @@ Phases and gates follow CLAUDE.md §12. A phase starts only after the previous g
 
 | Phase | Deliverable | Status |
 |---|---|---|
-| 0 | Skeleton, core (units, specs, provenance, verification engine), geometry-kernel ADR | **In progress.** Core is done and tested (2026-12-07). Kernel prototypes and ADR-0003 are pending. |
+| 0 | Skeleton, core (units, specs, provenance, verification engine), geometry-kernel ADR | **Done.** Core is done and tested (2026-12-07). Kernel prototypes done; ADR-0003 accepted (PicoGK first, CadQuery fallback and STEP). **Gate passed.** |
 | 1 | Gas dynamics L0 + thermochemistry wrappers | Not started |
 | 2 | Nozzle design: bell, aerospike, truncation, channel option | Not started |
 | 3 | Nozzle and chamber solids with the chosen kernel | Not started |
@@ -21,7 +21,8 @@ Phases and gates follow CLAUDE.md §12. A phase starts only after the previous g
 - [x] Tests pass (`uv run pytest`); `ruff` and `mypy --strict` are clean
 - [x] ADR-0001 name and license
 - [x] ADR-0002 provenance model
-- [ ] ADR-0003 geometry kernel: prototypes built and the ADR approved by the project owner
+- [x] ADR-0003 prototypes built (`prototypes/kernel_eval/`)
+- [x] ADR-0003 accepted by the project owner (2026-12-07)
 
 ## Known follow-ups
 

@@ -1,7 +1,9 @@
 # ADR-0003: Geometry kernel
 
-- **Status:** Proposed. Prototypes are pending (next session). **The Phase 0 gate stays open
-  until this ADR is accepted.**
+- **Status:** Accepted (decided by the project owner, 2026-12-07): **PicoGK first, CadQuery
+  when PicoGK would use too much memory, and CadQuery for STEP.** This closes the Phase 0 gate.
+- **Evidence:** `prototypes/kernel_eval/` (throwaway prototype, not part of `madphy`).
+  Full results: `prototypes/kernel_eval/results/summary.md` and `summary.json`.
 
 ## Context
 
@@ -9,21 +11,153 @@ CLAUDE.md §6: regenerative cooling channels, manifolds and lattices make up the
 geometry. The chosen approach must give watertight output, controllable resolution,
 programmatic channel sweeps along curves, booleans at scale, and STL/3MF/STEP export.
 
-## Candidates to prototype
+Two kernels were prototyped, chosen with the project owner:
 
-| Candidate | Kind | Questions to answer |
-|---|---|---|
-| PicoGK (LEAP 71, open source) | Voxel/implicit | License; how to call a C#/.NET kernel from Python; runtime install on Windows/Linux |
-| OpenVDB / libfive / Python SDF libraries | Implicit | Python bindings, meshing quality, licenses |
-| CadQuery (OpenCASCADE) | B-rep | Channel sweeps on a curved wall, boolean robustness, STEP quality |
-| Hybrid | Both | Implicit for channels, B-rep for exact interfaces |
+| Kernel | Kind | Access from Python | License (checked) |
+|---|---|---|---|
+| PicoGK 2.4.0 (LEAP 71) | Voxel / implicit (OpenVDB-based) | None official. A small C# console helper (official NuGet package, .NET 10 SDK) driven by a JSON job file as a subprocess | Apache-2.0 (NuGet metadata) |
+| CadQuery 2.8.0 + OCP 7.9.3 | B-rep (OpenCASCADE) | Native Python, `pip`/`uv` wheels | CadQuery and OCP bindings: Apache-2.0 (wheel metadata). The wheel also bundles OCCT and third-party DLLs (FreeImage, OpenEXR, …) without license files: **not audited** |
 
-## Plan
+Other implicit kernels (OpenVDB directly, libfive, Python SDF libraries) were not prototyped.
 
-1. Build the same cooled-nozzle section (a contoured wall plus N helical or axial channels)
-   with each shortlisted kernel.
-2. Report the resolution, runtime, memory, watertightness, file sizes and STEP availability
-   of each.
-3. Check every license against Apache-2.0 (ADR-0001) and record them.
-4. Bring the results to the project owner for a decision. Any new dependency needs approval
-   first.
+## Test geometry
+
+One shared definition (`case.json`, `geometry_case.py`). It is a **geometry benchmark, not a
+design**: the dimensions are representative of a ~5 kN-class nozzle section and carry no
+physics.
+
+- Wall contour r_w(x): cylinder R 30 mm, 30° converging cone, throat Rt 15 mm with blend
+  arcs, 15° diverging cone back to R 30 mm, about 100 mm long. C1 continuous.
+- Radial layers from the wall: liner 0.8 mm, channel band 1.5 mm, closeout 1.5 mm.
+- 48 annular-sector channels, width φ(x) = 2π/N − land/r_mid with a 1.0 mm land, so channels
+  narrow to about 1.2 mm at the throat. **Case A:** axial. **Case B:** 20° helix.
+- An annular manifold ring at the exit joins all 48 channels (boolean stress test).
+- Reference volumes by fine numerical integration: solid 56 389.35 mm³, internal cavity
+  19 061.51 mm³. The helix is a shear in (x, θ), so case B has the same reference volumes.
+
+Both kernels consume the same sampled tables. Every STL was judged by an independent mesh
+checker (`meshcheck.py`, numpy/scipy): boundary and non-manifold edges, orientation,
+zero-area triangles, components, Euler characteristic and genus, and the signed volume per
+component. The expected result is 2 components (the solid, and the cavity as an inner shell
+of negative volume), each of genus 1.
+
+## Results
+
+Machine: 16 cores, 23.3 GB RAM, Windows 11. Times are wall-clock for one build.
+
+**CadQuery** (each channel is a loft through sector wires at M stations, rotated by θ(x) for
+case B, then one multi-tool `cut`):
+
+| Case | Loft stations | Build s | Peak RAM | STEP | STL tol 0.01 mm | Raw STL watertight | Kernel volume err | Mesh volume err (tol 0.01) |
+|---|---|---|---|---|---|---|---|---|
+| A | 24 | 16 | 2.8 GB | 6.9 MB | 0.19 M tris, 9 MB | yes | +0.003 % | −0.016 % |
+| A | 48 | 26 | 4.9 GB | 11 MB | 0.18 M tris, 9 MB | yes | −0.001 % | −0.016 % |
+| B | 24 | 42 | 3.1 GB | 6.9 MB | 0.23 M tris, 11 MB | yes | +0.003 % | −0.009 % |
+| B | 48 | 70 | 5.6 GB | 11 MB | 0.22 M tris, 11 MB | yes | −0.001 % | −0.010 % |
+
+`isValid()` is true for all four. Every STL has 2 components, genus [1, 1] and no zero-area
+triangles. The cavity volume is within 0.03 %. STEP export takes under 1 s and STL export
+under 3 s.
+
+**PicoGK** (solid band and channel cavity as approximate signed-distance functions, voxelised,
+then `BoolSubtract`, then meshed):
+
+| Case | Voxel | Build s | Peak RAM | STL | Raw STL watertight | Zero-area tris | Watertight after dropping them | Mesh volume err | Cavity volume err |
+|---|---|---|---|---|---|---|---|---|---|
+| A | 0.2 mm | 9 | 1.0 GB | 5.9 M tris, 296 MB | **no** | 1 200 | yes, genus [1, 1] | +0.45 % | −1.4 % |
+| A | 0.1 mm | 52 | 7.2 GB | 23.8 M tris, 1.19 GB | **no** | 4 408 | yes, genus [1, 1] | +0.12 % | −0.36 % |
+| A | 0.05 mm | — | — | — | crashed (see below) | | | | |
+| B | 0.2 mm | 6 | 1.0 GB | 6.2 M tris, 310 MB | **no** | 1 200 | yes, genus [1, 1] | +0.49 % | −1.5 % |
+| B | 0.1 mm | 43 | 7.2 GB | 25.0 M tris, 1.25 GB | **no** | 4 112 | yes, genus [1, 1] | +0.12 % | −0.39 % |
+| B | 0.05 mm | — | — | — | crashed (see below) | | | | |
+
+At 0.05 mm both builds voxelised the solid and the cavity (15–18 GB working set), then
+crashed inside PicoGK's native boolean: case A with a stack overflow, case B with an access
+violation at about 18 GB.
+A retry of case A with the build on a 1 GB thread stack crashed the same way (stack overflow,
+at about 17 GB), so the stack size is not the cause. **0.05 mm is not achievable on this
+machine** and is not run again: the attempts made the laptop unresponsive.
+
+## Findings
+
+1. **Both kernels built every case, including the helical channels and the 48-way manifold
+   boolean.** Neither needed workarounds for the sweep along the curved wall.
+2. **Accuracy.** CadQuery is exact to tessellation: the kernel volume is within 0.003 %, and
+   mesh error is set by the STL tolerance. PicoGK converges at first order in voxel size
+   (+0.45 % → +0.12 % on the solid), and its cavity is systematically small (−1.4 % → −0.36 %).
+   Thin channels are where voxel error concentrates.
+3. **Mesh output.** CadQuery STLs are about 0.2 M triangles and closed as written. PicoGK
+   STLs are 6–25 M triangles (0.3–1.25 GB) and always contain zero-area triangles. Strictly,
+   they are not watertight until those are removed. The topology is right once they are
+   dropped, so a mesh clean-up step would be mandatory.
+4. **Memory and resolution ceiling.** On a 23 GB machine PicoGK tops out at 0.1 mm voxels for
+   one nozzle section, which is 8 voxels across the 0.8 mm liner. A full engine at the same
+   voxel size is several times larger. CadQuery peaks at 2.8–5.6 GB here, mostly in the
+   48-tool boolean.
+5. **STEP.** Only CadQuery produces STEP (CLAUDE.md §6 requires it). PicoGK gives meshes
+   (STL; 3MF not tried).
+6. **Pitfalls found** (each now handled in the prototype):
+   - CadQuery with 12 loft stations broke through the liner (genus 97). `isValid()` alone
+     would not show this, but the independent mesh checker caught it. 24 or more stations
+     are clean. **Loft-station count must be a verified parameter, not a guess.**
+   - OCC's default `Shape.Volume()` is off by up to −0.14 % on these shapes. The adaptive
+     `BRepGProp.VolumeProperties_s` gives 0.003 %.
+   - PicoGK's `CalculateProperties` fills internal voids, so the volume it reports includes
+     the cavity, and it roughly doubles memory. It must not be used for volume checks.
+   - The prototype's own C# helper had a float32 rounding index bug at the domain edge (fixed; not a PicoGK bug).
+7. **Integration cost.** CadQuery is a Python dependency: about 160 lines, in-process, with
+   wheels for Linux, Windows and macOS. PicoGK needs a .NET 10 SDK, a C# helper (about 210
+   lines), a subprocess and JSON bridge, and gigabyte-scale STL files moved between processes.
+   It does ship native runtimes for win-x64, linux-x64 and osx-arm64, so Linux CI is possible
+   but was **not tested**.
+8. **Where voxels win.** The PicoGK geometry code is simple, because SDFs compose with no
+   topology bookkeeping. Booleans never failed, and build time at 0.2 mm is under 10 s.
+   Lattices and organic manifolds would likely favour it; they were not part of this test.
+
+## Decision
+
+The project owner chose **PicoGK as the primary geometry kernel, with CadQuery as the fallback
+when a PicoGK build would use too much memory.** (On the evidence alone, the evaluation had
+recommended CadQuery first; that recommendation and the findings above stay on record.)
+
+How this works in Phase 3, behind one thin `madphy.geometry` interface so plugins never call
+either kernel directly:
+
+1. **Voxel size comes from the geometry, not from a guess.** It is set so the thinnest feature
+   gets a minimum number of voxels across (the prototype used 8 across the 0.8 mm liner at
+   0.1 mm). The minimum is a setting, verified by a convergence check.
+2. **Memory check before building.** Predict PicoGK's peak memory from the voxel count of the
+   part, using a model calibrated on measured builds (this ADR's table is the first data:
+   1.0 GB at 0.2 mm and 7.2 GB at 0.1 mm for one nozzle section, and over 18 GB, crashing,
+   at 0.05 mm). If the prediction exceeds the memory budget, build with CadQuery instead. The
+   budget is a run setting; its default is chosen in the Phase 3 plan.
+3. **Fallback on failure.** PicoGK runs in its own subprocess (as in the prototype). If it
+   crashes or runs out of memory anyway, the build falls back to CadQuery. A crash never
+   takes the run down.
+4. **Fail loudly.** The backend used, the reason (budget or crash), the voxel size and the
+   predicted and measured memory are recorded in provenance and shown in the report.
+5. **STEP always comes from CadQuery.** PicoGK has no STEP output, and CLAUDE.md §6 requires
+   it. Features that need exact STEP (interfaces, flanges, ports) are built in B-rep.
+6. **PicoGK meshes are cleaned and checked.** Zero-area triangles are removed, then every mesh
+   passes the independent mesh check (watertight, genus, per-component volume against an
+   analytical reference) before export. The kernel's own claims are not trusted.
+
+Consequences:
+
+- **Two kernels to maintain:** the .NET 10 SDK plus a C# helper for PicoGK, and the
+  `cadquery` Python package. Both are added to the main project in Phase 3, once the Phase 3
+  plan is approved (CLAUDE.md §10).
+- **Results depend on which kernel ran.** PicoGK volumes carry voxel error (+0.12 % at
+  0.1 mm, cavity −0.36 %), whereas CadQuery is exact to tessellation. The report states
+  which applies, and checks use tolerances suited to each backend.
+- **Large files.** PicoGK STLs run to about 1 GB per nozzle section at 0.1 mm. Phase 3 needs
+  mesh decimation or 3MF before full-engine output is practical.
+- **CadQuery conditions still apply:** verify loft and sweep station counts by convergence;
+  audit the licenses of the libraries bundled in the OCP wheel before any redistribution.
+- **PicoGK on Linux has not been tested.** Its NuGet package ships a linux-x64 runtime; check
+  it before relying on Docker or CI.
+
+## Not tested
+
+3MF export, PicoGK on Linux, OpenVDB/libfive/Python SDF libraries, lattices, full-engine
+scale, and GPU use.

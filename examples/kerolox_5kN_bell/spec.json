@@ -1,17 +1,34 @@
 {
-  "schema_version": "2",
+  "schema_version": "3",
   "domain": "rocket_engine",
   "name": "kerolox-5kN-bell",
-  "description": "Example inputs, not a recommendation: LOX/RP-1, 5 kN, 20 bar, O/F 2.3, expanded to 1 atm at sea level. L0/L1 ideal performance and an ideal minimum-length bell contour.",
+  "description": "Example inputs (including chamber, wall and cowl dimensions), not a recommendation: LOX/RP-1, 5 kN, 20 bar, O/F 2.3, expanded to 1 atm at sea level. L0/L1 ideal performance and an ideal minimum-length bell contour.",
   "propellants": {
-    "fuel": {"name": "RP-1", "temperature": "298.15 K"},
-    "oxidizer": {"name": "O2(L)", "temperature": "90.17 K"}
+    "fuel": {
+      "name": "RP-1",
+      "temperature": "298.15 K"
+    },
+    "oxidizer": {
+      "name": "O2(L)",
+      "temperature": "90.17 K"
+    }
   },
   "mixture_ratio": 2.3,
   "chamber_pressure": "20 bar",
   "thrust": "5 kN",
-  "expansion": {"exit_pressure": "1 atm"},
+  "expansion": {
+    "exit_pressure": "1 atm"
+  },
   "ambient_pressure": "1 atm",
   "chemistry": "equilibrium",
-  "nozzle": {"type": "bell", "contour": "ideal_minimum_length"}
+  "nozzle": {
+    "type": "bell",
+    "contour": "ideal_minimum_length",
+    "chamber": {
+      "characteristic_length": "1.0 m",
+      "contraction_ratio": 4.0,
+      "convergent_half_angle": "30 deg"
+    },
+    "wall_thickness": "2 mm"
+  }
 }

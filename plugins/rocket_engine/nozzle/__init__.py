@@ -9,10 +9,13 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import dataclass
+from typing import Any
 
 from madphy.core.design import Design
 from madphy.core.provenance import Value
+from madphy.core.units import Q_
 from rocket_engine.gasdyn.nozzle_ideal import thrust_coefficient_at_ambient
+from rocket_engine.nozzle import chamber as ch
 from rocket_engine.nozzle.aerospike import AEROSPIKE_MODELS
 from rocket_engine.nozzle.bell import (
     BELL_MODELS,
@@ -20,6 +23,7 @@ from rocket_engine.nozzle.bell import (
     reference_cone_length,
     throat_radius,
 )
+from rocket_engine.spec import AnnularAerospikeNozzle, BellNozzle
 
 __all__ = ["DESIGNERS", "NozzleInputs"]
 
@@ -37,7 +41,11 @@ class NozzleInputs:
     ambient_pressure_grid: Value
 
 
-def design_bell(d: Design, v: NozzleInputs) -> None:
+_WALL_NOTE = "wall thickness is a user-supplied input; not structurally checked until Phase 5"
+
+
+def design_bell(d: Design, v: NozzleInputs, spec: Any) -> None:
+    assert isinstance(spec, BellNozzle)
     g = d.graph
     out = {
         key: g.evaluate(
@@ -47,7 +55,8 @@ def design_bell(d: Design, v: NozzleInputs) -> None:
     }
     for key, value in out.items():
         d.put(key, value)
-    d.put("throat_radius", g.evaluate(throat_radius, throat_area=v.throat_area))
+    rt = g.evaluate(throat_radius, throat_area=v.throat_area)
+    d.put("throat_radius", rt)
     cone = g.evaluate(reference_cone_length, throat_area=v.throat_area, area_ratio=v.area_ratio)
     d.put("reference_cone_length", cone)
     d.put(
@@ -73,8 +82,55 @@ def design_bell(d: Design, v: NozzleInputs) -> None:
         "pressure ratio are optimistic"
     )
 
+    c = spec.chamber
+    l_star = g.spec_input("characteristic_length", c.characteristic_length)
+    cr = g.spec_input("contraction_ratio", Q_(c.contraction_ratio, ""))
+    alpha = g.spec_input("convergent_half_angle", c.convergent_half_angle)
+    for key, value in (
+        ("characteristic_length", l_star),
+        ("contraction_ratio", cr),
+        ("convergent_half_angle", alpha),
+        ("wall_thickness", g.spec_input("wall_thickness", spec.wall_thickness)),
+    ):
+        d.put(key, value)
+    vc = g.evaluate(ch.chamber_volume, characteristic_length=l_star, throat_area=v.throat_area)
+    rc = g.evaluate(ch.chamber_radius, throat_radius=rt, contraction_ratio=cr)
+    lconv = g.evaluate(
+        ch.convergent_length, chamber_radius=rc, throat_radius=rt, convergent_half_angle=alpha
+    )
+    lcyl = g.evaluate(
+        ch.cylinder_length,
+        chamber_volume=vc,
+        chamber_radius=rc,
+        throat_radius=rt,
+        convergent_length=lconv,
+    )
+    for key, value in (
+        ("chamber_volume", vc),
+        ("chamber_radius", rc),
+        ("convergent_length", lconv),
+        ("cylinder_length", lcyl),
+    ):
+        d.put(key, value)
+    d.put(
+        "engine_length",
+        g.evaluate(
+            ch.engine_length,
+            cylinder_length=lcyl,
+            convergent_length=lconv,
+            nozzle_length=out["nozzle_length"],
+        ),
+    )
+    d.assumptions += [
+        "chamber: L*, contraction ratio and convergent half-angle are user-supplied inputs",
+        "chamber geometry: sharp corners at the cylinder-cone joint and at the throat (no "
+        "fillet radii); injector face not modelled (Phase 5)",
+        _WALL_NOTE,
+    ]
 
-def design_annular_aerospike(d: Design, v: NozzleInputs) -> None:
+
+def design_annular_aerospike(d: Design, v: NozzleInputs, spec: Any) -> None:
+    assert isinstance(spec, AnnularAerospikeNozzle)
     g = d.graph
     for key, fn in AEROSPIKE_MODELS.items():
         d.put(
@@ -88,9 +144,17 @@ def design_annular_aerospike(d: Design, v: NozzleInputs) -> None:
         "aerospike performance versus ambient pressure (altitude compensation) needs a cited "
         "public model; not yet implemented (Phase 2 follow-up)",
     )
+    d.put("cowl_length", g.spec_input("cowl_length", spec.cowl_length))
+    d.put("wall_thickness", g.spec_input("wall_thickness", spec.wall_thickness))
+    d.assumptions += [
+        "aerospike geometry: plug from the throat point to the tip plus a cowl ring ending at "
+        "the lip; the subsonic feed passage upstream of the throat is not designed",
+        _WALL_NOTE,
+    ]
 
 
-DESIGNERS: dict[str, Callable[[Design, NozzleInputs], None]] = {
+# (design, sized inputs, the spec's nozzle section)
+DESIGNERS: dict[str, Callable[[Design, NozzleInputs, Any], None]] = {
     "bell": design_bell,
     "annular_aerospike": design_annular_aerospike,
 }

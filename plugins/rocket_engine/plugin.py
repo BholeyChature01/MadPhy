@@ -168,6 +168,7 @@ class RocketEnginePlugin:
                 chamber_pressure=pc,
                 ambient_pressure_grid=grid,
             ),
+            spec.nozzle,
         )
         d.not_computed("wall_temperature", "regenerative cooling model is Phase 4")
         d.assumptions += [

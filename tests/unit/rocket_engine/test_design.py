@@ -30,6 +30,9 @@ def _data() -> dict[str, Any]:
     return json.loads(EXAMPLE.read_text(encoding="utf-8"))
 
 
+_CH = {"characteristic_length": "1 m", "contraction_ratio": 4.0, "convergent_half_angle": "30 deg"}
+
+
 def _write(tmp_path: Path, data: dict[str, Any]) -> Path:
     p = tmp_path / "spec.json"
     p.write_text(json.dumps(data), encoding="utf-8")
@@ -46,8 +49,14 @@ def _write(tmp_path: Path, data: dict[str, Any]) -> Path:
         {"chamber_pressure": "-20 bar"},
         {"thrust": "5 kg"},
         {"nozzle": {"type": "aerospike"}},
-        {"nozzle": {"type": "bell", "contour": "rao"}},
+        {"nozzle": {**_data()["nozzle"], "contour": "rao"}},
         {"nozzle": {"type": "annular_aerospike", "contour": "angelino"}},
+        {"nozzle": {"type": "bell", "contour": "ideal_minimum_length"}},  # no chamber, wall
+        {"nozzle": {**_data()["nozzle"], "wall_thickness": "0 mm"}},
+        {"nozzle": {**_data()["nozzle"], "chamber": {**_CH, "contraction_ratio": 1.0}}},
+        {"nozzle": {**_data()["nozzle"], "chamber": {**_CH, "convergent_half_angle": "90 deg"}}},
+        {"nozzle": {**_data()["nozzle"], "chamber": {**_CH, "characteristic_length": "1"}}},
+        {"nozzle": {"type": "annular_aerospike", "wall_thickness": "2 mm"}},  # no cowl_length
         {"nozzle_type": "bell"},
         {"chemistry": "magic"},
         {"burn_time": "10 s"},
@@ -61,7 +70,13 @@ def test_invalid_specs_rejected(tmp_path: Path, change: dict[str, Any]) -> None:
 def test_schema_1_is_rejected_with_migration_hint(tmp_path: Path) -> None:
     data = {**_data(), "schema_version": "1", "nozzle_type": "bell"}
     del data["nozzle"]
-    with pytest.raises(SpecError, match=re.escape('"nozzle": {"type": "bell"')):
+    with pytest.raises(SpecError, match=re.escape('"nozzle" section')):
+        load_spec(_write(tmp_path, data), spec_models=MODELS)
+
+
+def test_schema_2_is_rejected_with_migration_hint(tmp_path: Path) -> None:
+    data = {**_data(), "schema_version": "2", "nozzle": {"type": "bell"}}
+    with pytest.raises(SpecError, match=re.escape('"chamber" {characteristic_length')):
         load_spec(_write(tmp_path, data), spec_models=MODELS)
 
 
@@ -91,6 +106,15 @@ def test_example_design_card_is_consistent() -> None:
         c["exit_area"].m_as("m^2"), rel=5e-3
     )
     assert 0 < c["throat_wall_angle"].m_as("degree") < 90
+    # chamber: V_c = L* A_t, and cylinder + frustum volumes add back to V_c
+    rc, rt, lconv = c["chamber_radius"], c["throat_radius"], c["convergent_length"]
+    assert (rc**2 / rt**2).m_as("") == pytest.approx(c["contraction_ratio"].m)
+    v = math.pi * (rc**2 * c["cylinder_length"] + lconv * (rc**2 + rc * rt + rt**2) / 3)
+    assert v.m_as("m^3") == pytest.approx(c["chamber_volume"].m_as("m^3"))
+    assert c["chamber_volume"].m_as("m^3") == pytest.approx(
+        (c["characteristic_length"] * c["throat_area"]).m_as("m^3")
+    )
+    assert c["cylinder_length"].m > 0
     # C_F curve: vacuum end = Ivac/c*, and it passes through the design point (pa = 1 atm)
     pa, cf = c["ambient_pressure_grid"].m_as("atm"), c["thrust_coefficient_curve"].m
     assert pa[0] == 0.0 and cf[0] == pytest.approx(
@@ -100,6 +124,15 @@ def test_example_design_card_is_consistent() -> None:
     report = run_checks(d, PLUGIN.checks())
     assert report.passed, [r.message for r in report.failures()]
     assert not report.warnings()
+
+
+def test_inconsistent_chamber_inputs_fail_the_cylinder_check() -> None:
+    nozzle = {**_data()["nozzle"], "chamber": {**_CH, "characteristic_length": "1 cm"}}
+    spec = RocketEngineSpec.model_validate({**_data(), "nozzle": nozzle})
+    d, c = _design(spec)
+    assert c["cylinder_length"].m < 0
+    report = run_checks(d, PLUGIN.checks())
+    assert [r.check_id for r in report.failures()] == ["rocket_engine.chamber_cylinder_positive"]
 
 
 def test_area_ratio_mode_matches_exit_pressure_mode() -> None:
@@ -151,6 +184,8 @@ def test_aerospike_example_same_engine_other_nozzle() -> None:
         math.degrees(_nu(c["contour_exit_mach"].m, c["throat_gamma"].m))
     )
     assert isinstance(d.card["thrust_coefficient_curve"], NotComputed)
+    # lip downstream of the throat point B by L sin(nu_e) (straight sonic line)
+    assert c["cowl_lip_x"].m > 0
     report = run_checks(d, PLUGIN.checks())
     assert report.passed, [r.message for r in report.failures()]
     assert not report.warnings()

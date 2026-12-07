@@ -1,0 +1,8 @@
+{
+  "schema_version": "1",
+  "domain": "toy",
+  "name": "toy-demo",
+  "description": "Toy rectangle used to exercise the MadPhy core pipeline (not physics).",
+  "width": "2 m",
+  "max_area": {"value": 10, "unit": "m**2"}
+}

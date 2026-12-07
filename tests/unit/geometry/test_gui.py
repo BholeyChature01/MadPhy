@@ -1,0 +1,70 @@
+"""Desktop window smoke test: fields drive the project settings."""
+
+from __future__ import annotations
+
+import tkinter as tk
+from collections.abc import Iterator
+from pathlib import Path
+
+import pytest
+
+from madphy.core.units import magnitude_in
+from madphy.geometry.project import load_project
+from madphy.gui import GeometryWindow
+
+EXAMPLE = Path(__file__).parents[3] / "examples" / "benchmark_section" / "project.json"
+
+
+@pytest.fixture(scope="module")
+def root() -> Iterator[tk.Tk]:
+    # One Tcl interpreter per process: repeated tk.Tk() intermittently fails on Windows.
+    try:
+        r = tk.Tk()
+    except tk.TclError as exc:
+        pytest.skip(f"no display: {exc}")
+    r.withdraw()
+    yield r
+    r.destroy()
+
+
+@pytest.fixture
+def win(root: tk.Tk) -> Iterator[GeometryWindow]:
+    top = tk.Toplevel(root)
+    yield GeometryWindow(top, EXAMPLE)
+    top.destroy()
+
+
+def test_loads_example_project(win: GeometryWindow) -> None:
+    p = win.project()
+    assert p == load_project(EXAMPLE)
+    assert p.geometry.kernel == "picogk"
+    assert magnitude_in(p.geometry.voxel_size, "mm") == pytest.approx(0.1)
+
+
+def test_kernel_toggles_fields(win: GeometryWindow) -> None:
+    win.kernel.set("cadquery")
+    assert str(win.voxel_entry.cget("state")) == "disabled"
+    assert str(win.stations_entry.cget("state")) == "normal"
+    win.kernel.set("picogk")
+    assert str(win.voxel_entry.cget("state")) == "normal"
+    assert str(win.stations_entry.cget("state")) == "disabled"
+
+
+def test_fields_write_settings_and_prediction(win: GeometryWindow) -> None:
+    win.voxel.set("0.2")
+    win.budget.set("8")
+    win.case.set("B")
+    g = win.project().geometry
+    assert magnitude_in(g.voxel_size, "mm") == pytest.approx(0.2)
+    assert g.memory_budget_gb == 8
+    assert win.project().case == "B"
+    assert "1.0 GB" in win.prediction.cget("text")
+    win.voxel.set("0.05")
+    assert "CadQuery" in win.prediction.cget("text")  # over budget: fallback announced
+
+
+def test_save_round_trip(win: GeometryWindow, tmp_path: Path) -> None:
+    win.kernel.set("cadquery")
+    out = tmp_path / "p.json"
+    win.save_to(out)
+    assert load_project(out) == win.project()

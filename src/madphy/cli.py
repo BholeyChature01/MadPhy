@@ -100,6 +100,22 @@ def list_plugins() -> None:
             typer.echo(f"  {m.name} [{m.fidelity.value}] {m.source.describe()}")
 
 
+@app.command()
+def gui(
+    project: Annotated[Path | None, typer.Argument(help="Geometry project JSON to open.")] = None,
+    runs_dir: Annotated[
+        Path, typer.Option("--runs-dir", help="Directory that receives run folders.")
+    ] = Path("runs"),
+) -> None:
+    """Open the desktop window: choose PicoGK or CadQuery and the voxel size, then build."""
+    from madphy.gui import main
+
+    try:
+        main(project, runs_dir)
+    except MadPhyError as exc:
+        raise _fail(f"error: {exc}", EXIT_INPUT_ERROR) from exc
+
+
 @geometry_app.command("build")
 def geometry_build(
     project: Annotated[Path, typer.Argument(help="Path to a geometry project JSON file.")],

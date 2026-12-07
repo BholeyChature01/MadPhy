@@ -195,7 +195,9 @@ class BellNozzle(BaseModel):
     type: Literal["bell"]
     contour: Literal["ideal_minimum_length"] = "ideal_minimum_length"
     chamber: Chamber
-    wall_thickness: Length = Field(description="Wall thickness; not structurally checked yet")
+    wall_thickness: Length = Field(
+        description="Wall thickness; stress-checked only via cooling.structure (Phase 5)"
+    )
     cooling: Cooling | None = Field(default=None, description="Regenerative cooling (Phase 4)")
 
     @field_validator("wall_thickness")

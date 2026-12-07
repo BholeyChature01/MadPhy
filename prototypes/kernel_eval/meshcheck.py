@@ -19,7 +19,7 @@ from typing import Any
 
 import numpy as np
 
-__all__ = ["MeshReport", "check_mesh", "check_stl", "read_stl", "write_stl"]
+__all__ = ["MeshReport", "check_mesh", "check_stl", "check_stl_full", "read_stl", "write_stl"]
 
 
 @dataclass(frozen=True)
@@ -35,6 +35,7 @@ class MeshReport:
     euler: int
     genus: list[int | None] = field(default_factory=list)
     volume: float = 0.0
+    component_volumes: list[float] = field(default_factory=list)
     bbox_min: list[float] = field(default_factory=list)
     bbox_max: list[float] = field(default_factory=list)
 
@@ -124,15 +125,24 @@ def _components(n_vertices: int, edges: np.ndarray) -> np.ndarray:
         labels = new
 
 
-def check_mesh(V: np.ndarray, F: np.ndarray, *, weld: bool = False) -> MeshReport:
+def _degenerate_mask(V: np.ndarray, F: np.ndarray) -> np.ndarray:
+    idx = (F[:, 0] == F[:, 1]) | (F[:, 1] == F[:, 2]) | (F[:, 0] == F[:, 2])
+    tri = V[F]
+    area2 = np.linalg.norm(np.cross(tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0]), axis=1)
+    return idx | (area2 == 0.0)
+
+
+def check_mesh(
+    V: np.ndarray, F: np.ndarray, *, weld: bool = False, drop_degenerate: bool = False
+) -> MeshReport:
     V = np.asarray(V, dtype=np.float64)
     F = np.asarray(F, dtype=np.int64)
     if weld:
         V, F = _weld(V[F])
-    degenerate_idx = (F[:, 0] == F[:, 1]) | (F[:, 1] == F[:, 2]) | (F[:, 0] == F[:, 2])
+    if drop_degenerate:
+        F = F[~_degenerate_mask(V, F)]
     tri = V[F]
-    area2 = np.linalg.norm(np.cross(tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0]), axis=1)
-    degenerate = int(np.count_nonzero(degenerate_idx | (area2 == 0.0)))
+    degenerate = int(np.count_nonzero(_degenerate_mask(V, F)))
 
     directed = np.concatenate([F[:, [0, 1]], F[:, [1, 2]], F[:, [2, 0]]])
     undirected = np.sort(directed, axis=1)
@@ -154,7 +164,10 @@ def check_mesh(V: np.ndarray, F: np.ndarray, *, weld: bool = False) -> MeshRepor
         )
         genus.append((2 - chi) // 2 if chi % 2 == 0 else None)
 
-    volume = float(np.einsum("ij,ij->i", tri[:, 0], np.cross(tri[:, 1], tri[:, 2])).sum() / 6.0)
+    signed = np.einsum("ij,ij->i", tri[:, 0], np.cross(tri[:, 1], tri[:, 2])) / 6.0
+    volume = float(signed.sum())
+    comp_index = np.searchsorted(comp_ids, face_comp)
+    comp_vols = np.bincount(comp_index, weights=signed, minlength=len(comp_ids))
     return MeshReport(
         n_vertices=len(used),
         n_triangles=len(F),
@@ -167,6 +180,7 @@ def check_mesh(V: np.ndarray, F: np.ndarray, *, weld: bool = False) -> MeshRepor
         euler=len(used) - len(und_unique) + len(F),
         genus=genus,
         volume=volume,
+        component_volumes=sorted(comp_vols.tolist(), key=abs, reverse=True),
         bbox_min=V[used].min(axis=0).tolist(),
         bbox_max=V[used].max(axis=0).tolist(),
     )
@@ -175,3 +189,17 @@ def check_mesh(V: np.ndarray, F: np.ndarray, *, weld: bool = False) -> MeshRepor
 def check_stl(path: str | Path) -> MeshReport:
     V, F = read_stl(path)
     return check_mesh(V, F)
+
+
+def check_stl_full(path: str | Path) -> dict[str, Any]:
+    """Raw report, plus a second report with zero-area triangles dropped if there are any.
+
+    Zero-area triangles add no surface, but they break edge manifoldness and orientation
+    counts. Reporting both shows whether they are the only defect.
+    """
+    V, F = read_stl(path)
+    raw = check_mesh(V, F)
+    out: dict[str, Any] = {"raw": raw.as_dict(), "degenerates_dropped": None}
+    if raw.degenerate_triangles:
+        out["degenerates_dropped"] = check_mesh(V, F, drop_degenerate=True).as_dict()
+    return out

@@ -1,0 +1,197 @@
+// Build the ADR-0003 benchmark nozzle section with PicoGK (voxel / implicit) and export STL.
+// Usage: KernelEval <job.json> <out_dir> <voxel_size_mm> [smoke|nostl]
+// The job JSON comes from geometry_case.job(); geometry definitions are in geometry_case.py.
+
+using System.Diagnostics;
+using System.Numerics;
+using System.Text.Json;
+using PicoGK;
+
+static class Prog
+{
+    static int Main(string[] args)
+    {
+        var metrics = new Dictionary<string, object?> { ["kernel"] = "picogk" };
+        string outDir = args.Length > 1 ? args[1] : ".";
+        Directory.CreateDirectory(outDir);
+        try
+        {
+            float voxel = float.Parse(args[2], System.Globalization.CultureInfo.InvariantCulture);
+            metrics["voxel_size"] = voxel;
+            metrics["picogk_version"] = typeof(Library).Assembly.GetName().Version?.ToString();
+            using var lib = new Library(voxel);
+            if (args.Length > 3 && args[3] == "smoke")
+            {
+                using Voxels sph = Voxels.voxSphere(lib, Vector3.Zero, 10f);
+                using Mesh m = new(sph);
+                m.SaveToStlFile(Path.Combine(outDir, "sphere.stl"));
+                sph.CalculateProperties(out float v, out BBox3 _);
+                metrics["sphere_volume"] = v;
+                metrics["ok"] = true;
+                return Finish(metrics, outDir);
+            }
+            var job = JsonDocument.Parse(File.ReadAllText(args[0])).RootElement;
+            var g = new Section(job);
+            metrics["variant"] = job.GetProperty("variant").GetString();
+
+            var sw = Stopwatch.StartNew();
+            float pad = 2f * voxel + 1f;
+            var bodyBox = new BBox3(new Vector3(g.XMin - pad, -g.RMax - pad, -g.RMax - pad),
+                                    new Vector3(g.XMax + pad, g.RMax + pad, g.RMax + pad));
+            using Voxels body = new(lib, new BandImplicit(g), bodyBox);
+            metrics["body_s"] = sw.Elapsed.TotalSeconds;
+
+            sw.Restart();
+            float rc = g.RCavityMax + pad;
+            var cavBox = new BBox3(new Vector3(g.XChStart - pad, -rc, -rc),
+                                   new Vector3(g.XMan1 + pad, rc, rc));
+            using Voxels cavity = new(lib, new CavityImplicit(g), cavBox);
+            metrics["cavity_s"] = sw.Elapsed.TotalSeconds;
+
+            sw.Restart();
+            body.BoolSubtract(cavity);
+            metrics["boolean_s"] = sw.Elapsed.TotalSeconds;
+
+            sw.Restart();
+            using Mesh msh = new(body);
+            metrics["mesh_s"] = sw.Elapsed.TotalSeconds;
+            metrics["n_triangles"] = msh.nTriangleCount();
+
+            // Binary STL size is exact: 80-byte header + 4-byte count + 50 bytes per triangle.
+            metrics["stl_bytes_predicted"] = 84L + 50L * msh.nTriangleCount();
+            if (!(args.Length > 3 && args[3] == "nostl"))
+            {
+                sw.Restart();
+                string stl = Path.Combine(outDir, "part.stl");
+                msh.SaveToStlFile(stl);
+                metrics["stl_export_s"] = sw.Elapsed.TotalSeconds;
+                metrics["stl_path"] = stl;
+                metrics["stl_bytes"] = new FileInfo(stl).Length;
+            }
+
+            sw.Restart();
+            // NB: CalculateProperties re-voxelizes from the mesh, which fills enclosed voids,
+            // so this is the volume *without* the internal cavity (finding for ADR-0003).
+            body.CalculateProperties(out float vol, out BBox3 _);
+            metrics["kernel_volume_voids_filled"] = vol;
+            metrics["volume_s"] = sw.Elapsed.TotalSeconds;
+            metrics["voxels_mem_mb"] = lib.nVoxelsMemUsage() / 1048576.0;
+            metrics["build_s"] = (double)metrics["body_s"]! + (double)metrics["cavity_s"]! + (double)metrics["boolean_s"]!;
+            metrics["ok"] = true;
+        }
+        catch (Exception ex)
+        {
+            metrics["ok"] = false;
+            metrics["error"] = $"{ex.GetType().Name}: {ex.Message}";
+            metrics["traceback"] = ex.ToString();
+        }
+        return Finish(metrics, outDir);
+    }
+
+    static int Finish(Dictionary<string, object?> m, string outDir)
+    {
+        m["peak_mem_mb"] = Process.GetCurrentProcess().PeakWorkingSet64 / 1048576.0;
+        string json = JsonSerializer.Serialize(m, new JsonSerializerOptions { WriteIndented = true });
+        File.WriteAllText(Path.Combine(outDir, "metrics.json"), json);
+        Console.WriteLine(JsonSerializer.Serialize(m));
+        return m.TryGetValue("ok", out var ok) && ok is true ? 0 : 1;
+    }
+}
+
+/// Shared tables resampled onto a uniform x grid for O(1) linear interpolation.
+sealed class Section
+{
+    public readonly float XMin, XMax, XChStart, XChEnd, XMan0, XMan1, RMax, RCavityMax;
+    public readonly int Count;
+    readonly float x0, dx;
+    readonly float[] rw, r1, r2, rout, phi, thc, cosA;
+
+    public Section(JsonElement job)
+    {
+        Count = job.GetProperty("count").GetInt32();
+        XMin = job.GetProperty("x_min").GetSingle();
+        XMax = job.GetProperty("x_max").GetSingle();
+        XChStart = job.GetProperty("x_channel_start").GetSingle();
+        XChEnd = job.GetProperty("x_channel_end").GetSingle();
+        XMan0 = job.GetProperty("x_manifold")[0].GetSingle();
+        XMan1 = job.GetProperty("x_manifold")[1].GetSingle();
+        var t = job.GetProperty("tables");
+        double[] Arr(string k) => t.GetProperty(k).EnumerateArray().Select(e => e.GetDouble()).ToArray();
+        double[] xs = Arr("x");
+        const int N = 20001;
+        x0 = XMin; dx = (XMax - XMin) / (N - 1);
+        float[] Res(double[] v)
+        {
+            var o = new float[N]; int j = 0;
+            for (int i = 0; i < N; i++)
+            {
+                double x = XMin + i * (double)dx;
+                while (j < xs.Length - 2 && xs[j + 1] < x) j++;
+                double f = Math.Clamp((x - xs[j]) / (xs[j + 1] - xs[j]), 0, 1);
+                o[i] = (float)(v[j] + f * (v[j + 1] - v[j]));
+            }
+            return o;
+        }
+        rw = Res(Arr("r_w")); r1 = Res(Arr("r1")); r2 = Res(Arr("r2")); rout = Res(Arr("r_out"));
+        phi = Res(Arr("phi")); thc = Res(Arr("theta_c"));
+        cosA = new float[N];
+        for (int i = 0; i < N; i++)
+        {
+            int a = Math.Max(i - 1, 0), b = Math.Min(i + 1, N - 1);
+            float slope = (rw[b] - rw[a]) / ((b - a) * dx);
+            cosA[i] = 1f / MathF.Sqrt(1f + slope * slope);  // radial -> normal distance
+        }
+        RMax = rout.Max();
+        RCavityMax = r2.Max();
+    }
+
+    (int, float) Idx(float x)
+    {
+        // float32 cannot represent N - 1.0001 near N = 20001, so clamp the integer index.
+        float u = Math.Clamp((x - x0) / dx, 0f, rw.Length - 1f);
+        int i = Math.Min((int)u, rw.Length - 2);
+        return (i, Math.Clamp(u - i, 0f, 1f));
+    }
+
+    static float L(float[] a, (int i, float f) k) => a[k.i] + k.f * (a[k.i + 1] - a[k.i]);
+
+    public void At(float x, out float Rw, out float R1, out float R2, out float Rout, out float Phi, out float Thc, out float CosA)
+    {
+        var k = Idx(x);
+        Rw = L(rw, k); R1 = L(r1, k); R2 = L(r2, k); Rout = L(rout, k);
+        Phi = L(phi, k); Thc = L(thc, k); CosA = L(cosA, k);
+    }
+}
+
+/// Solid band between r_w(x) and r_out(x) over [x_min, x_max] (approximate signed distance).
+sealed class BandImplicit(Section g) : IImplicit
+{
+    public float fSignedDistance(in Vector3 p)
+    {
+        float r = MathF.Sqrt(p.Y * p.Y + p.Z * p.Z);
+        g.At(p.X, out float rw, out _, out _, out float rout, out _, out _, out float c);
+        float dr = MathF.Max(rw - r, r - rout) * c;
+        float dx = MathF.Max(g.XMin - p.X, p.X - g.XMax);
+        return MathF.Max(dr, dx);
+    }
+}
+
+/// Union of N annular-sector channels and the exit manifold ring (approximate signed distance).
+sealed class CavityImplicit(Section g) : IImplicit
+{
+    public float fSignedDistance(in Vector3 p)
+    {
+        float r = MathF.Sqrt(p.Y * p.Y + p.Z * p.Z);
+        g.At(p.X, out _, out float r1, out float r2, out _, out float phi, out float thc, out float c);
+        float dr = MathF.Max(r1 - r, r - r2) * c;
+        float pitch = 2f * MathF.PI / g.Count;
+        float u = MathF.Atan2(p.Z, p.Y) - thc;
+        u -= pitch * MathF.Round(u / pitch);
+        float dang = (MathF.Abs(u) - 0.5f * phi) * r;
+        float dxc = MathF.Max(g.XChStart - p.X, p.X - g.XChEnd);
+        float channels = MathF.Max(dr, MathF.Max(dang, dxc));
+        float dxm = MathF.Max(g.XMan0 - p.X, p.X - g.XMan1);
+        float ring = MathF.Max(dr, dxm);
+        return MathF.Min(channels, ring);
+    }
+}

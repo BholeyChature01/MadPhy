@@ -62,7 +62,13 @@ def test_peak_heat_flux_is_at_the_throat(methalox: Any) -> None:
 
 def test_examples_design_with_cooling_and_pass(methalox: Any) -> None:
     assert isinstance(methalox.card["max_hot_wall_temperature"], Value)
-    assert run_checks(methalox, PLUGIN.checks()).passed
+    failed = {r.check_id.split(".")[-1] for r in run_checks(methalox, PLUGIN.checks()).failures()}
+    # Cooling passes; only the structure checks fail (room-temperature yield, see the example).
+    assert failed == {
+        "liner_stress_margin",
+        "jacket_stress_margin",
+        "structural_allowable_temperature",
+    }
     rp1 = PLUGIN.design(RocketEngineSpec.model_validate(_data("kerolox_5kN_bell")))
     assert any("n-dodecane" in a for a in rp1.assumptions)
     assert any("carbon deposits" in a for a in rp1.assumptions)

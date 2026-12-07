@@ -101,6 +101,7 @@ def test_safety_factor_scales_the_applied_stress() -> None:
 
 def test_no_structure_section_is_not_computed() -> None:
     data = json.loads((EXAMPLES / "methalox_5kN_bell" / "spec.json").read_text(encoding="utf-8"))
+    del data["nozzle"]["cooling"]["structure"]
     d = PLUGIN.design(RocketEngineSpec.model_validate(data))
     assert isinstance(d.card["structure"], NotComputed)
     assert _status(d)["liner_stress_margin"] == CheckStatus.NOT_APPLICABLE

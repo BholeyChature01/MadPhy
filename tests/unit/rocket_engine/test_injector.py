@@ -98,6 +98,7 @@ INJ = {
 def _design(change: dict[str, Any] | None = None, **top: Any) -> Any:
     data = json.loads((EXAMPLES / "methalox_5kN_bell" / "spec.json").read_text(encoding="utf-8"))
     data["injector"] = {**INJ, **(change or {})}
+    del data["nozzle"]["cooling"]["structure"]  # its honest failure is tested elsewhere
     data |= top
     return PLUGIN.design(RocketEngineSpec.model_validate(data))
 
@@ -122,6 +123,7 @@ def test_example_with_injector_sizes_and_passes() -> None:
 
 def test_spec_without_injector_reports_not_computed() -> None:
     data = json.loads((EXAMPLES / "methalox_5kN_bell" / "spec.json").read_text(encoding="utf-8"))
+    del data["injector"], data["feed"]
     d = PLUGIN.design(RocketEngineSpec.model_validate(data))
     assert isinstance(d.card["injector"], NotComputed)
     assert _status(d)["injector_computed"] == CheckStatus.NOT_APPLICABLE

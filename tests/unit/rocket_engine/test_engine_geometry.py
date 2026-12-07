@@ -106,9 +106,15 @@ def test_cli_geometry_build_from_a_run_dir(tmp_path: Path, monkeypatch: pytest.M
     calls: list[str] = []
     monkeypatch.setattr(build_mod, "_run_backend", _fake(True, calls))
     runner = CliRunner()
-    spec = EXAMPLES / "kerolox_5kN_bell" / "spec.json"
-    assert runner.invoke(app, ["design", str(spec), "--runs-dir", str(tmp_path)]).exit_code == 0
-    (run_dir,) = [p for p in tmp_path.iterdir() if p.is_dir()]
+    # Geometry is built only for designs whose checks pass; the example's structure section
+    # fails honestly (room-temperature yield), so build from a copy without it.
+    data = json.loads((EXAMPLES / "kerolox_5kN_bell" / "spec.json").read_text(encoding="utf-8"))
+    del data["nozzle"]["cooling"]["structure"]
+    spec = tmp_path / "spec.json"
+    spec.write_text(json.dumps(data), encoding="utf-8")
+    runs = tmp_path / "runs"
+    assert runner.invoke(app, ["design", str(spec), "--runs-dir", str(runs)]).exit_code == 0
+    (run_dir,) = [p for p in runs.iterdir() if p.is_dir()]
     res = runner.invoke(app, ["geometry", "build", str(run_dir), "--kernel", "cadquery"])
     assert res.exit_code == 0, res.output
     assert calls == ["cadquery"] and "parts: thrust_chamber" in res.output

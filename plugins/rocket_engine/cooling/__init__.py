@@ -26,6 +26,7 @@ from rocket_engine.references import (
     DITTUS_BOELTER_1930,
     INCROPERA_2007,
     KAYS_CRAWFORD_1993,
+    NACA_1135,
     SP_125,
     TP_2862,
     WINTERTON_1998,
@@ -62,6 +63,7 @@ _CITES = (
     ),
     COLEBROOK_1939,
     COOLPROP_2014,
+    NACA_1135.model_copy(update={"locator": "eq. (44) (local static gas pressure)"}),
 )
 _ASSUMPTIONS = (
     "steady 1D axial march; no axial conduction in the wall; 1D conduction through the liner",
@@ -188,6 +190,12 @@ COOLING_MODELS: dict[str, ModelFunction[...]] = {
     ),
     "coolant_pressure_profile": _cooling_model(
         "p", "[pressure]", "coolant pressure", lambda r, c: Q_(r.coolant_pressure, "Pa")
+    ),
+    "cooling_wall_radius": _cooling_model(
+        "r", "[length]", "gas-side wall radius", lambda r, c: Q_(r.wall_radius, "m")
+    ),
+    "gas_static_pressure_profile": _cooling_model(
+        "pg", "[pressure]", "local static gas pressure", lambda r, c: Q_(r.gas_pressure, "Pa")
     ),
     "channel_width_profile": _cooling_model(
         "width", "[length]", "channel width", lambda r, c: Q_(r.channel_width, "m")

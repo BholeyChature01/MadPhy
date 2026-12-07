@@ -1,0 +1,106 @@
+"""Liner and jacket stresses (SP-125 eq. 4-31 and hoop stress) and the structure checks."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+from typing import Any
+
+import numpy as np
+import pytest
+
+from madphy.core.provenance import NotComputed
+from madphy.core.units import Q_
+from madphy.core.verification import CheckStatus, run_checks
+from rocket_engine.plugin import PLUGIN
+from rocket_engine.spec import RocketEngineSpec
+from rocket_engine.structure import jacket_hoop_stress, liner_stress
+
+EXAMPLES = Path(__file__).resolve().parents[3] / "examples"
+
+
+def test_liner_stress_reproduces_sp125_sample_calc_4_4() -> None:
+    # A-1 throat tube: (1500 - 562) psi x 0.427 in / 0.020 in = 20,000 psi, plus
+    # E alpha q t / (2 (1 - nu) k) = 32,500 psi; q t / k = 3.00 x 0.020 / 3.19e-4 deg F.
+    dt_f = 3.00 * 0.020 / 3.19e-4
+    s = liner_stress(
+        coolant_pressure_profile=Q_(np.array([1500.0]), "psi"),
+        gas_static_pressure_profile=Q_(np.array([562.0]), "psi"),
+        liner_radius_profile=Q_(np.array([0.427]), "inch"),
+        liner_thickness=Q_(0.020, "inch"),
+        hot_wall_temperature_profile=Q_(np.array([1188.0]), "degR"),
+        coolant_wall_temperature_profile=Q_(np.array([1188.0 - dt_f]), "degR"),
+        elastic_modulus=Q_(28e6, "psi"),
+        thermal_expansion=Q_(8e-6, "1/degR"),
+        poisson_ratio=Q_(0.35, ""),
+    )
+    assert s.m_as("psi")[0] == pytest.approx(20_000 + 32_500, rel=5e-3)
+
+
+def test_jacket_hoop_stress_is_p_r_over_t() -> None:
+    s = jacket_hoop_stress(
+        coolant_pressure_profile=Q_(np.array([50.0, 40.0]), "bar"),
+        cooling_wall_radius=Q_(np.array([10.0, 20.0]), "mm"),
+        liner_thickness=Q_(1.0, "mm"),
+        channel_height=Q_(1.0, "mm"),
+        wall_thickness=Q_(3.0, "mm"),
+    )
+    assert s.m_as("MPa") == pytest.approx([5.0 * 12.0, 4.0 * 22.0])
+
+
+STRUCTURE = {
+    "elastic_modulus": "120 GPa",
+    "thermal_expansion": "17e-6 1/K",
+    "poisson_ratio": 0.33,
+    "yield_strength": "2000 MPa",
+    "yield_strength_temperature": "1100 K",
+    "safety_factor": 1.0,
+}
+
+
+def _design(**change: Any) -> Any:
+    data = json.loads((EXAMPLES / "methalox_5kN_bell" / "spec.json").read_text(encoding="utf-8"))
+    data["nozzle"]["cooling"]["structure"] = {**STRUCTURE, **change}
+    return PLUGIN.design(RocketEngineSpec.model_validate(data))
+
+
+def _status(d: Any) -> dict[str, CheckStatus]:
+    return {r.check_id.split(".")[-1]: r.status for r in run_checks(d, PLUGIN.checks()).results}
+
+
+def test_structure_on_the_methalox_example() -> None:
+    d = _design()
+    liner = d.card["liner_stress_profile"].quantity.m_as("MPa")
+    jacket = d.card["jacket_hoop_stress_profile"].quantity.m_as("MPa")
+    assert liner.shape == jacket.shape == d.card["cooling_station_x"].quantity.shape
+    assert np.all(liner > 0) and np.all(jacket > 0)
+    st = _status(d)
+    for k in ("liner_stress_margin", "jacket_stress_margin", "structural_allowable_temperature"):
+        assert st[k] == CheckStatus.PASS
+
+
+@pytest.mark.parametrize(
+    ("change", "check"),
+    [
+        ({"yield_strength": "50 MPa"}, "liner_stress_margin"),
+        ({"yield_strength": "50 MPa"}, "jacket_stress_margin"),
+        ({"yield_strength_temperature": "500 K"}, "structural_allowable_temperature"),
+    ],
+)
+def test_each_structure_check_trips(change: dict[str, Any], check: str) -> None:
+    assert _status(_design(**change))[check] == CheckStatus.FAIL
+
+
+def test_safety_factor_scales_the_applied_stress() -> None:
+    d = _design()
+    peak = float(d.card["liner_stress_profile"].quantity.m_as("MPa").max())
+    assert _status(_design(yield_strength=f"{1.1 * peak} MPa"))["liner_stress_margin"] == "pass"
+    tight = _design(yield_strength=f"{1.1 * peak} MPa", safety_factor=1.2)
+    assert _status(tight)["liner_stress_margin"] == CheckStatus.FAIL
+
+
+def test_no_structure_section_is_not_computed() -> None:
+    data = json.loads((EXAMPLES / "methalox_5kN_bell" / "spec.json").read_text(encoding="utf-8"))
+    d = PLUGIN.design(RocketEngineSpec.model_validate(data))
+    assert isinstance(d.card["structure"], NotComputed)
+    assert _status(d)["liner_stress_margin"] == CheckStatus.NOT_APPLICABLE

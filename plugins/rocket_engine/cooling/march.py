@@ -86,6 +86,8 @@ class CoolingResult:
     channel_width: FloatArray
     reynolds: FloatArray
     coolant_prandtl: FloatArray
+    wall_radius: FloatArray  # gas-side wall radius at the segment midpoint [m]
+    gas_pressure: FloatArray  # local static gas pressure, isentropic (NACA 1135 eq. 44) [Pa]
     heat_load: float  # total [W]
     coolant_enthalpy_rise: float  # m_dot * (h_out - h_in) [W]
     outlet_temperature: float
@@ -134,7 +136,7 @@ def march(c: CoolingInputs) -> CoolingResult:
     dt = 2.0 * c.throat_radius
     recovery = k.turbulent_recovery_factor(c.prandtl)
 
-    out = {key: np.zeros(n_seg) for key in ("twg", "twc", "q", "tb", "p", "re", "pr")}
+    out = {key: np.zeros(n_seg) for key in ("twg", "twc", "q", "tb", "p", "re", "pr", "pg")}
     p, h = c.inlet_pressure, cool.enthalpy(c.inlet_temperature, c.inlet_pressure)
     h_in = h
     q_total = 0.0
@@ -182,6 +184,8 @@ def march(c: CoolingInputs) -> CoolingResult:
         twc = coolant_side_wall(twg, qf * s_h)
         out["twg"][i], out["twc"][i], out["q"][i] = twg, twc, qf
         out["tb"][i], out["p"][i], out["re"][i], out["pr"][i] = s.temperature, p, re, s.prandtl
+        gm = c.gamma
+        out["pg"][i] = c.chamber_pressure * (1.0 + 0.5 * (gm - 1.0) * mach**2) ** (-gm / (gm - 1.0))
 
         tsat = cool.saturation_temperature(p)
         boiling += int(tsat is not None and twc >= tsat)
@@ -207,6 +211,8 @@ def march(c: CoolingInputs) -> CoolingResult:
         channel_width=width,
         reynolds=out["re"],
         coolant_prandtl=out["pr"],
+        wall_radius=rm,
+        gas_pressure=out["pg"],
         heat_load=q_total,
         coolant_enthalpy_rise=c.mass_flow * (h - h_in),
         outlet_temperature=cool.state(p, h).temperature,

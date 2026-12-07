@@ -1,0 +1,218 @@
+"""Regenerative cooling: 1D axial march along the bell wall (L1, CLAUDE.md §7.5).
+
+Geometry: the Phase 3 inner wall (chamber cylinder, straight convergent, MOC divergent), split
+into segments of about ``STEP_M`` of wall length; each segment is one control volume with its
+properties at the segment midpoint. N straight axial channels of constant height h and rib
+(land) width w_rib sit behind a liner of thickness t_w; channel width
+w = 2 pi (r + t_w) / N - w_rib (shortcut: constant h, w_rib, t_w along the axis; vary them with
+x when a design needs it).
+
+Per segment, with the coolant bulk state known (counter-flow: coolant enters at the nozzle exit
+and leaves at the injector face), solve for the gas-side wall temperature T_wg so that, per
+channel pitch,
+
+    gas:        q s_h = h_g(T_wg) (T_aw - T_wg) s_h                 Bartz, SP-125 (4-13)/(4-14)
+    liner:      q s_h = k (T_wg - T_wc) s_m / t_w                   1D conduction, no axial
+    coolant:    q s_h = h_c (T_wc - T_b) (w + 2 eta h)              Dittus-Boelter + fin (rib)
+
+with s_h = 2 pi r / N (gas-side arc), s_m = 2 pi (r + t_w/2) / N, eta = tanh(mL)/(mL),
+m = sqrt(2 h_c / (k w_rib)), L = h. Then the coolant takes the heat (enthalpy balance) and loses
+pressure dp = f (ds / D_h) rho v^2 / 2 (Darcy, Colebrook). Coolant properties from CoolProp at
+(p, h). Wall conductivity from the sourced material table; outside its range the end value is
+used and the segment is counted in ``conductivity_clamped`` (reported by a check).
+"""
+
+from __future__ import annotations
+
+import math
+from dataclasses import dataclass
+from functools import lru_cache
+
+import numpy as np
+from numpy.typing import NDArray
+from scipy.optimize import brentq
+
+from madphy.materials import load_material
+from rocket_engine.cooling import correlations as k
+from rocket_engine.cooling.coolant import coolant_for
+from rocket_engine.gasdyn.isentropic import _area_ratio
+
+__all__ = ["STEP_M", "CoolingInputs", "CoolingResult", "march"]
+
+STEP_M = 1.0e-3
+"""Wall-length step of the march (discretization, not physics; refinement test in tests)."""
+
+DB_RE_MIN, DB_PR_RANGE = 1.0e4, (0.6, 160.0)  # Dittus-Boelter stated range (Incropera eq. 8.60)
+
+FloatArray = NDArray[np.float64]
+
+
+@dataclass(frozen=True)
+class CoolingInputs:
+    """Everything the march needs, in SI floats (hashable, so the march can be cached)."""
+
+    wall_x: tuple[float, ...]  # inner-wall profile, injector face to exit [m]
+    wall_r: tuple[float, ...]
+    throat_radius: float
+    chamber_temperature: float
+    gamma: float
+    chamber_pressure: float
+    c_star: float
+    viscosity: float
+    cp: float
+    prandtl: float
+    channel_count: int
+    channel_height: float
+    rib_width: float
+    liner_thickness: float
+    roughness: float
+    curvature_ratio: float
+    mass_flow: float
+    inlet_temperature: float
+    inlet_pressure: float
+    coolant: str  # CEA propellant name
+    material: str
+    step: float = STEP_M
+
+
+@dataclass(frozen=True)
+class CoolingResult:
+    x: FloatArray  # segment midpoints [m]
+    hot_wall_temperature: FloatArray
+    coolant_wall_temperature: FloatArray
+    heat_flux: FloatArray  # gas side [W/m^2]
+    coolant_temperature: FloatArray  # bulk, per segment
+    coolant_pressure: FloatArray
+    channel_width: FloatArray
+    reynolds: FloatArray
+    coolant_prandtl: FloatArray
+    heat_load: float  # total [W]
+    coolant_enthalpy_rise: float  # m_dot * (h_out - h_in) [W]
+    outlet_temperature: float
+    outlet_pressure: float
+    boiling: int  # segments with T_wc >= T_sat (subcritical coolant)
+    db_out_of_range: int
+    laminar: int
+    conductivity_clamped: int
+
+
+def _segments(x: FloatArray, r: FloatArray, step: float) -> tuple[FloatArray, FloatArray]:
+    xs, rs = [x[:1]], [r[:1]]
+    for i in range(len(x) - 1):
+        n = max(1, math.ceil(math.hypot(x[i + 1] - x[i], r[i + 1] - r[i]) / step))
+        t = np.arange(1, n + 1) / n
+        xs.append(x[i] + t * (x[i + 1] - x[i]))
+        rs.append(r[i] + t * (r[i + 1] - r[i]))
+    return np.concatenate(xs), np.concatenate(rs)
+
+
+def _mach(area_ratio: float, gamma: float, supersonic: bool) -> float:
+    if area_ratio <= 1.0 + 1e-12:
+        return 1.0
+    lo, hi = (1.0, 100.0) if supersonic else (1e-9, 1.0)
+    return float(brentq(lambda m: _area_ratio(m, gamma) - area_ratio, lo, hi, xtol=1e-12))
+
+
+@lru_cache(maxsize=16)
+def march(c: CoolingInputs) -> CoolingResult:
+    mat = load_material(c.material)
+    kt, kv = np.asarray(mat.temperature_k), np.asarray(mat.conductivity_w_mk)
+
+    def kwall(t: float) -> float:
+        return float(np.interp(t, kt, kv))  # clamps outside the table; counted below
+
+    cool = coolant_for(c.coolant)
+    xs, rs = _segments(np.asarray(c.wall_x), np.asarray(c.wall_r), c.step)
+    n_seg = len(xs) - 1
+    xm, rm = 0.5 * (xs[1:] + xs[:-1]), 0.5 * (rs[1:] + rs[:-1])
+    ds = np.hypot(np.diff(xs), np.diff(rs))
+    n, h_ch, w_rib, tw = c.channel_count, c.channel_height, c.rib_width, c.liner_thickness
+    width = 2.0 * math.pi * (rm + tw) / n - w_rib
+    if np.any(width <= 0.0):
+        raise ValueError("channel width <= 0 somewhere; see check channel_width_positive")
+    dh = 2.0 * width * h_ch / (width + h_ch)
+    dt = 2.0 * c.throat_radius
+    recovery = k.turbulent_recovery_factor(c.prandtl)
+
+    out = {key: np.zeros(n_seg) for key in ("twg", "twc", "q", "tb", "p", "re", "pr")}
+    p, h = c.inlet_pressure, cool.enthalpy(c.inlet_temperature, c.inlet_pressure)
+    h_in = h
+    q_total = 0.0
+    boiling = db_bad = laminar = clamped = 0
+    for i in reversed(range(n_seg)):  # counter-flow: exit -> injector face
+        s = cool.state(p, h)
+        g = c.mass_flow / (n * width[i] * h_ch)  # coolant mass flux per channel
+        re = g * dh[i] / s.viscosity
+        hc = k.dittus_boelter(re, s.prandtl) * s.conductivity / dh[i]
+        mach = _mach((rm[i] / c.throat_radius) ** 2, c.gamma, supersonic=xm[i] > 0.0)
+        taw = k.adiabatic_wall_temperature(c.chamber_temperature, mach, c.gamma, recovery)
+        s_h = 2.0 * math.pi * rm[i] / n
+        s_m = 2.0 * math.pi * (rm[i] + 0.5 * tw) / n
+
+        def q_gas(twg: float, i: int = i, mach: float = mach, taw: float = taw) -> float:
+            sigma = k.bartz_sigma(
+                wall_to_stagnation=twg / c.chamber_temperature, mach=mach, gamma=c.gamma
+            )
+            hg = k.bartz(
+                throat_diameter=dt, curvature_ratio=c.curvature_ratio, viscosity=c.viscosity,
+                cp=c.cp, prandtl=c.prandtl, chamber_pressure=c.chamber_pressure,
+                c_star=c.c_star, area_ratio=(rm[i] / c.throat_radius) ** 2, sigma=sigma,
+            )  # fmt: skip
+            return hg * (taw - twg)
+
+        def coolant_side_wall(twg: float, q: float, s_m: float = s_m) -> float:
+            twc = twg
+            for _ in range(20):  # fixed point on k(T_mean); converges in a few steps
+                new = twg - q * tw / (kwall(0.5 * (twg + twc)) * s_m)
+                if abs(new - twc) < 1e-9:
+                    break
+                twc = new
+            return new
+
+        def residual(
+            twg: float, s_h: float = s_h, hc: float = hc, i: int = i, tb: float = s.temperature
+        ) -> float:
+            q = q_gas(twg) * s_h
+            twc = coolant_side_wall(twg, q)
+            ml = math.sqrt(2.0 * hc / (kwall(twc) * w_rib)) * h_ch
+            return float(q - hc * (twc - tb) * (width[i] + 2.0 * k.fin_efficiency(ml) * h_ch))
+
+        twg = float(brentq(residual, s.temperature, taw, xtol=1e-6))
+        qf = q_gas(twg)
+        twc = coolant_side_wall(twg, qf * s_h)
+        out["twg"][i], out["twc"][i], out["q"][i] = twg, twc, qf
+        out["tb"][i], out["p"][i], out["re"][i], out["pr"][i] = s.temperature, p, re, s.prandtl
+
+        tsat = cool.saturation_temperature(p)
+        boiling += int(tsat is not None and twc >= tsat)
+        db_bad += int(re < DB_RE_MIN or not DB_PR_RANGE[0] < s.prandtl < DB_PR_RANGE[1])
+        laminar += int(re < k.LAMINAR_LIMIT_RE)
+        clamped += int(not (kt[0] <= twc and twg <= kt[-1]))
+
+        dq = qf * 2.0 * math.pi * rm[i] * ds[i]
+        q_total += dq
+        f = k.darcy_friction(re, c.roughness / dh[i])
+        p -= f * ds[i] / dh[i] * g * g / (2.0 * s.density)
+        if p <= 0.0:
+            raise ValueError(f"coolant pressure exhausted at x = {xm[i] * 1e3:.1f} mm")
+        h += dq / c.mass_flow
+
+    return CoolingResult(
+        x=xm,
+        hot_wall_temperature=out["twg"],
+        coolant_wall_temperature=out["twc"],
+        heat_flux=out["q"],
+        coolant_temperature=out["tb"],
+        coolant_pressure=out["p"],
+        channel_width=width,
+        reynolds=out["re"],
+        coolant_prandtl=out["pr"],
+        heat_load=q_total,
+        coolant_enthalpy_rise=c.mass_flow * (h - h_in),
+        outlet_temperature=cool.state(p, h).temperature,
+        outlet_pressure=p,
+        boiling=boiling,
+        db_out_of_range=db_bad,
+        laminar=laminar,
+        conductivity_clamped=clamped,
+    )

@@ -1,8 +1,9 @@
 """Liquid rocket engine plugin: spec -> ideal (L0/L1) performance, sizing and nozzle contour.
 
-CEA thermochemistry (L1), ideal nozzle relations (L0) and the nozzle designer chosen by
-``spec.nozzle.type`` (L0 method of characteristics). No losses, no cooling. Results are T0
-foundations (CLAUDE.md §2).
+CEA thermochemistry (L1), ideal nozzle relations (L0), the nozzle designer chosen by
+``spec.nozzle.type`` (L0 method of characteristics) and, for a bell with a ``cooling`` section,
+the regenerative-cooling march (L1, ``rocket_engine.cooling``). No performance losses. Results
+are T0 foundations (CLAUDE.md §2).
 """
 
 from __future__ import annotations
@@ -17,10 +18,11 @@ from madphy.core.provenance import ModelInfo, Value, get_model_info
 from madphy.core.spec import SpecBase
 from madphy.core.units import Q_
 from madphy.core.verification import CheckRegistry
+from rocket_engine.cooling import COOLING_MODELS, TRANSPORT_MODELS, design_cooling
 from rocket_engine.gasdyn import nozzle_ideal as nz
 from rocket_engine.geometry import engine_parts
 from rocket_engine.nozzle import DESIGNERS, NozzleInputs
-from rocket_engine.spec import ExitPressure, RocketEngineSpec
+from rocket_engine.spec import BellNozzle, ExitPressure, RocketEngineSpec
 from rocket_engine.thermochem import cea_rocket as cr
 from rocket_engine.verify.checks import rocket_checks
 
@@ -172,7 +174,10 @@ class RocketEnginePlugin:
             ),
             spec.nozzle,
         )
-        d.not_computed("wall_temperature", "regenerative cooling model is Phase 4")
+        if isinstance(spec.nozzle, BellNozzle):
+            design_cooling(d, spec.nozzle.cooling, cea_args)
+        else:
+            d.not_computed("cooling", "regenerative cooling is modelled for bell nozzles only")
         d.assumptions += [
             "ideal performance: no combustion, divergence or boundary-layer losses (L0/L1)",
             "infinite-area combustor; thrust and Isp at the design ambient pressure",
@@ -183,7 +188,8 @@ class RocketEnginePlugin:
 
     def models(self) -> Sequence[ModelInfo]:
         cea_models = [m.info for o in _CEA_OUTPUTS for m in (o.at_area_ratio, o.at_exit_pressure)]
-        return [*cea_models, *(get_model_info(m) for m in _L0_MODELS)]
+        extra = [*TRANSPORT_MODELS.values(), *COOLING_MODELS.values()]
+        return [*cea_models, *(get_model_info(m) for m in (*_L0_MODELS, *extra))]
 
     def checks(self) -> CheckRegistry:
         return rocket_checks()

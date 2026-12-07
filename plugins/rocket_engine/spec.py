@@ -3,8 +3,8 @@
 Propellants, mixture ratio, chamber pressure, thrust, nozzle expansion, design ambient and the
 nozzle section, whose ``type`` picks the nozzle designer (``rocket_engine.nozzle.DESIGNERS``).
 Schema "1" had ``nozzle_type`` instead of ``nozzle``; schema "2" had no chamber, wall or cowl
-inputs (added for Phase 3 geometry). Later phases add fields (burn time, material, process,
-margins) with a schema bump.
+inputs (added for Phase 3 geometry). The optional bell ``cooling`` section (Phase 4) keeps
+schema "3": specs without it are unchanged and report cooling as not computed.
 """
 
 from __future__ import annotations
@@ -21,6 +21,7 @@ __all__ = [
     "AreaRatio",
     "BellNozzle",
     "Chamber",
+    "Cooling",
     "ExitPressure",
     "Expansion",
     "Nozzle",
@@ -104,6 +105,49 @@ class Chamber(BaseModel):
         return v
 
 
+class Cooling(BaseModel):
+    """Regenerative cooling inputs (Phase 4). All user-supplied, no defaults (CLAUDE.md §4).
+
+    The fuel is the coolant. Channels are straight, axial and of constant height, rib width and
+    liner thickness along the engine. The two temperature limits are the user's allowables:
+    MadPhy has no cited allowable for them yet.
+    """
+
+    model_config = _FROZEN
+
+    material: str = Field(
+        min_length=1, description="Wall material table in madphy.materials, e.g. cucrzr_lpbf_aged"
+    )
+    channel_count: int = Field(ge=1, description="Number of cooling channels around the engine")
+    channel_height: Length = Field(description="Radial channel height")
+    rib_width: Length = Field(description="Land (rib) width between channels")
+    liner_thickness: Length = Field(description="Hot-wall thickness between gas and channel")
+    channel_roughness: Length = Field(description="Absolute channel wall roughness (Colebrook)")
+    throat_curvature_ratio: float = Field(
+        gt=0.0, description="Throat radius of curvature / throat radius (Bartz)"
+    )
+    coolant_inlet_pressure: Pressure = Field(description="Coolant pressure at the nozzle exit")
+    hot_wall_temperature_limit: Temperature = Field(description="Allowable gas-side wall T")
+    coolant_wall_temperature_limit: Temperature = Field(
+        description="Allowable coolant-side wall T (decomposition / coking)"
+    )
+
+    @field_validator(
+        "channel_height", "rib_width", "liner_thickness", "coolant_inlet_pressure",
+        "hot_wall_temperature_limit", "coolant_wall_temperature_limit",
+    )  # fmt: skip
+    @classmethod
+    def _positive(cls, v: Quantity) -> Quantity:
+        return _positive(v)
+
+    @field_validator("channel_roughness")
+    @classmethod
+    def _non_negative(cls, v: Quantity) -> Quantity:
+        if v.magnitude < 0:
+            raise ValueError(f"must be >= 0, got {v}")
+        return v
+
+
 class BellNozzle(BaseModel):
     """Bell nozzle. v1 contour: ideal minimum-length (method of characteristics)."""
 
@@ -113,6 +157,7 @@ class BellNozzle(BaseModel):
     contour: Literal["ideal_minimum_length"] = "ideal_minimum_length"
     chamber: Chamber
     wall_thickness: Length = Field(description="Wall thickness; not structurally checked yet")
+    cooling: Cooling | None = Field(default=None, description="Regenerative cooling (Phase 4)")
 
     @field_validator("wall_thickness")
     @classmethod

@@ -1,0 +1,46 @@
+{
+  "schema_version": "3",
+  "domain": "rocket_engine",
+  "name": "methalox-5kN-bell",
+  "description": "Example inputs (including chamber, wall and cooling dimensions), not a recommendation: LOX/CH4, 5 kN, 20 bar, O/F 3.0, expanded to 1 atm at sea level. L0/L1 ideal performance, an ideal minimum-length bell contour and a regenerative-cooling march with methane as coolant. Cooling inputs (channels, roughness, throat curvature, inlet pressure) and both wall temperature limits are example placeholders, not allowables: set your own.",
+  "propellants": {
+    "fuel": {
+      "name": "CH4(L)",
+      "temperature": "111.64 K"
+    },
+    "oxidizer": {
+      "name": "O2(L)",
+      "temperature": "90.17 K"
+    }
+  },
+  "mixture_ratio": 3.0,
+  "chamber_pressure": "20 bar",
+  "thrust": "5 kN",
+  "expansion": {
+    "exit_pressure": "1 atm"
+  },
+  "ambient_pressure": "1 atm",
+  "chemistry": "equilibrium",
+  "nozzle": {
+    "type": "bell",
+    "contour": "ideal_minimum_length",
+    "chamber": {
+      "characteristic_length": "1.0 m",
+      "contraction_ratio": 4.0,
+      "convergent_half_angle": "30 deg"
+    },
+    "wall_thickness": "3 mm",
+    "cooling": {
+      "material": "cucrzr_lpbf_aged",
+      "channel_count": 60,
+      "channel_height": "1.0 mm",
+      "rib_width": "1.0 mm",
+      "liner_thickness": "1.0 mm",
+      "channel_roughness": "10 um",
+      "throat_curvature_ratio": 1.5,
+      "coolant_inlet_pressure": "60 bar",
+      "hot_wall_temperature_limit": "1000 K",
+      "coolant_wall_temperature_limit": "1000 K"
+    }
+  }
+}

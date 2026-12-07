@@ -1,6 +1,7 @@
-// PicoGK build helper for madphy.geometry.picogk_backend (ADR-0003). Builds the benchmark section headless and exports STL.
+// PicoGK build helper for madphy.geometry.picogk_backend (ADR-0003). Builds a job headless and exports STL.
 // Usage: KernelEval <job.json> <out_dir> <voxel_size_mm> [smoke|nostl]
-// The job JSON comes from madphy.geometry.benchmark.job().
+// Jobs: {"mode": "parts"} from madphy.geometry.parts.parts_job() (union of revolved profiles),
+// otherwise the benchmark section from madphy.geometry.benchmark.job().
 
 using System.Diagnostics;
 using System.Numerics;
@@ -31,6 +32,30 @@ static class Prog
                 return Finish(metrics, outDir);
             }
             var job = JsonDocument.Parse(File.ReadAllText(args[0])).RootElement;
+            bool noStl = args.Length > 3 && args[3] == "nostl";
+            if (job.TryGetProperty("mode", out var mode) && mode.GetString() == "parts")
+            {
+                var swp = Stopwatch.StartNew();
+                Voxels? all = null;
+                int n = 0;
+                foreach (var pj in job.GetProperty("parts").EnumerateArray())
+                {
+                    var part = new Profile(pj);
+                    Stage($"part {part.Name}");
+                    float pp = 2f * voxel + 1f;
+                    var box = new BBox3(new Vector3(part.XMin - pp, -part.RMax - pp, -part.RMax - pp),
+                                        new Vector3(part.XMax + pp, part.RMax + pp, part.RMax + pp));
+                    Voxels v = new(lib, new PartImplicit(part), box);
+                    if (all is null) all = v; else { all.BoolAdd(v); v.Dispose(); }
+                    n++;
+                }
+                metrics["n_parts"] = n;
+                metrics["build_s"] = swp.Elapsed.TotalSeconds;
+                metrics["voxels_mem_mb"] = lib.nVoxelsMemUsage() / 1048576.0;
+                Export(all ?? throw new InvalidDataException("no parts in job"), metrics, outDir, noStl);
+                metrics["ok"] = true;
+                return Finish(metrics, outDir);
+            }
             var g = new Section(job);
             metrics["variant"] = job.GetProperty("variant").GetString();
 
@@ -58,25 +83,7 @@ static class Prog
             metrics["boolean_s"] = sw.Elapsed.TotalSeconds;
             metrics["voxels_mem_mb"] = lib.nVoxelsMemUsage() / 1048576.0;
 
-            sw.Restart();
-            Stage("mesh");
-            using Mesh msh = new(body);
-            body.Dispose();
-            metrics["mesh_s"] = sw.Elapsed.TotalSeconds;
-            metrics["n_triangles"] = msh.nTriangleCount();
-
-            // Binary STL size is exact: 80-byte header + 4-byte count + 50 bytes per triangle.
-            metrics["stl_bytes_predicted"] = 84L + 50L * msh.nTriangleCount();
-            if (!(args.Length > 3 && args[3] == "nostl"))
-            {
-                sw.Restart();
-                Stage("stl");
-                string stl = Path.Combine(outDir, "part.stl");
-                msh.SaveToStlFile(stl);
-                metrics["stl_export_s"] = sw.Elapsed.TotalSeconds;
-                metrics["stl_path"] = stl;
-                metrics["stl_bytes"] = new FileInfo(stl).Length;
-            }
+            Export(body, metrics, outDir, noStl);
             // CalculateProperties is not used: it re-meshes and re-voxelizes the whole part
             // (doubling peak memory) and fills enclosed voids, so its volume omits the cavity.
             // Volumes come from meshcheck.py instead.
@@ -90,6 +97,27 @@ static class Prog
             metrics["traceback"] = ex.ToString();
         }
         return Finish(metrics, outDir);
+    }
+
+    // Mesh ``body`` (disposed here) and write part.stl unless noStl.
+    static void Export(Voxels body, Dictionary<string, object?> metrics, string outDir, bool noStl)
+    {
+        var sw = Stopwatch.StartNew();
+        Stage("mesh");
+        using Mesh msh = new(body);
+        body.Dispose();
+        metrics["mesh_s"] = sw.Elapsed.TotalSeconds;
+        metrics["n_triangles"] = msh.nTriangleCount();
+        // Binary STL size is exact: 80-byte header + 4-byte count + 50 bytes per triangle.
+        metrics["stl_bytes_predicted"] = 84L + 50L * msh.nTriangleCount();
+        if (noStl) return;
+        sw.Restart();
+        Stage("stl");
+        string stl = Path.Combine(outDir, "part.stl");
+        msh.SaveToStlFile(stl);
+        metrics["stl_export_s"] = sw.Elapsed.TotalSeconds;
+        metrics["stl_path"] = stl;
+        metrics["stl_bytes"] = new FileInfo(stl).Length;
     }
 
     // Progress marker on stderr, so a native out-of-memory crash still shows the last stage.
@@ -200,5 +228,72 @@ sealed class CavityImplicit(Section g) : IImplicit
         float dxm = MathF.Max(g.XMan0 - p.X, p.X - g.XMan1);
         float ring = MathF.Max(dr, dxm);
         return MathF.Min(channels, ring);
+    }
+}
+
+/// One revolved profile r_in(x) <= r_out(x), resampled onto a uniform x grid (see Section).
+sealed class Profile
+{
+    public readonly string Name;
+    public readonly float XMin, XMax, RMax;
+    readonly float x0, dx;
+    readonly float[] rin, rout, cIn, cOut;
+    const int N = 20001;
+
+    public Profile(JsonElement p)
+    {
+        Name = p.GetProperty("name").GetString() ?? "part";
+        double[] Arr(string k) => p.GetProperty(k).EnumerateArray().Select(e => e.GetDouble()).ToArray();
+        double[] xs = Arr("x");
+        XMin = (float)xs[0]; XMax = (float)xs[^1];
+        x0 = XMin; dx = (XMax - XMin) / (N - 1);
+        float[] Res(double[] v)
+        {
+            var o = new float[N]; int j = 0;
+            for (int i = 0; i < N; i++)
+            {
+                double x = XMin + i * (double)dx;
+                while (j < xs.Length - 2 && xs[j + 1] < x) j++;
+                double f = Math.Clamp((x - xs[j]) / (xs[j + 1] - xs[j]), 0, 1);
+                o[i] = (float)(v[j] + f * (v[j + 1] - v[j]));
+            }
+            return o;
+        }
+        float[] Cos(float[] r)
+        {
+            var c = new float[N];
+            for (int i = 0; i < N; i++)
+            {
+                int a = Math.Max(i - 1, 0), b = Math.Min(i + 1, N - 1);
+                float slope = (r[b] - r[a]) / ((b - a) * dx);
+                c[i] = 1f / MathF.Sqrt(1f + slope * slope);  // radial -> normal distance
+            }
+            return c;
+        }
+        rin = Res(Arr("r_in")); rout = Res(Arr("r_out"));
+        cIn = Cos(rin); cOut = Cos(rout);
+        RMax = rout.Max();
+    }
+
+    public void At(float x, out float Rin, out float Rout, out float CIn, out float COut)
+    {
+        float u = Math.Clamp((x - x0) / dx, 0f, N - 1f);
+        int i = Math.Min((int)u, N - 2);
+        float f = Math.Clamp(u - i, 0f, 1f);
+        static float L(float[] a, int i, float f) => a[i] + f * (a[i + 1] - a[i]);
+        Rin = L(rin, i, f); Rout = L(rout, i, f); CIn = L(cIn, i, f); COut = L(cOut, i, f);
+    }
+}
+
+/// Solid between r_in(x) and r_out(x) over [x_min, x_max] (approximate signed distance).
+sealed class PartImplicit(Profile g) : IImplicit
+{
+    public float fSignedDistance(in Vector3 p)
+    {
+        float r = MathF.Sqrt(p.Y * p.Y + p.Z * p.Z);
+        g.At(p.X, out float rin, out float rout, out float cin, out float cout);
+        float dr = MathF.Max((rin - r) * cin, (r - rout) * cout);
+        float dx = MathF.Max(g.XMin - p.X, p.X - g.XMax);
+        return MathF.Max(dr, dx);
     }
 }

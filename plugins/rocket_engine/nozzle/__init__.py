@@ -41,7 +41,10 @@ class NozzleInputs:
     ambient_pressure_grid: Value
 
 
-_WALL_NOTE = "wall thickness is a user-supplied input; not structurally checked until Phase 5"
+_WALL_NOTE = (
+    "wall thickness is a user-supplied input; only a cooled bell with a cooling.structure "
+    "section gets liner and jacket stress checks (Phase 5)"
+)
 
 
 def design_bell(d: Design, v: NozzleInputs, spec: Any) -> None:
@@ -124,7 +127,7 @@ def design_bell(d: Design, v: NozzleInputs, spec: Any) -> None:
     d.assumptions += [
         "chamber: L*, contraction ratio and convergent half-angle are user-supplied inputs",
         "chamber geometry: sharp corners at the cylinder-cone joint and at the throat (no "
-        "fillet radii); injector face not modelled (Phase 5)",
+        "fillet radii); injector face not modelled (Phase 6 geometry)",
         _WALL_NOTE,
     ]
 

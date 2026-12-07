@@ -16,6 +16,7 @@ from typing import Any
 from madphy.core.design import TIER_GATES, Design
 from madphy.core.errors import RunError
 from madphy.core.provenance import NotComputed, Value
+from madphy.core.units import quantity_from_dict
 from madphy.core.verification import CheckCategory, CheckStatus, VerificationReport
 
 __all__ = ["FORBIDDEN_CLAIMS", "SAFETY_NOTICE", "check_claim_wording", "render_report"]
@@ -58,6 +59,14 @@ def _fmt(value: Value) -> str:
     return format(value.quantity, ".6g~P")
 
 
+def _spec_value(val: object) -> object:
+    if isinstance(val, dict):
+        if set(val) == {"value", "unit"}:
+            return format(quantity_from_dict(val), ".6g~P")
+        return {k: _spec_value(v) for k, v in val.items()}
+    return val
+
+
 def _flags_section(design: Design, report: VerificationReport) -> list[str]:
     lines = ["## Flags and failed checks", ""]
     failures = report.failures()
@@ -78,7 +87,7 @@ def _flags_section(design: Design, report: VerificationReport) -> list[str]:
 def _spec_section(design: Design) -> list[str]:
     lines = ["## Spec", "", "| Field | Value |", "|---|---|"]
     for key, val in design.spec.model_dump(mode="json").items():
-        lines.append(f"| `{key}` | {_cell(val)} |")
+        lines.append(f"| `{key}` | {_cell(_spec_value(val))} |")
     defaults = design.spec.defaults_used()
     lines += ["", "Defaults used: " + (", ".join(f"`{d}`" for d in defaults) or "none"), ""]
     return lines

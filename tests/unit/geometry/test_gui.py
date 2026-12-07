@@ -68,3 +68,28 @@ def test_save_round_trip(win: GeometryWindow, tmp_path: Path) -> None:
     out = tmp_path / "p.json"
     win.save_to(out)
     assert load_project(out) == win.project()
+
+
+BELL = EXAMPLE.parents[1] / "kerolox_5kN_bell" / "spec.json"
+
+
+def test_domain_spec_routes_to_design_then_build(win: GeometryWindow, tmp_path: Path) -> None:
+    from madphy.core.run import run_design
+
+    win.runs_dir = tmp_path
+    win.load_from(BELL)
+    assert str(win.design_button.cget("state")) == "normal"
+    assert str(win.build_button.cget("state")) == "disabled"  # nothing designed yet
+    assert str(win.name_entry.cget("state")) == "disabled"
+    assert win.build_button.cget("text") == "Build geometry"
+    win._show_design(run_design(BELL, tmp_path))
+    win._mode()
+    assert win.design_run is not None and "PASSED" in win.result.cget("text")
+    assert str(win.build_button.cget("state")) == "normal"
+    win.kernel.set("cadquery")
+    assert win.settings().kernel == "cadquery"
+    assert str(win.stations_entry.cget("state")) == "disabled"  # benchmark-only field
+    # reopening the benchmark project restores its form
+    win.load_from(EXAMPLE)
+    assert win.spec_path is None and str(win.design_button.cget("state")) == "disabled"
+    assert str(win.name_entry.cget("state")) == "normal"

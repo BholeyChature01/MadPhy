@@ -1,11 +1,15 @@
-"""Desktop window for geometry builds: pick PicoGK or CadQuery and the voxel size, then build.
+"""Desktop window: open a spec, Design it, then Build its geometry (PicoGK or CadQuery).
 
-Uses tkinter (Python standard library), so it adds no dependency. Builds run on a worker
-thread; log lines reach the window through a queue polled by the Tk main loop.
+The opened file is routed by its ``domain``: the ADR-0003 benchmark project keeps its own form;
+any domain plugin's spec gets Design (``run_design``) and, if the plugin has a
+``geometry_builder``, Build geometry from that design run. Uses tkinter (Python standard
+library), so it adds no dependency. Designs and builds run on a worker thread; log lines reach
+the window through a queue polled by the Tk main loop.
 """
 
 from __future__ import annotations
 
+import json
 import os
 import queue
 import subprocess
@@ -19,10 +23,22 @@ from typing import Any
 from pydantic import ValidationError
 
 from madphy.core.errors import MadPhyError
-from madphy.core.spec import format_validation_error
-from madphy.geometry.build import BuildResult, build_geometry, default_budget_gb
+from madphy.core.plugin import get_plugin
+from madphy.core.run import RunResult, run_design
+from madphy.core.spec import format_validation_error, load_spec
+from madphy.geometry.build import (
+    BuildResult,
+    build_geometry,
+    build_run_geometry,
+    default_budget_gb,
+)
 from madphy.geometry.kernel_choice import predict_picogk_peak_gb
-from madphy.geometry.project import BenchmarkProject, load_project, save_project
+from madphy.geometry.project import (
+    BenchmarkProject,
+    GeometrySettings,
+    load_project,
+    save_project,
+)
 from madphy.geometry.watchdog import physical_memory_gb
 
 __all__ = ["GeometryWindow", "main"]
@@ -41,7 +57,9 @@ class GeometryWindow:
         self.cancel_event: threading.Event | None = None
         self.messages: queue.Queue[tuple[str, Any]] = queue.Queue()
         self.run_dir: Path | None = None
-        root.title("MadPhy: Geometry")
+        self.spec_path: Path | None = None  # set when a domain spec (not a benchmark) is open
+        self.design_run: Path | None = None  # last design run of that spec
+        root.title("MadPhy")
 
         self.name = tk.StringVar(value="benchmark-section")
         self.case = tk.StringVar(value="A")
@@ -61,8 +79,9 @@ class GeometryWindow:
 
         bar = ttk.Frame(f)
         bar.grid(row=r, column=0, columnspan=3, sticky="ew")
-        ttk.Button(bar, text="Open project...", command=self._open).pack(side="left")
-        ttk.Button(bar, text="Save project as...", command=self._save_as).pack(side="left")
+        ttk.Button(bar, text="Open...", command=self._open).pack(side="left")
+        self.save_button = ttk.Button(bar, text="Save project as...", command=self._save_as)
+        self.save_button.pack(side="left")
         self.path_label = ttk.Label(bar, text="(unsaved project)")
         self.path_label.pack(side="left", padx=8)
         r += 1
@@ -75,8 +94,10 @@ class GeometryWindow:
                 ttk.Label(f, text=note, foreground="gray").grid(row=r, column=2, sticky="w")
             r += 1
 
-        row("Project name", ttk.Entry(f, textvariable=self.name, width=30))
+        self.name_entry = ttk.Entry(f, textvariable=self.name, width=30)
+        row("Name", self.name_entry)
         cases = ttk.Frame(f)
+        self.cases = cases
         ttk.Radiobutton(cases, text="A: axial channels", variable=self.case, value="A").pack(
             side="left"
         )
@@ -117,6 +138,10 @@ class GeometryWindow:
 
         buttons = ttk.Frame(f)
         buttons.grid(row=r, column=0, columnspan=3, sticky="w", pady=4)
+        self.design_button = ttk.Button(
+            buttons, text="Design", command=self.design, state="disabled"
+        )
+        self.design_button.pack(side="left")
         self.build_button = ttk.Button(buttons, text="Build", command=self.build)
         self.build_button.pack(side="left")
         self.cancel_button = ttk.Button(
@@ -145,27 +170,39 @@ class GeometryWindow:
 
     # --- project <-> fields ----------------------------------------------------------------
 
+    def _geometry(self) -> dict[str, Any]:
+        return {
+            "kernel": self.kernel.get(),
+            "voxel_size": f"{self.voxel.get().strip()} mm",
+            "stl_tolerance": f"{self.stl_tol.get().strip()} mm",
+            "loft_stations": self.stations.get().strip(),
+            "memory_budget_gb": self.budget.get().strip() or None,
+            "fallback_to_cadquery": self.fallback.get(),
+        }
+
+    def settings(self) -> GeometrySettings:
+        """Kernel settings from the fields. Raises ValidationError on bad input."""
+        return GeometrySettings.model_validate(self._geometry())
+
     def project(self) -> BenchmarkProject:
-        """The project described by the fields. Raises ValidationError on bad input."""
-        budget = self.budget.get().strip()
+        """The benchmark project described by the fields. Raises ValidationError on bad input."""
         return BenchmarkProject.model_validate(
             {
                 **_HEADER,
                 "name": self.name.get().strip(),
                 "description": self.description,
                 "case": self.case.get(),
-                "geometry": {
-                    "kernel": self.kernel.get(),
-                    "voxel_size": f"{self.voxel.get().strip()} mm",
-                    "stl_tolerance": f"{self.stl_tol.get().strip()} mm",
-                    "loft_stations": self.stations.get().strip(),
-                    "memory_budget_gb": budget or None,
-                    "fallback_to_cadquery": self.fallback.get(),
-                },
+                "geometry": self._geometry(),
             }
         )
 
     def load_from(self, path: Path) -> None:
+        """Open a benchmark project or a domain spec, routed by its ``domain`` field."""
+        domain = json.loads(Path(path).read_text(encoding="utf-8")).get("domain")
+        if domain != BenchmarkProject.DOMAIN:
+            self._load_spec(Path(path))
+            return
+        self.spec_path = self.design_run = None
         p = load_project(path)
         g = p.geometry
         self.path = Path(path)
@@ -179,6 +216,28 @@ class GeometryWindow:
         self.budget.set("" if g.memory_budget_gb is None else f"{g.memory_budget_gb:g}")
         self.fallback.set(g.fallback_to_cadquery)
         self.path_label.config(text=str(self.path))
+        self._mode()
+
+    def _load_spec(self, path: Path) -> None:
+        spec = load_spec(path)  # validated by its domain plugin
+        self.spec_path, self.design_run, self.path = path, None, path
+        self.name.set(spec.name)
+        self.path_label.config(text=f"{spec.domain} spec: {path}")
+        self.result.config(text="Press Design to compute the design.", foreground="black")
+        self._mode()
+
+    def _mode(self) -> None:
+        """Enable the controls that apply to what is open."""
+        spec = self.spec_path is not None
+        bench = "disabled" if spec else "normal"
+        for w in (self.save_button, self.name_entry, *self.cases.winfo_children()):
+            w.configure({"state": bench})
+        self.design_button.config(state="normal" if spec else "disabled")
+        can_build = not spec or self.design_run is not None
+        self.build_button.config(
+            text="Build geometry" if spec else "Build", state="normal" if can_build else "disabled"
+        )
+        self._refresh()
 
     def save_to(self, path: Path) -> None:
         save_project(self.project(), path)
@@ -215,8 +274,9 @@ class GeometryWindow:
     def _refresh(self) -> None:
         picogk = self.kernel.get() == "picogk"
         self.voxel_entry.config(state="normal" if picogk else "disabled")
-        for e in (self.tol_entry, self.stations_entry):
-            e.config(state="disabled" if picogk else "normal")
+        self.tol_entry.config(state="disabled" if picogk else "normal")
+        bench_cq = not picogk and self.spec_path is None  # loft stations: benchmark only
+        self.stations_entry.config(state="normal" if bench_cq else "disabled")
         if not picogk:
             self.prediction.config(
                 text="CadQuery: exact B-rep, writes STEP and STL.", foreground="black"
@@ -245,25 +305,49 @@ class GeometryWindow:
 
     # --- build -------------------------------------------------------------------------------
 
-    def build(self) -> None:
-        project: list[BenchmarkProject] = []
-        if not self._guard(lambda: project.append(self.project())):
-            return
+    def _start(self, busy: str, job: Any) -> None:
+        """Run ``job(log)`` on a worker thread; its result or error comes back via the queue."""
         self.cancel_event = threading.Event()
-        self.build_button.config(state="disabled")
+        for b in (self.build_button, self.design_button):
+            b.config(state="disabled")
         self.cancel_button.config(state="normal")
-        self.result.config(text="Building...", foreground="black")
+        self.result.config(text=busy, foreground="black")
         self._append("")
         log = lambda line: self.messages.put(("log", line))  # noqa: E731
 
         def work() -> None:
             try:
-                res = build_geometry(project[0], self.runs_dir, log=log, cancel=self.cancel_event)
-                self.messages.put(("done", res))
+                self.messages.put(("done", job(log)))
             except Exception as exc:  # shown in the window, never swallowed
                 self.messages.put(("error", f"{type(exc).__name__}: {exc}"))
 
         threading.Thread(target=work, daemon=True).start()
+
+    def design(self) -> None:
+        spec_path = self.spec_path
+        if spec_path is not None:
+            self._start("Designing...", lambda log: run_design(spec_path, self.runs_dir))
+
+    def build(self) -> None:
+        if self.spec_path is not None:
+            settings: list[GeometrySettings] = []
+            run = self.design_run
+            if run is None or not self._guard(lambda: settings.append(self.settings())):
+                return
+            self._start(
+                "Building geometry...",
+                lambda log: build_run_geometry(run, settings[0], log=log, cancel=self.cancel_event),
+            )
+            return
+        project: list[BenchmarkProject] = []
+        if not self._guard(lambda: project.append(self.project())):
+            return
+        self._start(
+            "Building...",
+            lambda log: build_geometry(
+                project[0], self.runs_dir, log=log, cancel=self.cancel_event
+            ),
+        )
 
     def _cancel(self) -> None:
         if self.cancel_event is not None:
@@ -278,13 +362,33 @@ class GeometryWindow:
             if kind == "log":
                 self._append(payload)
             else:
-                self.build_button.config(state="normal")
                 self.cancel_button.config(state="disabled")
-                if kind == "done":
+                if kind == "done" and isinstance(payload, RunResult):
+                    self._show_design(payload)
+                self._mode()
+                if kind == "done" and isinstance(payload, BuildResult):
                     self._show(payload)
-                else:
+                elif kind == "error":
                     self.result.config(text=f"Error: {payload}", foreground="red")
         self.root.after(100, self._drain)
+
+    def _show_design(self, res: RunResult) -> None:
+        self.run_dir = res.run_dir
+        self.open_button.config(state="normal")
+        rep = res.verification
+        builder = get_plugin(res.design.plugin).geometry_builder
+        self.design_run = res.run_dir if rep.passed and builder is not None else None
+        lines = [
+            f"Design run: {res.run_dir}",
+            f"Checks: {'PASSED' if rep.passed else 'FAILED'} ({len(rep.results)} run)",
+            *(f"  FAILED {r.check_id}: {r.message}" for r in rep.failures()),
+            *(f"  warning {r.check_id}: {r.message}" for r in rep.warnings()),
+        ]
+        if builder is None:
+            lines.append(f"Domain {res.design.plugin!r} has no geometry builder.")
+        elif rep.passed:
+            lines.append("Press Build geometry to make the solid.")
+        self.result.config(text="\n".join(lines), foreground="black" if rep.passed else "red")
 
     def _show(self, res: BuildResult) -> None:
         s = res.summary
@@ -302,7 +406,8 @@ class GeometryWindow:
             lines.append(
                 f"Watertight: {'yes' if mc['watertight'] else 'NO'}"
                 f" ({mc['zero_area_triangles_dropped']} zero-area triangles dropped), "
-                f"genus {mc['genus']}, {mc['triangles']:,} triangles, "
+                f"components {mc['components']}, genus {mc['genus']}, "
+                f"{mc['triangles']:,} triangles, "
                 f"volume error {mc['volume_error_pct']:+.3f} %"
             )
         for a in s.get("attempts", []):

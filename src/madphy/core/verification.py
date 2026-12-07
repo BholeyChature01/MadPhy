@@ -19,7 +19,7 @@ from pydantic import BaseModel, ConfigDict
 from madphy.core.design import Design
 from madphy.core.errors import VerificationError
 from madphy.core.provenance import Citation, NotComputed, Value
-from madphy.core.units import Quantity, QuantityAnnotation
+from madphy.core.units import Quantity, QuantityAnnotation, is_array
 
 __all__ = [
     "Check",
@@ -210,6 +210,13 @@ def _card_value(design: Design, key: str) -> Value | NotComputed:
     return design.card[key]
 
 
+def _scalar_value(design: Design, key: str) -> Value | NotComputed:
+    entry = _card_value(design, key)
+    if isinstance(entry, Value) and is_array(entry.quantity):
+        raise VerificationError(f"{key} is list-valued; bounds/margin checks need one value")
+    return entry
+
+
 def bounds_check(
     *,
     id: str,
@@ -231,7 +238,7 @@ def bounds_check(
     limit = f"[{lo_s}, {hi_s}]"
 
     def fn(design: Design) -> Outcome:
-        entry = _card_value(design, value_key)
+        entry = _scalar_value(design, value_key)
         if isinstance(entry, NotComputed):
             return Outcome(passed=None, message=f"{value_key} not computed: {entry.reason}")
         q = entry.quantity
@@ -274,11 +281,11 @@ def margin_check(
     """
 
     def fn(design: Design) -> Outcome:
-        entry = _card_value(design, value_key)
+        entry = _scalar_value(design, value_key)
         if isinstance(entry, NotComputed):
             return Outcome(passed=None, message=f"{value_key} not computed: {entry.reason}")
         if isinstance(limit, str):
-            lim_entry = _card_value(design, limit)
+            lim_entry = _scalar_value(design, limit)
             if isinstance(lim_entry, NotComputed):
                 return Outcome(passed=None, message=f"limit {limit} not computed")
             lim = lim_entry.quantity

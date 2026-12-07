@@ -16,7 +16,7 @@ from typing import Any
 from madphy.core.design import TIER_GATES, Design
 from madphy.core.errors import RunError
 from madphy.core.provenance import NotComputed, Value
-from madphy.core.units import quantity_from_dict
+from madphy.core.units import is_array, quantity_from_dict
 from madphy.core.verification import CheckCategory, CheckStatus, VerificationReport
 
 __all__ = ["FORBIDDEN_CLAIMS", "SAFETY_NOTICE", "check_claim_wording", "render_report"]
@@ -56,7 +56,11 @@ def _cell(text: object) -> str:
 
 
 def _fmt(value: Value) -> str:
-    return format(value.quantity, ".6g~P")
+    q = value.quantity
+    if is_array(q):  # full list stays in design.json; the report shows a summary
+        lo, hi = q.min(), q.max()
+        return f"{q.magnitude.size} points, {lo.magnitude:.6g} to {hi.magnitude:.6g} {q.units:~P}"
+    return format(q, ".6g~P")
 
 
 def _spec_value(val: object) -> object:

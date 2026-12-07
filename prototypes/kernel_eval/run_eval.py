@@ -226,7 +226,7 @@ def main(argv: list[str] | None = None) -> int:
 
 def _f(v: Any, fmt: str = "{:.3g}") -> str:
     if v is None:
-        return "–"
+        return "-"
     if isinstance(v, bool):
         return "yes" if v else "**no**"
     if isinstance(v, float):

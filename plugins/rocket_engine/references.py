@@ -4,7 +4,15 @@ from __future__ import annotations
 
 from madphy.core.provenance import Citation
 
-__all__ = ["ALDO_ARGROW_1994", "NACA_1135", "RP_1311_P1", "RP_1311_P2", "TP_2002_211556"]
+__all__ = [
+    "ALDO_ARGROW_1994",
+    "ELHIRTSI_ZEBBICHE_2023",
+    "NACA_1135",
+    "RP_1311_P1",
+    "RP_1311_P2",
+    "SP_8120",
+    "TP_2002_211556",
+]
 
 NACA_1135 = Citation(
     key="naca-1135",
@@ -55,4 +63,22 @@ ALDO_ARGROW_1994 = Citation(
     year=1994,
     publisher="NASA NTRS 19940019183 (N94-23656), pp. 329-342",
     url="https://ntrs.nasa.gov/citations/19940019183",
+)
+
+SP_8120 = Citation(
+    key="nasa-sp-8120",
+    authors="NASA",
+    title="Liquid Rocket Engine Nozzles (NASA Space Vehicle Design Criteria)",
+    year=1976,
+    publisher="NASA SP-8120",
+    url="https://ntrs.nasa.gov/citations/19770009165",
+)
+
+ELHIRTSI_ZEBBICHE_2023 = Citation(
+    key="elhirtsi-zebbiche-2023",
+    authors="Abdallah Elhirtsi, A.; Zebbiche, T.",
+    title="Design and performance evaluation of a high temperature axisymmetric plug nozzle",
+    year=2023,
+    publisher="INCAS Bulletin 15(3), pp. 3-18, doi:10.13111/2066-8201.2023.15.3.1 (CC BY-NC-ND)",
+    url="https://bulletin.incas.ro/files/abdallah-elhirtsi__zebbiche__vol_15_iss_3.pdf",
 )

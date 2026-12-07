@@ -1,7 +1,8 @@
-"""Liquid rocket engine plugin: spec -> ideal (L0/L1) chamber and nozzle performance and sizing.
+"""Liquid rocket engine plugin: spec -> ideal (L0/L1) performance, sizing and nozzle contour.
 
-Phase 1 scope: CEA thermochemistry (L1) plus ideal nozzle relations (L0). No losses, no
-contour, no cooling. Results are T0 foundations (CLAUDE.md §2).
+CEA thermochemistry (L1), ideal nozzle relations (L0) and the nozzle designer chosen by
+``spec.nozzle.type`` (L0 method of characteristics). No losses, no cooling. Results are T0
+foundations (CLAUDE.md §2).
 """
 
 from __future__ import annotations
@@ -15,6 +16,7 @@ from madphy.core.spec import SpecBase
 from madphy.core.units import Q_
 from madphy.core.verification import CheckRegistry
 from rocket_engine.gasdyn import nozzle_ideal as nz
+from rocket_engine.nozzle import DESIGNERS, NozzleInputs
 from rocket_engine.spec import ExitPressure, RocketEngineSpec
 from rocket_engine.thermochem import cea_rocket as cr
 from rocket_engine.verify.checks import rocket_checks
@@ -24,6 +26,7 @@ __all__ = ["PLUGIN", "RocketEnginePlugin"]
 _CEA_OUTPUTS = (
     cr.CHAMBER_TEMPERATURE,
     cr.CHAMBER_GAMMA,
+    cr.THROAT_GAMMA,
     cr.CHAMBER_MOLAR_MASS,
     cr.CHARACTERISTIC_VELOCITY,
     cr.VACUUM_SPECIFIC_IMPULSE,
@@ -141,12 +144,15 @@ class RocketEnginePlugin:
         put("oxidizer_mass_flow", g.evaluate(nz.oxidizer_mass_flow, mass_flow=md, mixture_ratio=mr))
         put("exit_area", g.evaluate(nz.exit_area, throat_area=at, area_ratio=eps))
 
-        d.not_computed("nozzle_contour", "nozzle contour design is Phase 2")
+        DESIGNERS[spec.nozzle.type](
+            d, NozzleInputs(throat_area=at, area_ratio=eps, throat_gamma=cea["throat_gamma"])
+        )
         d.not_computed("wall_temperature", "regenerative cooling model is Phase 4")
         d.assumptions += [
             "ideal performance: no combustion, divergence or boundary-layer losses (L0/L1)",
             "infinite-area combustor; thrust and Isp at the design ambient pressure",
-            "tier: T0 foundations (Phase 1); no comparison with test data yet",
+            "tier: T0 foundations (Phase 2 built, published-case benchmarks pending); "
+            "no comparison with test data yet",
         ]
         return d
 

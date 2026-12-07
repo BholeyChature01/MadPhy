@@ -21,7 +21,11 @@ from rocket_engine.references import NACA_1135, RP_1311_P1
 
 __all__ = [
     "characteristic_velocity_ideal",
+    "exit_area",
+    "fuel_mass_flow",
     "mass_flow",
+    "oxidizer_mass_flow",
+    "specific_impulse",
     "throat_area",
     "thrust_coefficient_at_ambient",
     "thrust_coefficient_ideal",
@@ -147,7 +151,8 @@ def thrust_coefficient_max(gamma: Quantity) -> Quantity:
         "vacuum_specific_impulse": "[velocity]",
         "characteristic_velocity": "[velocity]",
         "area_ratio": "[]",
-        "ambient_pressure_ratio": "[]",
+        "ambient_pressure": "[pressure]",
+        "chamber_pressure": "[pressure]",
     },
     output="[]",
     assumptions=("infinite-area combustor (p_inf = p_c)", "one-dimensional exit flow"),
@@ -156,11 +161,12 @@ def thrust_coefficient_at_ambient(
     vacuum_specific_impulse: Quantity,
     characteristic_velocity: Quantity,
     area_ratio: Quantity,
-    ambient_pressure_ratio: Quantity,
+    ambient_pressure: Quantity,
+    chamber_pressure: Quantity,
 ) -> Quantity:
     """C_F(p_a) = I_vac/c* - (p_a/p_c) * A_e/A_t."""
     ivac_c = _f(vacuum_specific_impulse / characteristic_velocity)
-    return Q_(ivac_c - _f(ambient_pressure_ratio) * _f(area_ratio), "")
+    return Q_(ivac_c - _f(ambient_pressure / chamber_pressure) * _f(area_ratio), "")
 
 
 @model(
@@ -198,3 +204,54 @@ def mass_flow(
 ) -> Quantity:
     """mdot = p_c A_t / c*."""
     return (chamber_pressure * throat_area / characteristic_velocity).to("kg/s")
+
+
+@model(
+    source=Source(
+        kind=SourceKind.EQUATION, name="specific_impulse", citations=(_rp("eqs. (6.7), (6.11)"),)
+    ),
+    fidelity=Fidelity.L0,
+    inputs={"thrust_coefficient": "[]", "characteristic_velocity": "[velocity]"},
+    output="[velocity]",
+    assumptions=("infinite-area combustor (p_inf = p_c)",),
+)
+def specific_impulse(thrust_coefficient: Quantity, characteristic_velocity: Quantity) -> Quantity:
+    """I = F/mdot = C_F c* (N s/kg, i.e. m/s)."""
+    return (thrust_coefficient * characteristic_velocity).to("m/s")
+
+
+@model(
+    source=Source(kind=SourceKind.EQUATION, name="exit_area", citations=(_rp("eq. (6.14)"),)),
+    fidelity=Fidelity.L0,
+    inputs={"throat_area": "[area]", "area_ratio": "[]"},
+    output="[area]",
+)
+def exit_area(throat_area: Quantity, area_ratio: Quantity) -> Quantity:
+    """A_e = (A_e/A_t) A_t."""
+    return (throat_area * area_ratio).to("m**2")
+
+
+_OF = (_rp("eq. (9.5): o/f is the oxidant-to-fuel mass ratio"),)
+
+
+@model(
+    source=Source(kind=SourceKind.EQUATION, name="fuel_mass_flow", citations=_OF),
+    fidelity=Fidelity.L0,
+    inputs={"mass_flow": "[mass] / [time]", "mixture_ratio": "[]"},
+    output="[mass] / [time]",
+)
+def fuel_mass_flow(mass_flow: Quantity, mixture_ratio: Quantity) -> Quantity:
+    """mdot_f = mdot / (1 + o/f)."""
+    return (mass_flow / (1.0 + _f(mixture_ratio))).to("kg/s")
+
+
+@model(
+    source=Source(kind=SourceKind.EQUATION, name="oxidizer_mass_flow", citations=_OF),
+    fidelity=Fidelity.L0,
+    inputs={"mass_flow": "[mass] / [time]", "mixture_ratio": "[]"},
+    output="[mass] / [time]",
+)
+def oxidizer_mass_flow(mass_flow: Quantity, mixture_ratio: Quantity) -> Quantity:
+    """mdot_o = mdot (o/f) / (1 + o/f)."""
+    r = _f(mixture_ratio)
+    return (mass_flow * r / (1.0 + r)).to("kg/s")

@@ -5,7 +5,7 @@ Phases and gates follow CLAUDE.md §12. A phase starts only after the previous g
 | Phase | Deliverable | Status |
 |---|---|---|
 | 0 | Skeleton, core (units, specs, provenance, verification engine), geometry-kernel ADR | **Done.** Core is done and tested (2026-12-07). Kernel prototypes done; ADR-0003 accepted (PicoGK first, CadQuery fallback and STEP). **Gate passed.** |
-| 1 | Gas dynamics L0 + thermochemistry wrappers | Not started |
+| 1 | Gas dynamics L0 + thermochemistry wrappers | **Gate criteria met** (2026-12-07): NACA 1135 known answers and the RP-1311 Example 8 CEA benchmark pass; `madphy design examples/kerolox_5kN_bell/spec.json` gives ideal (L0/L1) LOX/RP-1 performance and sizing, reproducible with `madphy verify`. |
 | 2 | Nozzle design: bell, aerospike, truncation, channel option | Not started |
 | 3 | Nozzle and chamber solids with the chosen kernel | Not started |
 | 4 | Regenerative cooling model + channel generator | Not started |
@@ -35,6 +35,10 @@ Phases and gates follow CLAUDE.md §12. A phase starts only after the previous g
 
 ## Known follow-ups
 
-- The `plugins/rocket_engine` package sits outside `src/`. Before Phase 1, decide how it is
-  packaged (a hatch package entry plus a `madphy.plugins` entry point).
+- Resolved: `plugins/rocket_engine` ships in the same wheel (hatch `packages`) and registers
+  through the `madphy.plugins` entry point.
+- First propellant combination (CLAUDE.md §17 #3): LOX/RP-1, chosen 2026-12-07. RP-1 has no
+  CoolProp model, so the Phase 4 coolant needs a flagged surrogate.
+- The design report repeats each CEA model's assumptions once per output; de-duplicate them
+  in the report.
 - Array-valued `Value`s (Phase 2).

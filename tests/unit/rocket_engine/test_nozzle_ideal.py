@@ -49,8 +49,9 @@ def test_c_f_pressure_term() -> None:
 def test_ambient_c_f_from_vacuum_impulse() -> None:
     # RP-1311 Part II p. 145, Example 8, eps = 50: Ivac 4487.8 m/s, Isp(pe = pa) 4309.8 m/s,
     # c* 2333.4 m/s, pe = 0.08135 bar, pc = 53.317 bar. At pa = pe this must give CF = 1.8470.
-    pa_pc = Q_(0.08135 / 53.317, "")
-    cf = thrust_coefficient_at_ambient(Q_(4487.8, "m/s"), Q_(2333.4, "m/s"), Q_(50.0, ""), pa_pc)
+    cf = thrust_coefficient_at_ambient(
+        Q_(4487.8, "m/s"), Q_(2333.4, "m/s"), Q_(50.0, ""), Q_(0.08135, "bar"), Q_(53.317, "bar")
+    )
     assert cf.m == pytest.approx(1.8470, rel=5e-4)
 
 

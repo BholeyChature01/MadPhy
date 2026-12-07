@@ -1,0 +1,100 @@
+"""rocket_engine spec, design() and checks, end to end through the CLI."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+from typing import Any
+
+import pytest
+from typer.testing import CliRunner
+
+from madphy.cli import app
+from madphy.core import plugin as plugin_mod
+from madphy.core.errors import SpecError
+from madphy.core.spec import load_spec
+from madphy.core.verification import run_checks
+from rocket_engine.plugin import PLUGIN
+from rocket_engine.spec import RocketEngineSpec
+
+EXAMPLE = Path(__file__).resolve().parents[3] / "examples" / "kerolox_5kN_bell" / "spec.json"
+MODELS = {"rocket_engine": RocketEngineSpec}
+
+
+def _data() -> dict[str, Any]:
+    return json.loads(EXAMPLE.read_text(encoding="utf-8"))
+
+
+def _write(tmp_path: Path, data: dict[str, Any]) -> Path:
+    p = tmp_path / "spec.json"
+    p.write_text(json.dumps(data), encoding="utf-8")
+    return p
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        {"expansion": {}},
+        {"expansion": {"exit_pressure": "1 atm", "area_ratio": 4.0}},
+        {"expansion": {"area_ratio": 0.5}},
+        {"mixture_ratio": 0},
+        {"chamber_pressure": "-20 bar"},
+        {"thrust": "5 kg"},
+        {"nozzle_type": "aerospike"},
+        {"chemistry": "magic"},
+        {"burn_time": "10 s"},
+    ],
+)
+def test_invalid_specs_rejected(tmp_path: Path, change: dict[str, Any]) -> None:
+    with pytest.raises(SpecError):
+        load_spec(_write(tmp_path, {**_data(), **change}), spec_models=MODELS)
+
+
+def _design(spec: RocketEngineSpec) -> Any:
+    d = PLUGIN.design(spec)
+    return d, {k: v.quantity for k, v in d.card.items() if hasattr(v, "quantity")}
+
+
+def test_example_design_card_is_consistent() -> None:
+    spec = load_spec(EXAMPLE, spec_models=MODELS)
+    assert isinstance(spec, RocketEngineSpec)
+    d, c = _design(spec)
+    thrust = c["thrust_coefficient"] * c["chamber_pressure"] * c["throat_area"]
+    assert thrust.m_as("kN") == pytest.approx(5.0, rel=1e-9)
+    assert (c["fuel_mass_flow"] + c["oxidizer_mass_flow"]).m_as("kg/s") == pytest.approx(
+        c["mass_flow"].m_as("kg/s")
+    )
+    assert c["specific_impulse"].m_as("m/s") == pytest.approx((thrust / c["mass_flow"]).m_as("m/s"))
+    assert c["exit_mach"].m > 1
+    # pe = pa (1 atm): CF at ambient equals CEA's optimum-expansion value u_e/c*
+    assert c["thrust_coefficient"].m < c["thrust_coefficient_max"].m
+    report = run_checks(d, PLUGIN.checks())
+    assert report.passed, [r.message for r in report.failures()]
+    assert not report.warnings()
+
+
+def test_area_ratio_mode_matches_exit_pressure_mode() -> None:
+    spec = load_spec(EXAMPLE, spec_models=MODELS)
+    assert isinstance(spec, RocketEngineSpec)
+    _, by_pe = _design(spec)
+    data = {**_data(), "expansion": {"area_ratio": by_pe["area_ratio"].m}}
+    spec2 = RocketEngineSpec.model_validate(data)
+    _, by_eps = _design(spec2)
+    assert by_eps["exit_pressure"].m_as("atm") == pytest.approx(1.0, rel=1e-4)
+    assert by_eps["specific_impulse"].m_as("m/s") == pytest.approx(
+        by_pe["specific_impulse"].m_as("m/s"), rel=1e-5
+    )
+
+
+def test_cli_design_and_verify(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv(plugin_mod.EXTRA_PLUGINS_ENV, raising=False)
+    plugin_mod.clear_plugins()  # discover through the installed entry point
+    runner = CliRunner()
+    res = runner.invoke(app, ["design", str(EXAMPLE), "--runs-dir", str(tmp_path)])
+    assert res.exit_code == 0, res.output
+    (run_dir,) = [p for p in tmp_path.iterdir() if p.is_dir()]
+    report = (run_dir / "report.md").read_text(encoding="utf-8")
+    assert "specific_impulse" in report and "validated" not in report.lower()
+    res = runner.invoke(app, ["verify", str(run_dir)])
+    assert res.exit_code == 0, res.output
+    plugin_mod.clear_plugins()

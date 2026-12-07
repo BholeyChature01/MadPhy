@@ -33,6 +33,9 @@ dev = [
 [project.scripts]
 madphy = "madphy.cli:app"
 
+[project.entry-points."madphy.plugins"]
+rocket_engine = "rocket_engine.plugin:PLUGIN"
+
 [tool.hatch.build.targets.wheel]
 packages = ["src/madphy", "plugins/rocket_engine"]
 

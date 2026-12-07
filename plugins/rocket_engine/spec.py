@@ -3,8 +3,9 @@
 Propellants, mixture ratio, chamber pressure, thrust, nozzle expansion, design ambient and the
 nozzle section, whose ``type`` picks the nozzle designer (``rocket_engine.nozzle.DESIGNERS``).
 Schema "1" had ``nozzle_type`` instead of ``nozzle``; schema "2" had no chamber, wall or cowl
-inputs (added for Phase 3 geometry). The optional bell ``cooling`` section (Phase 4) keeps
-schema "3": specs without it are unchanged and report cooling as not computed.
+inputs (added for Phase 3 geometry). The optional bell ``cooling`` section (Phase 4), its
+``structure`` subsection and the ``injector`` and ``feed`` sections (Phase 5) keep schema "3":
+specs without them are unchanged and report those results as not computed.
 """
 
 from __future__ import annotations
@@ -14,7 +15,16 @@ from typing import Annotated, Any, ClassVar, Literal
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from madphy.core.spec import SpecBase
-from madphy.core.units import Q_, Dimensionless, Force, Length, Pressure, Quantity, Temperature
+from madphy.core.units import (
+    Q_,
+    Dimensionless,
+    Force,
+    Length,
+    Pressure,
+    Quantity,
+    QuantityAnnotation,
+    Temperature,
+)
 
 __all__ = [
     "AnnularAerospikeNozzle",
@@ -24,13 +34,17 @@ __all__ = [
     "Cooling",
     "ExitPressure",
     "Expansion",
+    "Feed",
+    "Injector",
     "Nozzle",
     "Propellant",
     "Propellants",
     "RocketEngineSpec",
+    "Structure",
 ]
 
 _FROZEN = ConfigDict(frozen=True, extra="forbid")
+ThermalExpansion = Annotated[Quantity, QuantityAnnotation("1 / [temperature]")]
 
 
 def _positive(v: Quantity) -> Quantity:
@@ -105,6 +119,30 @@ class Chamber(BaseModel):
         return v
 
 
+class Structure(BaseModel):
+    """Liner and jacket stress inputs (Phase 5). All user-supplied: MadPhy has no cited
+    temperature-dependent allowables for the wall material yet, so the report labels them so.
+    """
+
+    model_config = _FROZEN
+
+    elastic_modulus: Pressure = Field(description="Young's modulus at the wall temperature")
+    thermal_expansion: ThermalExpansion = Field(description="Linear thermal expansion coefficient")
+    poisson_ratio: float = Field(gt=0.0, lt=0.5, description="Poisson's ratio")
+    yield_strength: Pressure = Field(description="Allowable (yield) stress at temperature")
+    yield_strength_temperature: Temperature = Field(
+        description="Highest wall temperature the yield strength applies to"
+    )
+    safety_factor: float = Field(ge=1.0, description="Applied stress multiplier, >= 1")
+
+    @field_validator(
+        "elastic_modulus", "thermal_expansion", "yield_strength", "yield_strength_temperature"
+    )
+    @classmethod
+    def _positive(cls, v: Quantity) -> Quantity:
+        return _positive(v)
+
+
 class Cooling(BaseModel):
     """Regenerative cooling inputs (Phase 4). All user-supplied, no defaults (CLAUDE.md §4).
 
@@ -131,6 +169,7 @@ class Cooling(BaseModel):
     coolant_wall_temperature_limit: Temperature = Field(
         description="Allowable coolant-side wall T (decomposition / coking)"
     )
+    structure: Structure | None = Field(default=None, description="Stress inputs (Phase 5)")
 
     @field_validator(
         "channel_height", "rib_width", "liner_thickness", "coolant_inlet_pressure",
@@ -181,6 +220,53 @@ class AnnularAerospikeNozzle(BaseModel):
         return _positive(v)
 
 
+class Injector(BaseModel):
+    """Injector sizing inputs (Phase 5). O-F-O triplet: per element two oxidizer jets impinge
+    on one fuel jet (NASA TP-2862 Fig. 4), so N elements have N fuel and 2N oxidizer holes. The
+    pressure drops are sizing targets; the discharge coefficients are user-supplied (SP-125:
+    "determined accurately by experiment (water flow tests)").
+    """
+
+    model_config = _FROZEN
+
+    type: Literal["triplet_ofo"]
+    element_count: int = Field(ge=1, description="Number of O-F-O triplet elements")
+    fuel_pressure_drop: Pressure = Field(description="Fuel injector pressure drop (target)")
+    oxidizer_pressure_drop: Pressure = Field(description="Oxidizer injector pressure drop")
+    fuel_discharge_coefficient: float = Field(gt=0.0, le=1.0)
+    oxidizer_discharge_coefficient: float = Field(gt=0.0, le=1.0)
+
+    @field_validator("fuel_pressure_drop", "oxidizer_pressure_drop")
+    @classmethod
+    def _positive(cls, v: Quantity) -> Quantity:
+        return _positive(v)
+
+
+class Feed(BaseModel):
+    """Pressure-fed budget inputs (Phase 5): lumped line + valve losses per side and the
+    highest tank pressure available. All user-supplied.
+    """
+
+    model_config = _FROZEN
+
+    fuel_line_pressure_drop: Pressure = Field(description="Tank to injector (or jacket inlet)")
+    oxidizer_line_pressure_drop: Pressure = Field(description="Tank to injector manifold")
+    fuel_tank_pressure_limit: Pressure
+    oxidizer_tank_pressure_limit: Pressure
+
+    @field_validator("fuel_tank_pressure_limit", "oxidizer_tank_pressure_limit")
+    @classmethod
+    def _positive(cls, v: Quantity) -> Quantity:
+        return _positive(v)
+
+    @field_validator("fuel_line_pressure_drop", "oxidizer_line_pressure_drop")
+    @classmethod
+    def _non_negative(cls, v: Quantity) -> Quantity:
+        if v.magnitude < 0:
+            raise ValueError(f"must be >= 0, got {v}")
+        return v
+
+
 # One model per nozzle type, discriminated on "type".
 Nozzle = Annotated[BellNozzle | AnnularAerospikeNozzle, Field(discriminator="type")]
 
@@ -207,6 +293,8 @@ class RocketEngineSpec(SpecBase):
     ambient_pressure: Pressure = Field(Q_(1.0, "atm"), description="Design ambient pressure")
     chemistry: Literal["equilibrium", "frozen_chamber", "frozen_throat"] = "equilibrium"
     nozzle: Nozzle
+    injector: Injector | None = Field(default=None, description="Injector sizing (Phase 5)")
+    feed: Feed | None = Field(default=None, description="Pressure-fed budget (Phase 5)")
 
     @model_validator(mode="before")
     @classmethod

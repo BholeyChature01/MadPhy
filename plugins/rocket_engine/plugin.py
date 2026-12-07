@@ -21,6 +21,8 @@ from madphy.core.verification import CheckRegistry
 from rocket_engine.cooling import COOLING_MODELS, TRANSPORT_MODELS, design_cooling
 from rocket_engine.gasdyn import nozzle_ideal as nz
 from rocket_engine.geometry import engine_parts
+from rocket_engine.injector import MODELS as INJECTOR_MODELS
+from rocket_engine.injector import design_injector
 from rocket_engine.nozzle import DESIGNERS, NozzleInputs
 from rocket_engine.spec import BellNozzle, ExitPressure, RocketEngineSpec
 from rocket_engine.thermochem import cea_rocket as cr
@@ -178,6 +180,7 @@ class RocketEnginePlugin:
             design_cooling(d, spec.nozzle.cooling, cea_args)
         else:
             d.not_computed("cooling", "regenerative cooling is modelled for bell nozzles only")
+        design_injector(d, spec, cea_args)
         d.assumptions += [
             "ideal performance: no combustion, divergence or boundary-layer losses (L0/L1)",
             "infinite-area combustor; thrust and Isp at the design ambient pressure",
@@ -188,7 +191,7 @@ class RocketEnginePlugin:
 
     def models(self) -> Sequence[ModelInfo]:
         cea_models = [m.info for o in _CEA_OUTPUTS for m in (o.at_area_ratio, o.at_exit_pressure)]
-        extra = [*TRANSPORT_MODELS.values(), *COOLING_MODELS.values()]
+        extra = [*TRANSPORT_MODELS.values(), *COOLING_MODELS.values(), *INJECTOR_MODELS]
         return [*cea_models, *(get_model_info(m) for m in (*_L0_MODELS, *extra))]
 
     def checks(self) -> CheckRegistry:

@@ -1,0 +1,30 @@
+{
+  "_note": "TEST GEOMETRY for the kernel benchmark, not an engine design. Dimensions are representative of a ~5 kN-class scale and carry no physics. All lengths in mm, angles in degrees. Layer thicknesses are radial offsets from the wall contour.",
+  "contour": {
+    "chamber_radius": 30.0,
+    "chamber_length": 30.0,
+    "chamber_blend_radius": 10.0,
+    "converging_half_angle_deg": 30.0,
+    "throat_radius": 15.0,
+    "throat_upstream_arc_factor": 1.5,
+    "throat_downstream_arc_factor": 0.4,
+    "diverging_half_angle_deg": 15.0,
+    "exit_radius": 30.0
+  },
+  "layers": {
+    "liner_thickness": 0.8,
+    "channel_height": 1.5,
+    "closeout_thickness": 1.5
+  },
+  "channels": {
+    "count": 48,
+    "land_width": 1.0,
+    "start_offset": 5.0,
+    "helix_angle_deg": 20.0,
+    "overlap_into_manifold": 0.5
+  },
+  "manifold": {
+    "width": 6.0,
+    "end_gap": 4.0
+  }
+}

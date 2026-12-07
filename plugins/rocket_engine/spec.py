@@ -1,23 +1,26 @@
-"""Rocket engine spec, schema "1" (CLAUDE.md §7.1, first subset).
+"""Rocket engine spec, schema "2" (CLAUDE.md §7.1, subset).
 
-Covers what Phase 1 computes: propellants, mixture ratio, chamber pressure, thrust, nozzle
-expansion and design ambient. Later phases add fields (burn time, material, process, margins)
-with a schema bump.
+Propellants, mixture ratio, chamber pressure, thrust, nozzle expansion, design ambient and the
+nozzle section, whose ``type`` picks the nozzle designer (``rocket_engine.nozzle.DESIGNERS``).
+Schema "1" had ``nozzle_type`` instead of ``nozzle``. Later phases add fields (burn time,
+material, process, margins) with a schema bump.
 """
 
 from __future__ import annotations
 
-from typing import ClassVar, Literal
+from typing import Any, ClassVar, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from madphy.core.spec import SpecBase
 from madphy.core.units import Q_, Force, Pressure, Quantity, Temperature
 
 __all__ = [
     "AreaRatio",
+    "BellNozzle",
     "ExitPressure",
     "Expansion",
+    "Nozzle",
     "Propellant",
     "Propellants",
     "RocketEngineSpec",
@@ -76,9 +79,27 @@ class AreaRatio(BaseModel):
 Expansion = ExitPressure | AreaRatio
 
 
+class BellNozzle(BaseModel):
+    """Bell nozzle. v1 contour: ideal minimum-length (method of characteristics)."""
+
+    model_config = _FROZEN
+
+    type: Literal["bell"]
+    contour: Literal["ideal_minimum_length"] = "ideal_minimum_length"
+
+
+# One model per nozzle type, discriminated on "type"; it becomes a union as types are added.
+Nozzle = BellNozzle
+
+_V1_HINT = (
+    'schema "1" is no longer supported: set "schema_version": "2" and replace '
+    '"nozzle_type": "bell" with "nozzle": {"type": "bell", "contour": "ideal_minimum_length"}'
+)
+
+
 class RocketEngineSpec(SpecBase):
     DOMAIN: ClassVar[str] = "rocket_engine"
-    SCHEMA_VERSION: ClassVar[str] = "1"
+    SCHEMA_VERSION: ClassVar[str] = "2"
 
     propellants: Propellants
     mixture_ratio: float = Field(gt=0.0, description="Oxidizer-to-fuel mass ratio O/F")
@@ -87,7 +108,14 @@ class RocketEngineSpec(SpecBase):
     expansion: Expansion
     ambient_pressure: Pressure = Field(Q_(1.0, "atm"), description="Design ambient pressure")
     chemistry: Literal["equilibrium", "frozen_chamber", "frozen_throat"] = "equilibrium"
-    nozzle_type: Literal["bell"] = "bell"
+    nozzle: Nozzle
+
+    @model_validator(mode="before")
+    @classmethod
+    def _explain_v1(cls, data: Any) -> Any:
+        if isinstance(data, dict) and data.get("schema_version") == "1":
+            raise ValueError(_V1_HINT)
+        return data
 
     @field_validator("chamber_pressure", "thrust")
     @classmethod

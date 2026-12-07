@@ -2,8 +2,12 @@
 
 from __future__ import annotations
 
+import math
+
+import numpy as np
+
 from madphy.core.design import Design
-from madphy.core.provenance import NotComputed
+from madphy.core.provenance import NotComputed, Value
 from madphy.core.units import Q_
 from madphy.core.verification import (
     Check,
@@ -14,9 +18,9 @@ from madphy.core.verification import (
     bounds_check,
     margin_check,
 )
-from rocket_engine.references import NACA_1135, RP_1311_P1
+from rocket_engine.references import ALDO_ARGROW_1994, NACA_1135, RP_1311_P1
 
-__all__ = ["C_STAR_TOLERANCE", "rocket_checks"]
+__all__ = ["CONTOUR_AREA_TOLERANCE", "C_STAR_TOLERANCE", "rocket_checks"]
 
 # Code-verification threshold, not physics: CEA's c* vs the ideal-gas c* from CEA's own chamber
 # gamma_s, M and T_c. They agree to 0.03 % for RP-1311 Example 8; 1 % leaves room for
@@ -45,8 +49,49 @@ def _c_star_consistency(design: Design) -> Outcome:
     )
 
 
+# Code-verification threshold: the MOC contour's exit area vs the sized exit area. The
+# convergence study (docs/theory/nozzle_moc.md) gives < 0.1 % at the default 80 characteristics;
+# 0.5 % leaves room across gamma and area ratio. A miss is an ERROR: the contour is wrong.
+CONTOUR_AREA_TOLERANCE = 0.005
+
+
+def _contour_valid(design: Design) -> Outcome:
+    xs, rs = design.card.get("nozzle_contour_x"), design.card.get("nozzle_contour_r")
+    if not isinstance(xs, Value) or not isinstance(rs, Value):
+        return Outcome(passed=None, message="nozzle contour not computed")
+    x, r = xs.quantity.m_as("m"), rs.quantity.m_as("m")
+    problems = []
+    if len(x) != len(r) or len(x) < 3:
+        problems.append(f"{len(x)} x vs {len(r)} r points")
+    else:
+        if not np.all(np.diff(x) > 0):
+            problems.append("x not strictly increasing")
+        if not np.all(r > 0):
+            problems.append("radius not positive")
+    return Outcome(
+        passed=not problems,
+        message="; ".join(problems) or f"{len(x)} points, x increasing, r > 0",
+    )
+
+
+def _contour_area(design: Design) -> Outcome:
+    re, ae = design.card.get("exit_radius"), design.card.get("exit_area")
+    if not isinstance(re, Value) or not isinstance(ae, Value):
+        return Outcome(passed=None, message="exit radius or exit area not computed")
+    dev = float((math.pi * re.quantity**2 / ae.quantity).to("").magnitude) - 1.0
+    return Outcome(
+        passed=abs(dev) <= CONTOUR_AREA_TOLERANCE,
+        message=(
+            f"contour exit area pi r_e^2 vs sized exit area: deviation {dev:+.3%} "
+            f"(tolerance {CONTOUR_AREA_TOLERANCE:.1%})"
+        ),
+        margin=CONTOUR_AREA_TOLERANCE - abs(dev),
+    )
+
+
 def rocket_checks() -> CheckRegistry:
     rp = RP_1311_P1.model_copy(update={"locator": "eqs. (6.7), (6.11), (6.13)"})
+    moc = ALDO_ARGROW_1994.model_copy(update={"locator": "p. 332"})
     return CheckRegistry(
         [
             bounds_check(
@@ -80,6 +125,22 @@ def rocket_checks() -> CheckRegistry:
                 kind="min",
                 citations=(RP_1311_P1.model_copy(update={"locator": "ch. 6"}),),
                 description="Adiabatic combustion: chamber temperature above the oxidizer's",
+            ),
+            Check(
+                "rocket_engine.nozzle_contour_valid",
+                "Nozzle wall contour is a valid profile (x increasing, r > 0)",
+                CheckCategory.CONSISTENCY,
+                Severity.ERROR,
+                _contour_valid,
+                (moc,),
+            ),
+            Check(
+                "rocket_engine.nozzle_contour_mass_conservation",
+                "Contour exit area matches the sized exit area (mass conservation)",
+                CheckCategory.CONSISTENCY,
+                Severity.ERROR,
+                _contour_area,
+                (moc, NACA_1135.model_copy(update={"locator": "eq. (80)"})),
             ),
             Check(
                 "rocket_engine.c_star_ideal_gas_consistency",

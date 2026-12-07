@@ -33,6 +33,7 @@ __all__ = [
     "CHEMISTRY",
     "EXIT_MACH",
     "EXIT_PRESSURE",
+    "THROAT_GAMMA",
     "VACUUM_SPECIFIC_IMPULSE",
     "CeaOutput",
     "ThermochemistryError",
@@ -105,9 +106,10 @@ def _solve(
         raise ThermochemistryError(
             f"CEA did not converge for {fuel}/{oxidizer}, O/F {of_ratio}, pc {pc_bar} bar"
         )
-    return {  # index 0 = chamber, -1 = the single assigned exit point
+    return {  # index 0 = chamber, 1 = throat (iac), -1 = the single assigned exit point
         "chamber_temperature": float(sol.T[0]),
         "chamber_gamma": float(sol.gamma_s[0]),
+        "throat_gamma": float(sol.gamma_s[1]),
         "chamber_molar_mass": float(sol.MW[0]),
         "characteristic_velocity": float(sol.c_star[0]),
         "vacuum_specific_impulse": float(sol.Isp_vacuum[-1]),
@@ -188,6 +190,7 @@ def _output(key: str, dim: str, unit: str, what: str) -> CeaOutput:
 
 CHAMBER_TEMPERATURE = _output("chamber_temperature", "[temperature]", "K", "chamber temperature")
 CHAMBER_GAMMA = _output("chamber_gamma", "[]", "", "chamber isentropic exponent gamma_s")
+THROAT_GAMMA = _output("throat_gamma", "[]", "", "throat isentropic exponent gamma_s")
 CHAMBER_MOLAR_MASS = _output(
     "chamber_molar_mass", "[mass] / [substance]", "g/mol", "chamber molecular weight"
 )

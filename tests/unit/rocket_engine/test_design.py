@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import json
+import math
+import re
 from pathlib import Path
 from typing import Any
 
@@ -40,7 +42,9 @@ def _write(tmp_path: Path, data: dict[str, Any]) -> Path:
         {"mixture_ratio": 0},
         {"chamber_pressure": "-20 bar"},
         {"thrust": "5 kg"},
-        {"nozzle_type": "aerospike"},
+        {"nozzle": {"type": "aerospike"}},
+        {"nozzle": {"type": "bell", "contour": "rao"}},
+        {"nozzle_type": "bell"},
         {"chemistry": "magic"},
         {"burn_time": "10 s"},
     ],
@@ -48,6 +52,13 @@ def _write(tmp_path: Path, data: dict[str, Any]) -> Path:
 def test_invalid_specs_rejected(tmp_path: Path, change: dict[str, Any]) -> None:
     with pytest.raises(SpecError):
         load_spec(_write(tmp_path, {**_data(), **change}), spec_models=MODELS)
+
+
+def test_schema_1_is_rejected_with_migration_hint(tmp_path: Path) -> None:
+    data = {**_data(), "schema_version": "1", "nozzle_type": "bell"}
+    del data["nozzle"]
+    with pytest.raises(SpecError, match=re.escape('"nozzle": {"type": "bell"')):
+        load_spec(_write(tmp_path, data), spec_models=MODELS)
 
 
 def _design(spec: RocketEngineSpec) -> Any:
@@ -68,6 +79,14 @@ def test_example_design_card_is_consistent() -> None:
     assert c["exit_mach"].m > 1
     # pe = pa (1 atm): CF at ambient equals CEA's optimum-expansion value u_e/c*
     assert c["thrust_coefficient"].m < c["thrust_coefficient_max"].m
+    # bell contour: starts at the throat radius, ends at the sized exit area
+    x, r = c["nozzle_contour_x"].m_as("m"), c["nozzle_contour_r"].m_as("m")
+    assert x[0] == 0.0 and r[0] == pytest.approx(c["throat_radius"].m_as("m"))
+    assert x[-1] == pytest.approx(c["nozzle_length"].m_as("m"))
+    assert (math.pi * c["exit_radius"] ** 2).m_as("m^2") == pytest.approx(
+        c["exit_area"].m_as("m^2"), rel=5e-3
+    )
+    assert 0 < c["throat_wall_angle"].m_as("degree") < 90
     report = run_checks(d, PLUGIN.checks())
     assert report.passed, [r.message for r in report.failures()]
     assert not report.warnings()

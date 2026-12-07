@@ -15,7 +15,7 @@ The same cooled-nozzle test section is built two ways:
 dimensions are representative of a ~5 kN-class scale and carry no physics.
 `geometry_case.py` resolves it into sampled tables that both kernels consume, and computes the
 reference volume. `meshcheck.py` independently checks every exported STL for watertightness,
-manifoldness, genus and volume, using numpy only.
+manifoldness, genus and volume (numpy + scipy).
 
 ```bash
 cd prototypes/kernel_eval

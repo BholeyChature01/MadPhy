@@ -6,11 +6,13 @@ import json
 from pathlib import Path
 from typing import Any
 
+import numpy as np
 import pytest
 
 from madphy.geometry import build as build_mod
-from madphy.geometry.build import BackendRun, build_geometry
+from madphy.geometry.build import BackendRun, build_geometry, build_parts
 from madphy.geometry.meshcheck import write_stl
+from madphy.geometry.parts import RevolvedPart
 from madphy.geometry.project import BenchmarkProject, Kernel
 from tests.unit.geometry.test_meshcheck import CUBE_F, CUBE_V
 
@@ -26,9 +28,22 @@ def _project(**geometry: Any) -> BenchmarkProject:
     )
 
 
+jobs: list[dict[str, Any]] = []
+
+
 def _fake(picogk_ok: bool, calls: list[str]) -> Any:
-    def run(backend: Kernel, project: Any, out_dir: Path, budget_gb: float, log: Any, cancel: Any):
+    def run(
+        backend: Kernel,
+        job_data: dict[str, Any],
+        cadquery_input: Path | None,
+        voxel_mm: float,
+        out_dir: Path,
+        budget_gb: float,
+        log: Any,
+        cancel: Any,
+    ) -> BackendRun:
         calls.append(backend)
+        jobs.append(job_data)
         out_dir.mkdir(parents=True, exist_ok=True)
         if backend == "picogk" and not picogk_ok:
             return BackendRun(
@@ -80,3 +95,23 @@ def test_no_fallback_when_disabled(tmp_path: Path, monkeypatch: pytest.MonkeyPat
     summary = json.loads((res.run_dir / "geometry.json").read_text(encoding="utf-8"))
     assert calls == ["picogk"]
     assert not res.ok and summary["built"] is False and summary["mesh_check"] is None
+
+
+def test_build_parts_checks_components_and_volume(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    calls: list[str] = []
+    monkeypatch.setattr(build_mod, "_run_backend", _fake(True, calls))
+    jobs.clear()
+    # the fake kernel writes a unit cube; a 1 mm^3 cylinder makes the reference volume exact
+    r = (1.0 / np.pi) ** 0.5
+    part = RevolvedPart("c", np.array([0.0, 1.0]), np.zeros(2), np.array([r, r]))
+    settings = _project().geometry
+    res = build_parts([part], settings, tmp_path / "geometry", label="test", log=lambda _: None)
+    mc = res.summary["mesh_check"]
+    assert res.ok and mc["components_ok"] and mc["components_expected"] == 1
+    assert mc["volume_error_pct"] == pytest.approx(0.0, abs=1e-9)
+    assert jobs[0]["mode"] == "parts" and jobs[0]["parts"][0]["name"] == "c"
+    # two parts expected, one component built: the build fails the gate
+    res2 = build_parts([part, part], settings, tmp_path / "g2", label="test", log=lambda _: None)
+    assert not res2.ok and res2.summary["mesh_check"]["components_ok"] is False

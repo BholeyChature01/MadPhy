@@ -1,6 +1,9 @@
-"""CadQuery (OpenCASCADE B-rep) backend: builds the benchmark section, exports STEP and STL.
+"""CadQuery (OpenCASCADE B-rep) backend: builds a geometry job, exports STEP and STL.
 
-Run as a subprocess (``python -m madphy.geometry.cadquery_backend <project.json> <out_dir>``)
+Two inputs: a parts job (``{"mode": "parts"}``, see :mod:`madphy.geometry.parts`), whose
+polygon profiles are revolved and united; or a benchmark-section project file (below).
+
+Run as a subprocess (``python -m madphy.geometry.cadquery_backend <job-or-project.json> <out_dir>``)
 under the memory watchdog, mirroring the PicoGK helper: progress goes to stderr as
 ``stage:`` lines, results to ``<out_dir>/metrics.json``.
 
@@ -24,6 +27,7 @@ import numpy as np
 
 from madphy.core.units import magnitude_in
 from madphy.geometry.benchmark import Case, load_case, tables
+from madphy.geometry.parts import RevolvedPart
 from madphy.geometry.project import load_project
 
 try:
@@ -111,30 +115,57 @@ def build(case: Case, variant: str, stations: int, profile_points: int = 400) ->
     return body.cut(*tools)
 
 
+def _profile(part: RevolvedPart) -> list[tuple[float, float]]:
+    """Closed polygon: r_out forward, r_in back; runs of on-axis points reduced to their ends."""
+    pts = [*zip(part.x, part.r_out, strict=True), *zip(part.x[::-1], part.r_in[::-1], strict=True)]
+    pts = [(float(a), float(b)) for a, b in pts]
+    pts = [p for i, p in enumerate(pts) if p != pts[i - 1]]  # drop repeats (closed ends)
+    n = len(pts)
+    return [p for i, p in enumerate(pts) if not (p[1] == 0 == pts[i - 1][1] == pts[(i + 1) % n][1])]
+
+
+def build_parts(parts: list[RevolvedPart]) -> cq.Shape:
+    """Union of the revolved parts (disjoint parts stay separate solids in one compound)."""
+    solids = []
+    for part in parts:
+        wire = cq.Wire.makePolygon([cq.Vector(x, r, 0) for x, r in _profile(part)], close=True)
+        solids.append(cq.Solid.revolve(wire, [], 360.0, AXIS0, AXIS1))
+    return solids[0].fuse(*solids[1:]) if len(solids) > 1 else solids[0]
+
+
+def _export(shape: cq.Shape, out: Path, tol: float, m: dict[str, Any]) -> None:
+    m["is_valid"] = bool(shape.isValid())
+    m["kernel_volume"] = adaptive_volume(shape)
+    _stage("step")
+    step = out / "part.step"
+    shape.exportStep(str(step))
+    m["step_path"] = str(step)
+    _stage("stl")
+    stl = out / "part.stl"
+    shape.exportStl(str(stl), tolerance=tol, angularTolerance=0.1, relative=False)
+    m["stl_path"] = str(stl)
+
+
 def main(argv: list[str] | None = None) -> int:
     project_path, out_dir = (argv if argv is not None else sys.argv[1:])[:2]
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
     m: dict[str, Any] = {"kernel": "cadquery", "cadquery_version": cq.__version__}
     try:
-        proj = load_project(project_path)
-        g = proj.geometry
-        m |= {"variant": proj.case, "loft_stations": g.loft_stations}
+        data = json.loads(Path(project_path).read_text(encoding="utf-8"))
         _stage("build")
         t0 = time.perf_counter()
-        shape = build(load_case(), proj.case, g.loft_stations)
+        if data.get("mode") == "parts":
+            shape = build_parts([RevolvedPart.from_json(p) for p in data["parts"]])
+            tol = float(data["stl_tolerance_mm"])
+        else:
+            proj = load_project(project_path)
+            g = proj.geometry
+            m |= {"variant": proj.case, "loft_stations": g.loft_stations}
+            shape = build(load_case(), proj.case, g.loft_stations)
+            tol = magnitude_in(g.stl_tolerance, "mm")
         m["build_s"] = time.perf_counter() - t0
-        m["is_valid"] = bool(shape.isValid())
-        m["kernel_volume"] = adaptive_volume(shape)
-        _stage("step")
-        step = out / "part.step"
-        shape.exportStep(str(step))
-        m["step_path"] = str(step)
-        _stage("stl")
-        stl = out / "part.stl"
-        tol = magnitude_in(g.stl_tolerance, "mm")
-        shape.exportStl(str(stl), tolerance=tol, angularTolerance=0.1, relative=False)
-        m["stl_path"] = str(stl)
+        _export(shape, out, tol, m)
         m["ok"] = True
     except Exception as exc:  # recorded in metrics.json, never hidden
         m["ok"] = False

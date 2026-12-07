@@ -1,4 +1,8 @@
-"""Build the benchmark section with the chosen kernel, check the mesh, write a run folder.
+"""Build geometry with the chosen kernel, check the mesh, write ``geometry.json``.
+
+Two entry points: ``build_geometry`` (the ADR-0003 benchmark section) and ``build_parts``
+(any list of :class:`~madphy.geometry.parts.RevolvedPart`, e.g. from a plugin's
+``geometry_builder``).
 
 ADR-0003: PicoGK first; CadQuery when requested, when PicoGK is predicted to exceed the memory
 budget, or when PicoGK fails or is killed by the watchdog. Every fallback is recorded in
@@ -17,15 +21,26 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
+from madphy.core.errors import GeometryError
+from madphy.core.plugin import get_plugin
+from madphy.core.run import load_run_design
 from madphy.core.units import magnitude_in
 from madphy.geometry.benchmark import job, load_case, reference_cavity_volume, reference_volume
 from madphy.geometry.kernel_choice import BUDGET_FRACTION, choose_backend
 from madphy.geometry.meshcheck import check_stl_full
+from madphy.geometry.parts import RevolvedPart, parts_job
 from madphy.geometry.picogk_backend import ensure_helper
-from madphy.geometry.project import BenchmarkProject, Kernel, save_project
+from madphy.geometry.project import BenchmarkProject, GeometrySettings, Kernel, save_project
 from madphy.geometry.watchdog import physical_memory_gb, run_watched
 
-__all__ = ["BackendRun", "BuildResult", "build_geometry", "default_budget_gb"]
+__all__ = [
+    "BackendRun",
+    "BuildResult",
+    "build_geometry",
+    "build_parts",
+    "build_run_geometry",
+    "default_budget_gb",
+]
 
 LABEL = "Benchmark test geometry (ADR-0003), not an engine design."
 
@@ -66,25 +81,26 @@ def _python_cmd() -> tuple[list[str], dict[str, str]]:
 
 def _run_backend(
     backend: Kernel,
-    project: BenchmarkProject,
+    job_data: dict[str, Any],
+    cadquery_input: Path | None,
+    voxel_mm: float,
     out_dir: Path,
     budget_gb: float,
     log: Log,
     cancel: threading.Event | None,
 ) -> BackendRun:
+    """Run one kernel on ``job_data`` (CadQuery reads ``cadquery_input`` instead, if given)."""
     out_dir.mkdir(parents=True, exist_ok=True)
     env: dict[str, str] | None = None
+    job_path = out_dir / "job.json"
+    job_path.write_text(json.dumps(job_data), encoding="utf-8")
     if backend == "picogk":
         exe = ensure_helper(log)
-        job_path = out_dir / "job.json"
-        job_path.write_text(json.dumps(job(load_case(), project.case)), encoding="utf-8")
-        voxel = magnitude_in(project.geometry.voxel_size, "mm")
-        cmd = [str(exe), str(job_path), str(out_dir), f"{voxel:g}"]
+        cmd = [str(exe), str(job_path), str(out_dir), f"{voxel_mm:g}"]
     else:
-        save_project(project, out_dir / "project.json")
         py, env = _python_cmd()
-        cmd = [*py, "-m", "madphy.geometry.cadquery_backend", str(out_dir / "project.json")]
-        cmd.append(str(out_dir))
+        source = cadquery_input or job_path
+        cmd = [*py, "-m", "madphy.geometry.cadquery_backend", str(source), str(out_dir)]
     w = run_watched(cmd, budget_gb=budget_gb, on_line=log, cancel=cancel, env=env)
     mpath = out_dir / "metrics.json"
     m: dict[str, Any] = json.loads(mpath.read_text(encoding="utf-8")) if mpath.is_file() else {}
@@ -127,28 +143,29 @@ def _mesh_summary(stl: Path, project: BenchmarkProject) -> dict[str, Any]:
     }
 
 
-def build_geometry(
-    project: BenchmarkProject,
-    runs_dir: str | Path,
+def _build(
+    settings: GeometrySettings,
+    run_dir: Path,
+    job_data: dict[str, Any],
+    mesh_summary: Callable[[Path], dict[str, Any]],
     *,
-    log: Log = print,
-    cancel: threading.Event | None = None,
+    label: str,
+    log: Log,
+    cancel: threading.Event | None,
+    cadquery_input: Callable[[Path], Path] | None = None,
 ) -> BuildResult:
-    """Build ``project`` and write ``<runs_dir>/<stamp>_<name>/`` with ``geometry.json``.
-
-    Raises:
-        GeometryError: PicoGK is over budget with fallback off, or its helper cannot be built.
-    """
-    g = project.geometry
+    """Kernel choice, PicoGK-then-CadQuery fallback, mesh check and ``geometry.json``."""
+    g = settings
     budget = g.memory_budget_gb or default_budget_gb()
     choice = choose_backend(g, budget)
-    run_dir = Path(runs_dir) / f"{datetime.now():%Y%m%d-%H%M%S}_{project.name}"
-    run_dir.mkdir(parents=True, exist_ok=False)
-    save_project(project, run_dir / "project.json")
     log(f"kernel: {choice.backend} ({choice.reason})")
+    voxel = magnitude_in(g.voxel_size, "mm")
 
     def attempt(backend: Kernel) -> BackendRun:
-        return _run_backend(backend, project, run_dir / backend, budget, log, cancel)
+        out = run_dir / backend
+        out.mkdir(parents=True, exist_ok=True)
+        cq_in = cadquery_input(out) if cadquery_input and backend == "cadquery" else None
+        return _run_backend(backend, job_data, cq_in, voxel, out, budget, log, cancel)
 
     attempts = [attempt(choice.backend)]
     first = attempts[0]
@@ -158,11 +175,9 @@ def build_geometry(
     final = attempts[-1]
 
     summary: dict[str, Any] = {
-        "label": LABEL,
-        "project": project.name,
-        "case": project.case,
+        "label": label,
         "requested_kernel": g.kernel,
-        "voxel_size_mm": magnitude_in(g.voxel_size, "mm"),
+        "voxel_size_mm": voxel,
         "memory_budget_gb": budget,
         "choice": asdict(choice),
         "backend_used": final.backend if final.ok else None,
@@ -178,8 +193,125 @@ def build_geometry(
     }
     if final.ok and final.stl is not None:
         log("stage: mesh check")
-        summary["mesh_check"] = _mesh_summary(final.stl, project)
+        summary["mesh_check"] = mesh_summary(final.stl)
     (run_dir / "geometry.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")
-    ok = bool(final.ok and summary["mesh_check"] and summary["mesh_check"]["watertight"])
+    mc = summary["mesh_check"]
+    ok = bool(final.ok and mc and mc["watertight"] and mc.get("components_ok", True))
     log(f"{'done' if ok else 'FAILED'}: {run_dir}")
     return BuildResult(run_dir, ok, summary)
+
+
+def build_geometry(
+    project: BenchmarkProject,
+    runs_dir: str | Path,
+    *,
+    log: Log = print,
+    cancel: threading.Event | None = None,
+) -> BuildResult:
+    """Build the benchmark section; write ``<runs_dir>/<stamp>_<name>/`` with ``geometry.json``.
+
+    Raises:
+        GeometryError: PicoGK is over budget with fallback off, or its helper cannot be built.
+    """
+    run_dir = Path(runs_dir) / f"{datetime.now():%Y%m%d-%H%M%S}_{project.name}"
+    run_dir.mkdir(parents=True, exist_ok=False)
+    save_project(project, run_dir / "project.json")
+
+    def cq_input(out: Path) -> Path:
+        save_project(project, out / "project.json")
+        return out / "project.json"
+
+    res = _build(
+        project.geometry,
+        run_dir,
+        job(load_case(), project.case),
+        lambda stl: _mesh_summary(stl, project),
+        label=LABEL,
+        log=log,
+        cancel=cancel,
+        cadquery_input=cq_input,
+    )
+    res.summary.update(project=project.name, case=project.case)
+    (run_dir / "geometry.json").write_text(json.dumps(res.summary, indent=2), encoding="utf-8")
+    return res
+
+
+def _parts_mesh_summary(stl: Path, parts: list[RevolvedPart]) -> dict[str, Any]:
+    rep = check_stl_full(stl)
+    clean: dict[str, Any] = rep["degenerates_dropped"] or rep["raw"]
+    ref = sum(p.volume() for p in parts)
+    return {
+        "watertight": clean["watertight"],
+        "watertight_raw": rep["raw"]["watertight"],
+        "zero_area_triangles_dropped": rep["raw"]["degenerate_triangles"],
+        "components": clean["components"],
+        "components_expected": len(parts),
+        "components_ok": clean["components"] == len(parts),
+        "genus": clean["genus"],
+        "triangles": clean["n_triangles"],
+        "volume_mm3": clean["volume"],
+        "reference_volume_mm3": ref,
+        "volume_error_pct": 100 * (clean["volume"] - ref) / ref,
+        "parts": {p.name: p.volume() for p in parts},
+    }
+
+
+def build_parts(
+    parts: list[RevolvedPart],
+    settings: GeometrySettings,
+    out_dir: str | Path,
+    *,
+    label: str,
+    log: Log = print,
+    cancel: threading.Event | None = None,
+) -> BuildResult:
+    """Build the union of ``parts`` into ``out_dir`` (created; must not exist).
+
+    The mesh check expects one connected component per part, so parts must not touch.
+    """
+    run_dir = Path(out_dir)
+    run_dir.mkdir(parents=True, exist_ok=False)
+    tol = magnitude_in(settings.stl_tolerance, "mm")
+    return _build(
+        settings,
+        run_dir,
+        parts_job(parts, stl_tolerance_mm=tol),
+        lambda stl: _parts_mesh_summary(stl, parts),
+        label=label,
+        log=log,
+        cancel=cancel,
+    )
+
+
+def build_run_geometry(
+    run_dir: str | Path,
+    settings: GeometrySettings,
+    *,
+    log: Log = print,
+    cancel: threading.Event | None = None,
+) -> BuildResult:
+    """Build the solids of a design run into ``<run_dir>/geometry/<stamp>/``.
+
+    The design is re-run from the run's spec and must reproduce its stored card and pass its
+    checks; the plugin's ``geometry_builder`` turns it into parts.
+
+    Raises:
+        RunError: the run does not reproduce.
+        GeometryError: checks failed, the domain has no geometry, or a part is invalid.
+    """
+    rd = Path(run_dir)
+    design, report = load_run_design(rd)
+    if not report.passed:
+        failed = ", ".join(r.check_id for r in report.failures())
+        raise GeometryError(f"design checks failed ({failed}); geometry not built")
+    builder = get_plugin(design.plugin).geometry_builder
+    if builder is None:
+        raise GeometryError(f"plugin {design.plugin!r} has no geometry builder")
+    parts: list[RevolvedPart] = builder(design)
+    label = (
+        f"{design.plugin} geometry from design run {rd.name} ({design.tier_claim.value}); "
+        "not structurally checked"
+    )
+    out = rd / "geometry" / f"{datetime.now():%Y%m%d-%H%M%S}"
+    log(f"parts: {', '.join(p.name for p in parts)}")
+    return build_parts(parts, settings, out, label=label, log=log, cancel=cancel)

@@ -118,36 +118,40 @@ def gui(
 
 @geometry_app.command("build")
 def geometry_build(
-    project: Annotated[Path, typer.Argument(help="Path to a geometry project JSON file.")],
-    kernel: Annotated[
-        str | None, typer.Option(help="Override the project's kernel: picogk or cadquery.")
-    ] = None,
+    target: Annotated[
+        Path,
+        typer.Argument(help="A design run directory, or a geometry benchmark project JSON."),
+    ],
+    kernel: Annotated[str | None, typer.Option(help="Kernel: picogk or cadquery.")] = None,
     voxel_size: Annotated[
-        float | None, typer.Option(help="Override the PicoGK voxel size, in mm.")
+        float | None, typer.Option(help="PicoGK voxel size, in mm (default 0.1).")
     ] = None,
     runs_dir: Annotated[
-        Path, typer.Option("--runs-dir", help="Directory that receives the run folder.")
+        Path, typer.Option("--runs-dir", help="Benchmark only: directory for the run folder.")
     ] = Path("runs"),
 ) -> None:
-    """Build the benchmark section with PicoGK or CadQuery and check the mesh."""
-    from madphy.geometry.build import build_geometry
-    from madphy.geometry.project import BenchmarkProject, load_project
+    """Build a design run's solids (or the benchmark section) and check the mesh."""
+    from madphy.geometry.build import build_geometry, build_run_geometry
+    from madphy.geometry.project import BenchmarkProject, GeometrySettings, load_project
 
+    vox = None if voxel_size is None else f"{voxel_size} mm"
+    overrides = {k: v for k, v in {"kernel": kernel, "voxel_size": vox}.items() if v is not None}
     try:
-        proj = load_project(project)
-        vox = None if voxel_size is None else f"{voxel_size} mm"
-        overrides = {"kernel": kernel, "voxel_size": vox}
-        data = proj.model_dump(mode="json")
-        data["geometry"] |= {k: v for k, v in overrides.items() if v is not None}
-        proj = BenchmarkProject.model_validate(data)
-        result = build_geometry(proj, runs_dir, log=typer.echo)
+        if target.is_dir():
+            settings = GeometrySettings.model_validate(overrides)
+            result = build_run_geometry(target, settings, log=typer.echo)
+        else:
+            data = load_project(target).model_dump(mode="json")
+            data["geometry"] |= overrides
+            result = build_geometry(BenchmarkProject.model_validate(data), runs_dir, log=typer.echo)
     except (MadPhyError, ValueError) as exc:
         raise _fail(f"error: {exc}", EXIT_INPUT_ERROR) from exc
     mc = result.summary.get("mesh_check")
     if mc:
         typer.echo(
             f"backend {result.summary['backend_used']}: watertight {mc['watertight']}, "
-            f"genus {mc['genus']}, volume error {mc['volume_error_pct']:+.3f} %"
+            f"components {mc['components']}, genus {mc['genus']}, "
+            f"volume error {mc['volume_error_pct']:+.3f} %"
         )
     if not result.ok:
         raise typer.Exit(code=EXIT_CHECKS_FAILED)

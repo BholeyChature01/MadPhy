@@ -169,6 +169,14 @@ def reference_volume(case: Case, variant: Variant, n: int = 400_001) -> float:
     return solid - channels - ring
 
 
+def reference_cavity_volume(case: Case, n: int = 400_001) -> float:
+    """Volume of the internal cavity (channels + manifold ring) in mm^3."""
+    c = case.contour
+    x = np.linspace(c.x_min, c.x_max, n)
+    t = _layers(case, x)
+    return band_volume(x, t["r_w"], t["r_out"]) - reference_volume(case, "A", n)
+
+
 def job(case: Case, variant: Variant, n: int = 4001) -> dict[str, Any]:
     """JSON-serializable job description for the PicoGK helper."""
     t = tables(case, variant, n)

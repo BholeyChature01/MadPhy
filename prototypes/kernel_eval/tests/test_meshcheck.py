@@ -7,7 +7,7 @@ from pathlib import Path
 
 import numpy as np
 import pytest
-from meshcheck import check_mesh, check_stl, read_stl, write_stl
+from meshcheck import check_mesh, check_stl, check_stl_full, read_stl, write_stl
 
 # Unit cube, outward-facing triangles (counter-clockwise seen from outside).
 CUBE_V = np.array(
@@ -97,6 +97,19 @@ def test_two_components() -> None:
     r = check_mesh(V, F)
     assert r.components == 2
     assert r.volume == pytest.approx(2.0)
+    assert r.component_volumes == pytest.approx([1.0, 1.0])
+
+
+def test_internal_cavity_has_negative_component_volume() -> None:
+    # 3x3x3 cube with an inward-facing unit cube inside: solid volume 26, cavity -1.
+    outer = CUBE_V * 3.0
+    inner = CUBE_V + 1.0
+    V = np.concatenate([outer, inner])
+    F = np.concatenate([CUBE_F, CUBE_F[:, ::-1] + 8])
+    r = check_mesh(V, F)
+    assert r.watertight and r.components == 2
+    assert r.volume == pytest.approx(26.0)
+    assert r.component_volumes == pytest.approx([27.0, -1.0])
     assert sorted(r.genus) == [0, 0]
 
 
@@ -108,3 +121,17 @@ def test_stl_round_trip(tmp_path: Path, binary: bool) -> None:
     assert len(V) == 8 and len(F) == 12  # vertices welded back together
     r = check_stl(p)
     assert r.watertight and r.volume == pytest.approx(1.0)
+
+
+def test_degenerate_triangles_reported_and_droppable(tmp_path: Path) -> None:
+    # Add a zero-area sliver on an existing edge: it breaks manifoldness until dropped.
+    F = np.concatenate([CUBE_F, [[0, 1, 1]]])
+    raw = check_mesh(CUBE_V, F)
+    assert raw.degenerate_triangles == 1 and not raw.watertight
+    clean = check_mesh(CUBE_V, F, drop_degenerate=True)
+    assert clean.watertight and clean.volume == pytest.approx(1.0)
+    p = tmp_path / "sliver.stl"
+    write_stl(p, CUBE_V, F)
+    full = check_stl_full(p)
+    assert full["raw"]["degenerate_triangles"] == 1
+    assert full["degenerates_dropped"]["watertight"] is True

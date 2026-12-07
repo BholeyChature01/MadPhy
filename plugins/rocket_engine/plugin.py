@@ -18,6 +18,7 @@ from madphy.core.spec import SpecBase
 from madphy.core.units import Q_
 from madphy.core.verification import CheckRegistry
 from rocket_engine.gasdyn import nozzle_ideal as nz
+from rocket_engine.geometry import engine_parts
 from rocket_engine.nozzle import DESIGNERS, NozzleInputs
 from rocket_engine.spec import ExitPressure, RocketEngineSpec
 from rocket_engine.thermochem import cea_rocket as cr
@@ -54,7 +55,8 @@ _L0_MODELS = (
 class RocketEnginePlugin:
     name = "rocket_engine"
     spec_model: type[SpecBase] = RocketEngineSpec
-    geometry_builder: Callable[..., Any] | None = None
+    # design -> list[RevolvedPart] (madphy.geometry.parts); built by madphy.geometry.build
+    geometry_builder: Callable[..., Any] | None = staticmethod(engine_parts)
     export_targets: Sequence[str] = ()
 
     def design(self, spec: SpecBase) -> Design:

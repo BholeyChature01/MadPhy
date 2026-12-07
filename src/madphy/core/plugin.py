@@ -46,6 +46,7 @@ EXTRA_PLUGINS_ENV = "MADPHY_EXTRA_PLUGINS"
 class DomainPlugin(Protocol):
     name: str
     spec_model: type[SpecBase]
+    # Design -> list[madphy.geometry.parts.RevolvedPart], or None if the domain has no solids
     geometry_builder: Callable[..., Any] | None
     export_targets: Sequence[str]
 

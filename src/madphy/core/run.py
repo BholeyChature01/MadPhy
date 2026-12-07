@@ -43,6 +43,7 @@ __all__ = [
     "RunResult",
     "RunVerification",
     "execute",
+    "load_run_design",
     "run_design",
     "verify_run",
     "write_run",
@@ -216,6 +217,21 @@ def _first_diff(stored: str, fresh: str) -> str:
         if x != y:
             return f"first difference at line {i}: stored {x.strip()!r} vs fresh {y.strip()!r}"
     return f"stored has {len(a)} lines, fresh has {len(b)}"
+
+
+def load_run_design(run_dir: str | Path) -> tuple[Design, VerificationReport]:
+    """Re-run a stored run's spec; refuse unless it reproduces the stored design card.
+
+    Downstream steps (geometry) use the fresh design, so they trace to exactly that run.
+    """
+    rd = Path(run_dir)
+    if not (rd / "spec.json").is_file() or not (rd / "design_card.json").is_file():
+        raise RunError(f"{rd} is not a design run directory (spec.json, design_card.json)")
+    design, report = execute(load_spec(rd / "spec.json"))
+    stored = (rd / "design_card.json").read_text(encoding="utf-8")
+    if stored != _deterministic_payloads(design, report)["design_card.json"]:
+        raise RunError(f"{rd}: design_card.json does not reproduce; run 'madphy verify {rd}'")
+    return design, report
 
 
 def verify_run(run_dir: str | Path) -> RunVerification:

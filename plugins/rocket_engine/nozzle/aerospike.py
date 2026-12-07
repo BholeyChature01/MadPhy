@@ -84,6 +84,12 @@ AEROSPIKE_MODELS: dict[str, ModelFunction[...]] = {
         lambda p, r: (p.x[-1] - p.x[0]) * r,
     ),
     "exit_radius": _plug_model("exit_radius", "[length]", "cowl-lip radius", lambda p, r: 1.0 * r),
+    "cowl_lip_x": _plug_model(
+        "lip_x",
+        "[length]",
+        "axial position of the cowl lip from the plug throat point (straight sonic line)",
+        lambda p, r: -p.x[0] * r,
+    ),
     "contour_exit_mach": _plug_model(
         "exit_mach", "[]", "uniform exit Mach number", lambda p, r: Q_(p.mach_exit, "")
     ),

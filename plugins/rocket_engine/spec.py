@@ -1,9 +1,10 @@
-"""Rocket engine spec, schema "2" (CLAUDE.md §7.1, subset).
+"""Rocket engine spec, schema "3" (CLAUDE.md §7.1, subset).
 
 Propellants, mixture ratio, chamber pressure, thrust, nozzle expansion, design ambient and the
 nozzle section, whose ``type`` picks the nozzle designer (``rocket_engine.nozzle.DESIGNERS``).
-Schema "1" had ``nozzle_type`` instead of ``nozzle``. Later phases add fields (burn time,
-material, process, margins) with a schema bump.
+Schema "1" had ``nozzle_type`` instead of ``nozzle``; schema "2" had no chamber, wall or cowl
+inputs (added for Phase 3 geometry). Later phases add fields (burn time, material, process,
+margins) with a schema bump.
 """
 
 from __future__ import annotations
@@ -13,12 +14,13 @@ from typing import Annotated, Any, ClassVar, Literal
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from madphy.core.spec import SpecBase
-from madphy.core.units import Q_, Force, Pressure, Quantity, Temperature
+from madphy.core.units import Q_, Dimensionless, Force, Length, Pressure, Quantity, Temperature
 
 __all__ = [
     "AnnularAerospikeNozzle",
     "AreaRatio",
     "BellNozzle",
+    "Chamber",
     "ExitPressure",
     "Expansion",
     "Nozzle",
@@ -80,6 +82,28 @@ class AreaRatio(BaseModel):
 Expansion = ExitPressure | AreaRatio
 
 
+class Chamber(BaseModel):
+    """Combustion chamber shape inputs. User-supplied design choices: no defaults (CLAUDE.md §4)."""
+
+    model_config = _FROZEN
+
+    characteristic_length: Length = Field(description="L* = V_c / A_t (chamber incl. convergent)")
+    contraction_ratio: float = Field(gt=1.0, description="Chamber area / throat area")
+    convergent_half_angle: Dimensionless = Field(description="Converging cone half-angle")
+
+    @field_validator("characteristic_length")
+    @classmethod
+    def _l_star_positive(cls, v: Quantity) -> Quantity:
+        return _positive(v)
+
+    @field_validator("convergent_half_angle")
+    @classmethod
+    def _angle_range(cls, v: Quantity) -> Quantity:
+        if not 0.0 < v.m_as("degree") < 90.0:
+            raise ValueError(f"must be between 0 and 90 deg, got {v}")
+        return v
+
+
 class BellNozzle(BaseModel):
     """Bell nozzle. v1 contour: ideal minimum-length (method of characteristics)."""
 
@@ -87,6 +111,13 @@ class BellNozzle(BaseModel):
 
     type: Literal["bell"]
     contour: Literal["ideal_minimum_length"] = "ideal_minimum_length"
+    chamber: Chamber
+    wall_thickness: Length = Field(description="Wall thickness; not structurally checked yet")
+
+    @field_validator("wall_thickness")
+    @classmethod
+    def _t_positive(cls, v: Quantity) -> Quantity:
+        return _positive(v)
 
 
 class AnnularAerospikeNozzle(BaseModel):
@@ -96,20 +127,32 @@ class AnnularAerospikeNozzle(BaseModel):
 
     type: Literal["annular_aerospike"]
     contour: Literal["ideal_full_length"] = "ideal_full_length"
+    cowl_length: Length = Field(description="Axial length of the cowl ring, ending at the lip")
+    wall_thickness: Length = Field(description="Cowl wall thickness; not structurally checked")
+
+    @field_validator("cowl_length", "wall_thickness")
+    @classmethod
+    def _positive_length(cls, v: Quantity) -> Quantity:
+        return _positive(v)
 
 
 # One model per nozzle type, discriminated on "type".
 Nozzle = Annotated[BellNozzle | AnnularAerospikeNozzle, Field(discriminator="type")]
 
 _V1_HINT = (
-    'schema "1" is no longer supported: set "schema_version": "2" and replace '
-    '"nozzle_type": "bell" with "nozzle": {"type": "bell", "contour": "ideal_minimum_length"}'
+    'schema "1" is no longer supported: set "schema_version": "3" and replace '
+    '"nozzle_type": "bell" with a "nozzle" section (see examples/kerolox_5kN_bell/spec.json)'
+)
+_V2_HINT = (
+    'schema "2" is no longer supported: set "schema_version": "3" and add to "nozzle": for a '
+    'bell, "chamber" {characteristic_length, contraction_ratio, convergent_half_angle} and '
+    '"wall_thickness"; for an annular aerospike, "cowl_length" and "wall_thickness"'
 )
 
 
 class RocketEngineSpec(SpecBase):
     DOMAIN: ClassVar[str] = "rocket_engine"
-    SCHEMA_VERSION: ClassVar[str] = "2"
+    SCHEMA_VERSION: ClassVar[str] = "3"
 
     propellants: Propellants
     mixture_ratio: float = Field(gt=0.0, description="Oxidizer-to-fuel mass ratio O/F")
@@ -122,9 +165,10 @@ class RocketEngineSpec(SpecBase):
 
     @model_validator(mode="before")
     @classmethod
-    def _explain_v1(cls, data: Any) -> Any:
-        if isinstance(data, dict) and data.get("schema_version") == "1":
-            raise ValueError(_V1_HINT)
+    def _explain_old_schema(cls, data: Any) -> Any:
+        hint = {"1": _V1_HINT, "2": _V2_HINT}
+        if isinstance(data, dict) and data.get("schema_version") in hint:
+            raise ValueError(hint[data["schema_version"]])
         return data
 
     @field_validator("chamber_pressure", "thrust")

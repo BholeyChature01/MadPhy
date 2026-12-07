@@ -23,6 +23,7 @@ from rocket_engine.references import (
     ELHIRTSI_ZEBBICHE_2023,
     NACA_1135,
     RP_1311_P1,
+    SP_125,
 )
 
 __all__ = [
@@ -105,6 +106,26 @@ def _plug_streamline(design: Design) -> Outcome:
     )
 
 
+def _cylinder_positive(design: Design) -> Outcome:
+    lcyl = design.card.get("cylinder_length")
+    if not isinstance(lcyl, Value):
+        return Outcome(passed=None, message="no chamber on this design")
+    mm = float(lcyl.quantity.m_as("mm"))
+    return Outcome(
+        passed=mm > 0.0,
+        message=(
+            f"chamber cylinder length {mm:.3g} mm"
+            + (
+                ""
+                if mm > 0.0
+                else ": the convergent alone exceeds L* A_t; raise L* or lower "
+                "the contraction ratio, or steepen the convergent"
+            )
+        ),
+        measured=lcyl.quantity,
+    )
+
+
 def _contour_area(design: Design) -> Outcome:
     re, ae = design.card.get("exit_radius"), design.card.get("exit_area")
     if not isinstance(re, Value) or not isinstance(ae, Value):
@@ -172,6 +193,14 @@ def rocket_checks() -> CheckRegistry:
                 Severity.ERROR,
                 _contour_area,
                 (moc, NACA_1135.model_copy(update={"locator": "eq. (80)"})),
+            ),
+            Check(
+                "rocket_engine.chamber_cylinder_positive",
+                "Chamber inputs (L*, contraction ratio, convergent angle) leave a cylinder > 0",
+                CheckCategory.CONSISTENCY,
+                Severity.ERROR,
+                _cylinder_positive,
+                (SP_125.model_copy(update={"locator": "p. 88, eq. (4-5), Fig. 4-9"}),),
             ),
             Check(
                 "rocket_engine.plug_wall_is_streamline",

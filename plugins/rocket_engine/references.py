@@ -10,6 +10,7 @@ __all__ = [
     "NACA_1135",
     "RP_1311_P1",
     "RP_1311_P2",
+    "SP_125",
     "SP_8120",
     "TP_2002_211556",
 ]
@@ -81,4 +82,13 @@ ELHIRTSI_ZEBBICHE_2023 = Citation(
     year=2023,
     publisher="INCAS Bulletin 15(3), pp. 3-18, doi:10.13111/2066-8201.2023.15.3.1 (CC BY-NC-ND)",
     url="https://bulletin.incas.ro/files/abdallah-elhirtsi__zebbiche__vol_15_iss_3.pdf",
+)
+
+SP_125 = Citation(
+    key="nasa-sp-125",
+    authors="Huzel, D. K.; Huang, D. H.",
+    title="Design of Liquid Propellant Rocket Engines, second edition",
+    year=1971,
+    publisher="NASA SP-125",
+    url="https://ntrs.nasa.gov/citations/19710019929",
 )

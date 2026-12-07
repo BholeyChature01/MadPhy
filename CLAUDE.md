@@ -299,9 +299,10 @@ uv run madphy gui examples/benchmark_section/project.json          # desktop win
 uv run madphy geometry build examples/benchmark_section/project.json [--kernel cadquery] [--voxel-size 0.1]
 uv run pytest -m slow                                   # real kernel builds (slow, opt-in)
 
-# rocket engine (Phase 1, ideal L0/L1): LOX/RP-1 example
+# rocket engine (spec schema 2): LOX/RP-1 example, ideal L0/L1 performance + MOC bell contour
 uv run madphy design examples/kerolox_5kN_bell/spec.json --runs-dir runs
-uv run pytest tests/benchmarks                          # RP-1311 Example 8 CEA benchmark
+uv run pytest tests/benchmarks -rs                      # CEA benchmark + published nozzle cases
+# add a published nozzle case: one JSON in plugins/rocket_engine/benchmarks/<bell|annular_aerospike>/
 
 # end-to-end smoke test with the toy test plugin (not physics):
 MADPHY_EXTRA_PLUGINS=tests.fixtures.toy_plugin:PLUGIN uv run python -m madphy design tests/fixtures/toy_spec.json --runs-dir runs

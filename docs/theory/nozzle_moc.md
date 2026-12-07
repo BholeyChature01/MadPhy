@@ -39,6 +39,17 @@ Because the wall is integrated as a streamline, nothing forces its exit area. Th
 is therefore a real mass-conservation check: r_C² = A/A*(Me) (axisymmetric), or
 y_C = A/A*(Me) (planar).
 
+## Bell designer, v1 (`plugins/rocket_engine/nozzle/bell.py`)
+
+- **Exit Mach number:** the design Me solves A/A*(Me, γ) = ε (NACA 1135 eq. (80)), with γ the
+  CEA throat γ_s. ε comes from the CEA sizing.
+- **Scale:** the contour is scaled by r_t = √(A_t/π), assuming a circular throat.
+- **Reference length:** a 15° half-angle cone from the throat to the same exit area, per NASA
+  SP-8120 p. 12. `bell_length_fraction` is the "% bell" convention. An ideal contour is longer
+  than that cone; the example gives about 1.9.
+- **C_F(p_a) curve:** RP-1311 eqs. (6.7), (6.9), (6.11), evaluated over an evaluation grid.
+  The grid is recorded as a SETTING, not physics. No flow-separation model is applied.
+
 ## Code verification (tests/unit/rocket_engine/test_moc.py)
 
 - **Planar, exact theory:**

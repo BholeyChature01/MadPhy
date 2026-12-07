@@ -54,3 +54,26 @@ def test_bad_chemistry_option() -> None:
 def test_records_cea_version() -> None:
     info = c.CHAMBER_TEMPERATURE.at_exit_pressure.info
     assert info.source.library == "cea" and info.source.library_version
+
+
+CHAMBER = {k: v for k, v in KEROLOX.items() if k not in ("exit_pressure", "chemistry")}
+
+
+@pytest.mark.parametrize("fuel", ["RP-1", "CH4(L)"])
+def test_chamber_transport_properties_are_physical(fuel: str) -> None:
+    inp = {**CHAMBER, "fuel": fuel}
+    if fuel == "CH4(L)":
+        inp["fuel_temperature"] = Q_(111.0, "K")
+    mu = c.CHAMBER_VISCOSITY(**inp).m_as("Pa*s")
+    cp = c.CHAMBER_CP_FROZEN(**inp).m_as("J/(kg*K)")
+    pr = c.CHAMBER_PRANDTL_FROZEN(**inp).m
+    # Hot combustion gas: viscosity of order 1e-4 Pa s, gas-like Prandtl number below 1.
+    assert 5e-5 < mu < 2e-4
+    assert 1500 < cp < 3000
+    assert 0.4 < pr < 1.0
+
+
+def test_transport_does_not_disturb_frozen_performance() -> None:
+    c.CHAMBER_VISCOSITY(**CHAMBER)
+    fr = c.VACUUM_SPECIFIC_IMPULSE.at_exit_pressure(**{**KEROLOX, "chemistry": "frozen_throat"})
+    assert fr.m_as("m/s") > 2000

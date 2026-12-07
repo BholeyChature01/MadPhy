@@ -26,9 +26,12 @@ from rocket_engine.references import RP_1311_P1, TP_2002_211556
 
 __all__ = [
     "AREA_RATIO",
+    "CHAMBER_CP_FROZEN",
     "CHAMBER_GAMMA",
     "CHAMBER_MOLAR_MASS",
+    "CHAMBER_PRANDTL_FROZEN",
     "CHAMBER_TEMPERATURE",
+    "CHAMBER_VISCOSITY",
     "CHARACTERISTIC_VELOCITY",
     "CHEMISTRY",
     "EXIT_MACH",
@@ -201,3 +204,76 @@ VACUUM_SPECIFIC_IMPULSE = _output(
 AREA_RATIO = _output("area_ratio", "[]", "", "exit area ratio Ae/At")
 EXIT_PRESSURE = _output("exit_pressure", "[pressure]", "bar", "exit static pressure")
 EXIT_MACH = _output("exit_mach", "[]", "", "exit Mach number")
+
+
+@lru_cache(maxsize=64)
+def _chamber_transport(
+    fuel: str, oxidizer: str, t_fuel_k: float, t_ox_k: float, of_ratio: float, pc_bar: float
+) -> tuple[float, float, float]:
+    """Chamber (IAC, equilibrium) transport properties: viscosity Pa s, frozen cp J/(kg K), Pr.
+
+    A separate solve: cea 3.3.4 returns NaN performance for frozen chemistry when transport is
+    on, so the performance solve above keeps it off. Chamber state does not depend on the exit.
+    """
+    try:
+        reac = cea.Mixture([fuel, oxidizer])
+        prod = cea.Mixture([fuel, oxidizer], products_from_reactants=True)
+        solver = cea.RocketSolver(prod, reactants=reac, transport=True)
+        sol = cea.RocketSolution(solver)
+        weights = reac.of_ratio_to_weights(np.array([0.0, 1.0]), np.array([1.0, 0.0]), of_ratio)
+        hc = reac.calc_property(cea.ENTHALPY, weights, np.array([t_fuel_k, t_ox_k])) / cea.R
+        solver.solve(sol, weights, pc_bar, [2.0], hc=hc, iac=True)
+    except RuntimeError as exc:
+        raise ThermochemistryError(f"CEA transport failed for {fuel}/{oxidizer}: {exc}") from exc
+    out = (float(sol.viscosity[0]) * 1e-4, float(sol.cp_fr[0]) * 1e3, float(sol.Pr_fr[0]))
+    if not sol.converged or not all(np.isfinite(out)) or min(out) <= 0.0:
+        raise ThermochemistryError(
+            f"CEA gave no chamber transport properties for {fuel}/{oxidizer}"
+        )
+    return out
+
+
+def _transport_model(index: int, key: str, dim: str, unit: str, what: str) -> ModelFunction[Any]:
+    def fn(
+        fuel_temperature: Quantity,
+        oxidizer_temperature: Quantity,
+        mixture_ratio: Quantity,
+        chamber_pressure: Quantity,
+        fuel: str,
+        oxidizer: str,
+    ) -> Quantity:
+        r = _chamber_transport(
+            fuel, oxidizer, _f(fuel_temperature, "K"), _f(oxidizer_temperature, "K"),
+            _f(mixture_ratio, ""), _f(chamber_pressure, "bar"),
+        )  # fmt: skip
+        return Q_(r[index], unit)
+
+    fn.__qualname__ = fn.__name__ = f"cea_{key}"
+    return model(
+        source=Source.from_library(
+            "cea",
+            function=f"RocketSolver(transport=True): {what}",
+            citations=(RP_1311_P1.model_copy(update={"locator": "ch. 5"}), TP_2002_211556),
+        ),
+        fidelity=Fidelity.L1,
+        inputs=_COMMON_INPUTS,
+        options=("fuel", "oxidizer"),
+        output=dim,
+        assumptions=(
+            "chamber (infinite-area combustor) state, equilibrium composition",
+            "frozen-composition cp and Prandtl number (no reaction contribution)",
+        ),
+    )(fn)
+
+
+# Chamber transport properties (cea reports viscosity in millipoise, cp in kJ/(kg K)).
+CHAMBER_VISCOSITY = _transport_model(
+    0, "chamber_viscosity", "[mass] / [length] / [time]", "Pa*s", "chamber gas viscosity"
+)
+CHAMBER_CP_FROZEN = _transport_model(
+    1, "chamber_cp_frozen", "[energy] / [mass] / [temperature]", "J/(kg*K)",
+    "chamber frozen-composition specific heat",
+)  # fmt: skip
+CHAMBER_PRANDTL_FROZEN = _transport_model(
+    2, "chamber_prandtl_frozen", "[]", "", "chamber frozen-composition Prandtl number"
+)

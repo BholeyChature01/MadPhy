@@ -39,3 +39,7 @@ class VerificationError(MadPhyError):
 
 class RunError(MadPhyError):
     """A run directory is missing, incomplete, or not reproducible."""
+
+
+class GeometryError(MadPhyError):
+    """A geometry build cannot run or failed (for example, over the memory budget)."""

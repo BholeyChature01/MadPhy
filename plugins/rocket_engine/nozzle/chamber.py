@@ -56,9 +56,7 @@ def chamber_volume(characteristic_length: Quantity, throat_area: Quantity) -> Qu
 
 
 @model(
-    source=_src(
-        "chamber_radius_from_contraction_ratio", "p. 88, Fig. 4-9"
-    ),
+    source=_src("chamber_radius_from_contraction_ratio", "p. 88, Fig. 4-9"),
     fidelity=Fidelity.L0,
     inputs={"throat_radius": "[length]", "contraction_ratio": "[]"},
     output="[length]",

@@ -1,0 +1,200 @@
+"""Rocket thermochemistry from NASA CEA (the ``cea`` package, ADR-0004).
+
+One CEA rocket problem (infinite-area combustor, assigned chamber pressure, one exit point)
+yields several outputs. Each output is exposed as two ``@model`` functions, one per way of
+fixing the exit: ``at_area_ratio`` (CEA ``supar``) and ``at_exit_pressure`` (CEA ``pi/p``).
+They share one cached solve, so asking for several outputs runs CEA once.
+
+Method: Gordon & McBride, NASA RP-1311 Part I (1994) ch. 2 and 6 (Gibbs-energy minimisation,
+rocket performance). Data: thermo database shipped with ``cea`` (NASA TP-2002-211556).
+Verified against RP-1311 Part II Example 8 in ``tests/benchmarks/test_cea_rp1311.py``.
+"""
+
+from __future__ import annotations
+
+import importlib
+from dataclasses import dataclass
+from functools import lru_cache
+from typing import Any
+
+import numpy as np
+
+from madphy.core.errors import MadPhyError
+from madphy.core.provenance import Fidelity, ModelFunction, Source, model
+from madphy.core.units import Q_, Quantity
+from rocket_engine.references import RP_1311_P1, TP_2002_211556
+
+__all__ = [
+    "AREA_RATIO",
+    "CHAMBER_GAMMA",
+    "CHAMBER_MOLAR_MASS",
+    "CHAMBER_TEMPERATURE",
+    "CHARACTERISTIC_VELOCITY",
+    "CHEMISTRY",
+    "EXIT_MACH",
+    "EXIT_PRESSURE",
+    "VACUUM_SPECIFIC_IMPULSE",
+    "CeaOutput",
+    "ThermochemistryError",
+]
+
+
+# cea 3.3.4 ships a .pyi stub with syntax errors that mypy always parses; import it untyped.
+cea: Any = importlib.import_module("cea")
+
+
+class ThermochemistryError(MadPhyError):
+    """CEA could not solve the problem (unknown species, no convergence, bad state)."""
+
+
+# "frozen_*": composition frozen from the chamber (CEA nfz = 1) or from the throat (nfz = 2).
+CHEMISTRY = {"equilibrium": None, "frozen_chamber": 1, "frozen_throat": 2}
+
+_ASSUMPTIONS = (
+    "infinite-area combustor (IAC), adiabatic combustion at assigned chamber pressure",
+    "one-dimensional, isentropic, steady expansion; ideal-gas products",
+    "chemistry per the 'chemistry' option (equilibrium, or frozen from chamber or throat)",
+    "no losses (divergence, boundary layer, finite-rate kinetics, combustion efficiency)",
+)
+_COMMON_INPUTS = {
+    "fuel_temperature": "[temperature]",
+    "oxidizer_temperature": "[temperature]",
+    "mixture_ratio": "[]",
+    "chamber_pressure": "[pressure]",
+}
+_OPTIONS = ("fuel", "oxidizer", "chemistry")
+
+
+@lru_cache(maxsize=256)
+def _solve(
+    fuel: str,
+    oxidizer: str,
+    t_fuel_k: float,
+    t_ox_k: float,
+    of_ratio: float,
+    pc_bar: float,
+    area_ratio: float | None,
+    pe_bar: float | None,
+    chemistry: str,
+) -> dict[str, float]:
+    if chemistry not in CHEMISTRY:
+        raise ValueError(f"chemistry must be one of {sorted(CHEMISTRY)}, got {chemistry!r}")
+    names = [fuel, oxidizer]
+    try:
+        reac = cea.Mixture(names)
+        prod = cea.Mixture(names, products_from_reactants=True)
+        solver = cea.RocketSolver(prod, reactants=reac)
+        sol = cea.RocketSolution(solver)
+        weights = reac.of_ratio_to_weights(np.array([0.0, 1.0]), np.array([1.0, 0.0]), of_ratio)
+        hc = reac.calc_property(cea.ENTHALPY, weights, np.array([t_fuel_k, t_ox_k])) / cea.R
+        solver.solve(
+            sol,
+            weights,
+            pc_bar,
+            None if pe_bar is None else [pc_bar / pe_bar],
+            supar=None if area_ratio is None else [area_ratio],
+            hc=hc,
+            iac=True,
+            n_frz=CHEMISTRY[chemistry],
+        )
+    except RuntimeError as exc:
+        raise ThermochemistryError(
+            f"CEA failed for fuel {fuel!r} / oxidizer {oxidizer!r}: {exc}"
+        ) from exc
+    if not sol.converged:
+        raise ThermochemistryError(
+            f"CEA did not converge for {fuel}/{oxidizer}, O/F {of_ratio}, pc {pc_bar} bar"
+        )
+    return {  # index 0 = chamber, -1 = the single assigned exit point
+        "chamber_temperature": float(sol.T[0]),
+        "chamber_gamma": float(sol.gamma_s[0]),
+        "chamber_molar_mass": float(sol.MW[0]),
+        "characteristic_velocity": float(sol.c_star[0]),
+        "vacuum_specific_impulse": float(sol.Isp_vacuum[-1]),
+        "area_ratio": float(sol.ae_at[-1]),
+        "exit_pressure": float(sol.P[-1]),
+        "exit_mach": float(sol.Mach[-1]),
+    }
+
+
+def _f(q: Quantity, unit: str) -> float:
+    return float(q.m_as(unit))
+
+
+@dataclass(frozen=True)
+class CeaOutput:
+    """One CEA output, as a model per way of fixing the nozzle exit."""
+
+    key: str
+    at_area_ratio: ModelFunction[Any]
+    at_exit_pressure: ModelFunction[Any]
+
+
+def _output(key: str, dim: str, unit: str, what: str) -> CeaOutput:
+    def at_area_ratio(
+        fuel_temperature: Quantity,
+        oxidizer_temperature: Quantity,
+        mixture_ratio: Quantity,
+        chamber_pressure: Quantity,
+        area_ratio: Quantity,
+        fuel: str,
+        oxidizer: str,
+        chemistry: str,
+    ) -> Quantity:
+        r = _solve(
+            fuel, oxidizer, _f(fuel_temperature, "K"), _f(oxidizer_temperature, "K"),
+            _f(mixture_ratio, ""), _f(chamber_pressure, "bar"), _f(area_ratio, ""), None, chemistry,
+        )  # fmt: skip
+        return Q_(r[key], unit)
+
+    def at_exit_pressure(
+        fuel_temperature: Quantity,
+        oxidizer_temperature: Quantity,
+        mixture_ratio: Quantity,
+        chamber_pressure: Quantity,
+        exit_pressure: Quantity,
+        fuel: str,
+        oxidizer: str,
+        chemistry: str,
+    ) -> Quantity:
+        r = _solve(
+            fuel, oxidizer, _f(fuel_temperature, "K"), _f(oxidizer_temperature, "K"),
+            _f(mixture_ratio, ""), _f(chamber_pressure, "bar"), None, _f(exit_pressure, "bar"),
+            chemistry,
+        )  # fmt: skip
+        return Q_(r[key], unit)
+
+    models: list[ModelFunction[Any]] = []
+    for fn, exit_input in ((at_area_ratio, "area_ratio"), (at_exit_pressure, "exit_pressure")):
+        fn.__qualname__ = fn.__name__ = f"cea_{key}_{fn.__name__}"
+        decorate = model(
+            source=Source.from_library(
+                "cea",
+                function=f"RocketSolver: {what}",
+                citations=(RP_1311_P1.model_copy(update={"locator": "ch. 6"}), TP_2002_211556),
+            ),
+            fidelity=Fidelity.L1,
+            inputs={
+                **_COMMON_INPUTS,
+                exit_input: "[]" if exit_input == "area_ratio" else "[pressure]",
+            },
+            options=_OPTIONS,
+            output=dim,
+            assumptions=_ASSUMPTIONS,
+        )
+        models.append(decorate(fn))
+    return CeaOutput(key, models[0], models[1])
+
+
+CHAMBER_TEMPERATURE = _output("chamber_temperature", "[temperature]", "K", "chamber temperature")
+CHAMBER_GAMMA = _output("chamber_gamma", "[]", "", "chamber isentropic exponent gamma_s")
+CHAMBER_MOLAR_MASS = _output(
+    "chamber_molar_mass", "[mass] / [substance]", "g/mol", "chamber molecular weight"
+)
+CHARACTERISTIC_VELOCITY = _output("characteristic_velocity", "[velocity]", "m/s", "c*")
+VACUUM_SPECIFIC_IMPULSE = _output(
+    "vacuum_specific_impulse", "[velocity]", "m/s", "vacuum specific impulse at the exit"
+)
+AREA_RATIO = _output("area_ratio", "[]", "", "exit area ratio Ae/At")
+EXIT_PRESSURE = _output("exit_pressure", "[pressure]", "bar", "exit static pressure")
+EXIT_MACH = _output("exit_mach", "[]", "", "exit Mach number")

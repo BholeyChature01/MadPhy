@@ -12,7 +12,8 @@ an external standard.
 | **L2** | Reduced multi-dimensional numerical models | Method of characteristics, axisymmetric solvers |
 | **L3** | Full 3D simulation, usually user-run and imported | CFD (SU2/OpenFOAM), FEA (CalculiX) |
 
-A library result (for example NASA CEA via `rocketcea`) takes the level of the underlying
+A library result (for example NASA CEA via `cea`, labelled L1: numerical equilibrium along a
+1D isentropic expansion) takes the level of the underlying
 model. Its source records the library name and version.
 
 Fidelity says how a number was computed, not how accurate it is. Accuracy is stated

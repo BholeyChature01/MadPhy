@@ -1,0 +1,66 @@
+# Method of characteristics and the minimum-length nozzle
+
+Code: `plugins/rocket_engine/nozzle/moc.py`. Fidelity L0: steady, irrotational, isentropic,
+calorically perfect gas with constant γ. No boundary layer and no chemistry along the nozzle.
+
+## Equations
+
+From Aldo & Argrow (1994), NASA NTRS 19940019183, p. 332. Lengths are scaled by the throat
+radius (or half-height), and velocities by the stagnation speed of sound a0.
+
+- **Characteristics** (eq. 1a): dy/dx = λ± = tan(θ ± μ).
+- **Compatibility** (eq. 1b):
+  (Vx² − a²) dVx + [2 VxVy − (Vx² − a²) λ±] dVy − σ a² Vy / y dx = 0.
+  σ = 0 for planar flow and σ = 1 for axisymmetric flow.
+- **Speed of sound:** a²/a0² = 1 − (γ − 1)/2 · V². This is NACA Report 1135 eq. (43), with
+  a ∝ √T.
+- **Corner state:** the centered expansion at the sharp throat is locally Prandtl–Meyer,
+  ν(M) = θ (NACA 1135 eq. (171); Aldo & Argrow p. 332).
+- **Unit processes:** interior, axis and streamline (wall) points, all solved with the
+  second-order average-property Euler predictor–corrector named on p. 332. Four corrector
+  passes are used.
+- **Axis treatment:** the singular term a²Vy/y is taken as its limit a²·∂Vy/∂y.
+  ∂Vy/∂y ≈ Vy/y at the upstream point, and the term is averaged like the other coefficients.
+
+## Minimum-length nozzle (Aldo & Argrow p. 332, Fig. 1)
+
+1. **Inflow:** a straight sonic line OA, with uniform, parallel inflow at M = 1.
+2. **Kernel OAB:** n characteristics of the C− family leave the corner A, at θ_i = θ*·(i/n)⁴.
+   Their spacing is compressed toward the sonic line, as p. 333 advises. They reflect from the
+   axis.
+3. **Finding θ\*:** θ* is chosen by root-finding so that the axis Mach number at B equals the
+   design exit Mach number.
+4. **Transition region ABC:** a Goursat problem between AB (the last C− from the corner) and
+   BC (a straight C+ carrying the uniform exit flow).
+5. **Wall:** the streamline through A, dy/dx = tan θ, integrated with the predictor–corrector
+   across each C+ in turn. It ends at C on BC.
+
+Because the wall is integrated as a streamline, nothing forces its exit area. The exit area
+is therefore a real mass-conservation check: r_C² = A/A*(Me) (axisymmetric), or
+y_C = A/A*(Me) (planar).
+
+## Code verification (tests/unit/rocket_engine/test_moc.py)
+
+- **Planar, exact theory:**
+  - θ* = ν(Me)/2 within 0.2 %;
+  - y_C = A/A*(Me) within 0.3 %;
+  - checked at Me = 1.5, 2.0, 2.4 and 3.0 (γ = 1.4, n = 40).
+- **Axisymmetric:** r_C² = A/A*(Me) within 0.3 % (n = 40), and the error falls monotonically
+  with refinement.
+
+**Convergence study** (axisymmetric, γ = 1.4; relative error of r_C² against A/A*). This study
+is what set the compression exponent:
+
+| exponent | n | Me = 2: error | Me = 3: error | Me = 3: θ* (deg) |
+|---|---|---|---|---|
+| 2 | 20 / 40 / 80 | −1.76 / −1.16 / −0.77 % | −2.99 / −1.99 / −1.31 % | 11.764 / 11.749 / 11.743 |
+| 4 | 20 / 40 / 80 | −0.29 / −0.14 / −0.065 % | −0.36 / −0.19 / −0.096 % | 11.740 / 11.739 / 11.738 |
+
+- **Reading it:** with exponent 2 the error converges only as about n^−0.6, because the
+  near-sonic fan is under-resolved. Exponent 4 converges at first order.
+- **Default:** n = 80, which gives an exit-area error below 0.1 %.
+
+**Not covered by these checks:**
+- comparison with a published axisymmetric minimum-length contour (Phase 2 benchmark slot,
+  pending);
+- real throats, which are rounded rather than sharp.

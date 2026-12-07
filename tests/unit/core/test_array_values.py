@@ -79,3 +79,11 @@ def test_scalar_checks_refuse_arrays() -> None:
     for check in (b, m):
         with pytest.raises(VerificationError, match="list-valued"):
             check.fn(d)
+
+
+def test_settings_need_a_note_and_may_be_lists() -> None:
+    g = ProvenanceGraph()
+    v = g.setting("grid", Q_(np.linspace(0, 1, 3), "atm"), note="evaluation grid")
+    assert v.provenance.source.note == "evaluation grid"
+    with pytest.raises(ValidationError):
+        g.setting("grid2", Q_(1.0, "atm"), note=" ")

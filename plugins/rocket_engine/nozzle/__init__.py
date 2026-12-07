@@ -12,6 +12,7 @@ from dataclasses import dataclass
 
 from madphy.core.design import Design
 from madphy.core.provenance import Value
+from rocket_engine.gasdyn.nozzle_ideal import thrust_coefficient_at_ambient
 from rocket_engine.nozzle.bell import (
     BELL_MODELS,
     bell_length_fraction,
@@ -29,6 +30,10 @@ class NozzleInputs:
     throat_area: Value
     area_ratio: Value
     throat_gamma: Value
+    vacuum_specific_impulse: Value
+    characteristic_velocity: Value
+    chamber_pressure: Value
+    ambient_pressure_grid: Value
 
 
 def design_bell(d: Design, v: NozzleInputs) -> None:
@@ -49,6 +54,22 @@ def design_bell(d: Design, v: NozzleInputs) -> None:
         g.evaluate(
             bell_length_fraction, nozzle_length=out["nozzle_length"], reference_cone_length=cone
         ),
+    )
+    # Fixed-geometry bell: one-dimensional C_F(p_a) over the sweep (RP-1311 eqs. 6.7-6.11).
+    d.put(
+        "thrust_coefficient_curve",
+        g.evaluate(
+            thrust_coefficient_at_ambient,
+            vacuum_specific_impulse=v.vacuum_specific_impulse,
+            characteristic_velocity=v.characteristic_velocity,
+            area_ratio=v.area_ratio,
+            ambient_pressure=v.ambient_pressure_grid,
+            chamber_pressure=v.chamber_pressure,
+        ),
+    )
+    d.assumptions.append(
+        "bell C_F curve: no flow-separation model; overexpanded points well below the design "
+        "pressure ratio are optimistic"
     )
 
 

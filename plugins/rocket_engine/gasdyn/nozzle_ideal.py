@@ -12,6 +12,7 @@ sonic throat and along an isentropic expansion with constant gamma.
 from __future__ import annotations
 
 import math
+from typing import Any
 
 from madphy.core.constants import R_universal
 from madphy.core.errors import OutOfRangeError
@@ -164,9 +165,10 @@ def thrust_coefficient_at_ambient(
     ambient_pressure: Quantity,
     chamber_pressure: Quantity,
 ) -> Quantity:
-    """C_F(p_a) = I_vac/c* - (p_a/p_c) * A_e/A_t."""
+    """C_F(p_a) = I_vac/c* - (p_a/p_c) * A_e/A_t. ``ambient_pressure`` may be a list (a sweep)."""
     ivac_c = _f(vacuum_specific_impulse / characteristic_velocity)
-    return Q_(ivac_c - _f(ambient_pressure / chamber_pressure) * _f(area_ratio), "")
+    pa_pc: Any = (ambient_pressure / chamber_pressure).m_as("dimensionless")  # float or array
+    return Q_(ivac_c - pa_pc * _f(area_ratio), "")
 
 
 @model(

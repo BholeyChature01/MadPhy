@@ -10,6 +10,8 @@ from __future__ import annotations
 from collections.abc import Callable, Sequence
 from typing import Any
 
+import numpy as np
+
 from madphy.core.design import Design
 from madphy.core.provenance import ModelInfo, Value, get_model_info
 from madphy.core.spec import SpecBase
@@ -22,6 +24,8 @@ from rocket_engine.thermochem import cea_rocket as cr
 from rocket_engine.verify.checks import rocket_checks
 
 __all__ = ["PLUGIN", "RocketEnginePlugin"]
+
+_CURVE_POINTS = 21  # display resolution of performance-vs-ambient curves, not physics
 
 _CEA_OUTPUTS = (
     cr.CHAMBER_TEMPERATURE,
@@ -144,8 +148,26 @@ class RocketEnginePlugin:
         put("oxidizer_mass_flow", g.evaluate(nz.oxidizer_mass_flow, mass_flow=md, mixture_ratio=mr))
         put("exit_area", g.evaluate(nz.exit_area, throat_area=at, area_ratio=eps))
 
+        pa_max = max(spec.ambient_pressure.m_as("Pa"), Q_(1.0, "atm").m_as("Pa"))
+        grid = put(
+            "ambient_pressure_grid",
+            g.setting(
+                "ambient_pressure_grid",
+                Q_(np.linspace(0.0, pa_max, _CURVE_POINTS), "Pa"),
+                note="evaluation grid for performance curves: vacuum to max(design ambient, 1 atm)",
+            ),
+        )
         DESIGNERS[spec.nozzle.type](
-            d, NozzleInputs(throat_area=at, area_ratio=eps, throat_gamma=cea["throat_gamma"])
+            d,
+            NozzleInputs(
+                throat_area=at,
+                area_ratio=eps,
+                throat_gamma=cea["throat_gamma"],
+                vacuum_specific_impulse=cea["vacuum_specific_impulse"],
+                characteristic_velocity=cstar,
+                chamber_pressure=pc,
+                ambient_pressure_grid=grid,
+            ),
         )
         d.not_computed("wall_temperature", "regenerative cooling model is Phase 4")
         d.assumptions += [

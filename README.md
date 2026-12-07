@@ -10,7 +10,24 @@ Build a general computational engineering framework: you give it a specification
 
 ## Status
 
-**Phase 0** - Project skeleton and core infrastructure under development.
+**Phase 0 (in progress).** The domain-agnostic core is implemented and tested:
+
+- units (a shared pint registry and unit-checked spec fields)
+- versioned JSON specs
+- provenance (cited `@model` functions and a content-hashed value graph)
+- a verification engine
+- a plugin registry
+- run directories with a reproducibility check
+- Markdown reports and a CLI
+
+The geometry-kernel decision (ADR-0003) is still pending. No physics domain is implemented
+yet. See `docs/roadmap.md`.
+
+```bash
+uv sync
+uv run pytest
+uv run madphy --help
+```
 
 ## Safety Notice
 

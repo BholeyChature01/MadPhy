@@ -31,7 +31,7 @@ from scipy.optimize import brentq
 
 from rocket_engine.gasdyn.isentropic import _area_ratio, _nu
 
-__all__ = ["MinimumLengthNozzle", "Point", "minimum_length_nozzle"]
+__all__ = ["IdealPlug", "MinimumLengthNozzle", "Point", "ideal_plug", "minimum_length_nozzle"]
 
 _CORRECTOR_STEPS = 4
 # theta_i = theta* (i/n)^4: characteristics compressed toward the sonic line (Aldo & Argrow
@@ -53,7 +53,7 @@ def _a2(vx: float, vy: float, g: float) -> float:
 
 def _theta_mu(vx: float, vy: float, g: float) -> tuple[float, float]:
     mach = math.sqrt((vx * vx + vy * vy) / _a2(vx, vy, g))
-    return math.atan2(vy, vx), math.asin(1.0 / mach)
+    return math.atan2(vy, vx), math.asin(min(1.0, 1.0 / mach))  # clamp rounding at M = 1
 
 
 def _coeffs(
@@ -233,3 +233,123 @@ def _intersect(
             vy = a.vy + s * (b.vy - a.vy)
             return x, y, math.atan2(vy, vx)
     return None
+
+
+# --- ideal (full-length) plug / annular aerospike ---------------------------------------------
+
+
+@dataclass(frozen=True)
+class IdealPlug:
+    """Plug wall (nondimensional, lip radius or half-height = 1) from the throat B to the tip E.
+
+    ``tangency_error`` is the largest angle between the wall and the local flow direction (rad)
+    over the interior segments: the wall is placed by mass conservation, so being a streamline
+    is an independent check.
+    """
+
+    x: NDArray[np.float64]
+    y: NDArray[np.float64]
+    throat_angle: float  # flow inclination toward the axis at the throat, = nu(Me)
+    tangency_error: float
+    mach_exit: float
+
+
+def _flux(p: Point, q: Point, g: float, sigma: float) -> float:
+    """Mass flux (rho/rho0 * V/a0 * area) through the straight segment p-q, midpoint state."""
+    vx, vy, y = 0.5 * (p.vx + q.vx), 0.5 * (p.vy + q.vy), 0.5 * (p.y + q.y)
+    rho: float = _a2(vx, vy, g) ** (1.0 / (g - 1.0))  # NACA 1135 eq. (45), with a^2 ~ T
+    dx, dy = q.x - p.x, q.y - p.y
+    width = 2.0 * math.pi * y if sigma else 1.0
+    return rho * abs(vx * dy - vy * dx) * width
+
+
+def ideal_plug(
+    mach_exit: float, gamma: float, *, axisymmetric: bool, n_char: int = 80
+) -> IdealPlug:
+    """Full-length ideal plug for a uniform, axial exit flow at ``mach_exit`` (external expansion).
+
+    Elhirtsi & Zebbiche (2023) Figs. 2-3 and eqs. (4)-(8); NASA SP-8120 pp. 20-21: a centered
+    expansion at the cowl lip A turns the sonic throat flow (inclined nu(Me) toward the axis)
+    to axial; the last fan characteristic AE carries the uniform exit flow to the tip E on the
+    axis. Throat: straight sonic line (Aldo & Argrow 1994). The wall point on each fan
+    characteristic is where the mass flux counted from the lip equals the throat mass flux.
+    """
+    if not mach_exit > 1.0:
+        raise ValueError(f"exit Mach number must be > 1, got {mach_exit}")
+    g, sigma, n = gamma, 1.0 if axisymmetric else 0.0, n_char
+    nu_e = _nu(mach_exit, g)
+    mu_e = math.asin(1.0 / mach_exit)
+    eps = _area_ratio(mach_exit, g)
+    a_star = (math.pi if axisymmetric else 1.0) / eps
+    m_star = (2.0 / (g + 1.0)) ** (1.0 / (g - 1.0)) * math.sqrt(2.0 / (g + 1.0)) * a_star
+
+    # Fan line i at the lip: nu_i = nu_e (n - i)/n, theta = nu - nu_e (i = 0 is AE). Evenly spaced
+    # and stopping short of nu = 0: near the sonic line the C+ and C- directions coincide and
+    # their crossings are ill-conditioned. The throat point B comes from the straight sonic line.
+    fan = []
+    for i in range(n):
+        nu = nu_e * (n - i) / n
+        vx, vy = _velocity(_mach_from_nu(nu, g), nu - nu_e, g)
+        fan.append(Point(0.0, 1.0, vx, vy))
+    vxe = _velocity(mach_exit, 0.0, g)[0]
+    s_tip = 1.0 / math.sin(mu_e)
+    n_ae = 2 * n
+    ae = [
+        Point(s * math.cos(mu_e), 1.0 - s * math.sin(mu_e), vxe, 0.0)
+        for s in np.linspace(0.0, s_tip, n_ae + 1)
+    ]
+
+    net: dict[tuple[int, int], Point] = {}
+
+    def pt(i: int, k: int) -> Point:
+        """Crossing of fan line i (C-) with the C+ through AE point k; k = 0 is the lip."""
+        if k == 0:
+            return fan[i]
+        if i == 0:
+            return ae[k]
+        if (i, k) not in net:
+            net[(i, k)] = _interior(pt(i - 1, k), pt(i, k - 1), g, sigma)
+        return net[(i, k)]
+
+    # Throat B: the straight sonic line from A, normal to the throat flow (inclined nu_e toward
+    # the axis), carrying A*: planar L = A*; annular pi (2 - L cos nu_e) L = A* (lip radius 1).
+    c = math.cos(nu_e)
+    length = a_star if not axisymmetric else (1.0 - math.sqrt(1.0 - c * a_star / math.pi)) / c
+    wall: list[tuple[float, float, float]] = [(-length * math.sin(nu_e), 1.0 - length * c, -nu_e)]
+    for i in range(n - 1, 0, -1):  # from next to the sonic line toward AE; the tip E is added below
+        total, prev = 0.0, pt(i, 0)
+        for k in range(1, n_ae + 1):
+            cur = pt(i, k)
+            if cur.y <= 0.0:  # crossed the axis next to the tip: stop the segment on the axis
+                f = prev.y / (prev.y - cur.y)
+                cur = Point(
+                    prev.x + f * (cur.x - prev.x),
+                    0.0,
+                    prev.vx + f * (cur.vx - prev.vx),
+                    prev.vy + f * (cur.vy - prev.vy),
+                )
+            f = _flux(prev, cur, g, sigma)
+            if total + f >= m_star:
+                s = (m_star - total) / f
+                vx, vy = prev.vx + s * (cur.vx - prev.vx), prev.vy + s * (cur.vy - prev.vy)
+                wall.append(
+                    (
+                        prev.x + s * (cur.x - prev.x),
+                        prev.y + s * (cur.y - prev.y),
+                        math.atan2(vy, vx),
+                    )
+                )
+                break
+            if cur.y == 0.0:
+                raise ValueError(f"plug wall not found on fan line {i}; refine the net")
+            total, prev = total + f, cur
+        else:
+            raise ValueError(f"plug wall not found on fan line {i}; refine the net")
+    wall.append((ae[-1].x, 0.0, 0.0))  # the tip E: AE carries exactly m* to the axis
+    xs, ys, ts = (np.array(v, dtype=np.float64) for v in zip(*wall, strict=True))
+    slope = np.arctan2(np.diff(ys), np.diff(xs))
+    flow = 0.5 * (ts[1:] + ts[:-1])
+    # Interior segments only: the throat segment inherits the straight-sonic-line assumption
+    # (exact in planar flow, ~3 deg off in annular flow) and the tip sits on the singular axis.
+    err = np.abs(slope - flow)[1:-1]
+    return IdealPlug(xs, ys, nu_e, float(np.max(err)), mach_exit)

@@ -301,6 +301,7 @@ uv run pytest -m slow                                   # real kernel builds (sl
 
 # rocket engine (spec schema 2): LOX/RP-1 example, ideal L0/L1 performance + MOC bell contour
 uv run madphy design examples/kerolox_5kN_bell/spec.json --runs-dir runs
+uv run madphy design examples/kerolox_5kN_aerospike/spec.json --runs-dir runs   # same engine, plug nozzle
 uv run pytest tests/benchmarks -rs                      # CEA benchmark + published nozzle cases
 # add a published nozzle case: one JSON in plugins/rocket_engine/benchmarks/<bell|annular_aerospike>/
 

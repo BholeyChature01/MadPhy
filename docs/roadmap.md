@@ -6,7 +6,7 @@ Phases and gates follow CLAUDE.md §12. A phase starts only after the previous g
 |---|---|---|
 | 0 | Skeleton, core (units, specs, provenance, verification engine), geometry-kernel ADR | **Done.** Core is done and tested (2026-12-07). Kernel prototypes done; ADR-0003 accepted (PicoGK first, CadQuery fallback and STEP). **Gate passed.** |
 | 1 | Gas dynamics L0 + thermochemistry wrappers | **Gate criteria met** (2026-12-07): NACA 1135 known answers and the RP-1311 Example 8 CEA benchmark pass; `madphy design examples/kerolox_5kN_bell/spec.json` gives ideal (L0/L1) LOX/RP-1 performance and sizing, reproducible with `madphy verify`. |
-| 2 | Nozzle design: bell, aerospike, truncation, channel option | **In progress, gate open** (2026-12-07). Built so far:<br>• spec v2 with a `nozzle` section whose `type` picks the designer;<br>• the method-of-characteristics engine (planar known answers, axisymmetric convergence study);<br>• the ideal minimum-length bell, with its C_F-versus-ambient curve;<br>• benchmark slots in `plugins/rocket_engine/benchmarks/`.<br>Still to do: the annular aerospike, the rounded throat, truncation and channels. Published-case benchmarks are deferred by the owner, so the gate is not met. |
+| 2 | Nozzle design: bell, aerospike, truncation, channel option | **In progress, gate open** (2026-12-07). Built so far:<br>• spec v2 with a `nozzle` section whose `type` picks the designer;<br>• the method-of-characteristics engine (planar known answers, axisymmetric convergence study);<br>• the ideal minimum-length bell, with its C_F-versus-ambient curve;<br>• the ideal full-length annular aerospike (plug) by MOC;<br>• benchmark slots in `plugins/rocket_engine/benchmarks/`.<br>Still to do: Angelino as a cross-check, the aerospike performance curve, the rounded throat, truncation and channels. Published-case benchmarks are deferred by the owner, so the gate is not met. |
 | 3 | Nozzle and chamber solids with the chosen kernel | Not started |
 | 4 | Regenerative cooling model + channel generator | Not started |
 | 5 | Injector, feed budget, structure checks | Not started |
@@ -44,4 +44,6 @@ Phases and gates follow CLAUDE.md §12. A phase starts only after the previous g
 - Resolved: list-valued `Value`s (contours and curves) are in the core. The `SETTING` source kind records evaluation grids.
 - Phase 2 benchmarks: add published cases as JSON in `plugins/rocket_engine/benchmarks/{bell,annular_aerospike}/`. The candidates are in each folder's README.
 - The bell v1 throat is a sharp corner. Real throats are rounded: add a circular arc plus Sauer's transonic start line (NACA TM 1147), once it has been read and cited.
+- Aerospike: the owner chose MOC now and Angelino later (2026-12-07). Angelino (AIAA J. 2(10), 1964) needs a readable copy (paywalled), or the UBI thesis, which blocks automated download.
+- The aerospike altitude-compensation C_F curve is `not_computed` until a cited public model is available.
 - The bell C_F curve has no flow-separation model. A separation criterion is empirical and needs the owner's approval.

@@ -1,0 +1,28 @@
+{
+  "schema_version": "2",
+  "domain": "rocket_engine",
+  "name": "kerolox-5kN-aerospike",
+  "description": "Example inputs, not a recommendation: LOX/RP-1, 5 kN, 20 bar, O/F 2.3, expanded to 1 atm at sea level. L0/L1 ideal performance and an ideal full-length annular aerospike (plug) contour.",
+  "propellants": {
+    "fuel": {
+      "name": "RP-1",
+      "temperature": "298.15 K"
+    },
+    "oxidizer": {
+      "name": "O2(L)",
+      "temperature": "90.17 K"
+    }
+  },
+  "mixture_ratio": 2.3,
+  "chamber_pressure": "20 bar",
+  "thrust": "5 kN",
+  "expansion": {
+    "exit_pressure": "1 atm"
+  },
+  "ambient_pressure": "1 atm",
+  "chemistry": "equilibrium",
+  "nozzle": {
+    "type": "annular_aerospike",
+    "contour": "ideal_full_length"
+  }
+}

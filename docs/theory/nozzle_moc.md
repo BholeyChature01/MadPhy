@@ -50,6 +50,49 @@ y_C = A/A*(Me) (planar).
 - **C_F(p_a) curve:** RP-1311 eqs. (6.7), (6.9), (6.11), evaluated over an evaluation grid.
   The grid is recorded as a SETTING, not physics. No flow-separation model is applied.
 
+## Annular aerospike, v1 (`moc.ideal_plug`, `plugins/rocket_engine/nozzle/aerospike.py`)
+
+The ideal full-length plug, with external expansion only. Sources: Elhirtsi & Zebbiche (2023),
+sec. 2, eqs. (4)–(8), Figs. 2–3; NASA SP-8120 pp. 20–21, Fig. 9.
+
+1. **Throat:** the sonic throat flow is inclined ν(Me) toward the axis (SP-8120 p. 21). The
+   throat is a straight sonic line from the cowl lip A to the plug point B, normal to the flow:
+   - planar: L_AB = A*;
+   - annular: π(2R − L cos ν_e) L = A*, with R the lip radius.
+2. **Fan:** a centered fan at A turns the flow to axial, with C− lines at ν_i = ν_e (n − i)/n
+   and θ_i = ν_i − ν_e.
+   - The last line, AE, carries the uniform exit flow to the tip E on the axis.
+   - The lines are spaced evenly and stop short of ν = 0. Near the sonic line the C+ and C−
+     directions coincide, so their crossings are ill-conditioned.
+3. **Net:** C+ lines run upstream from points on AE and cross the fan lines (interior unit
+   process). A crossing below the axis next to the tip is cut at the axis.
+4. **Wall:** on each fan line, the wall point is where the mass flux counted from the lip
+   equals the throat mass flux (ρ/ρ0 from NACA 1135 eq. (45)). E is exact by isentropic
+   consistency, and the exit area is the lip circle.
+
+**Code verification:**
+- **Planar, exact:** in a simple wave each fan line is a straight Mach line with a uniform
+  state, so the wall lies at distance h*·M·A/A*(M) from the lip. The code matches this to
+  2·10⁻³ h_e at every wall point.
+- **SP-8120 p. 21 known answer:** the throat angle is "about 70°" for area ratio 10. The code
+  gives 69.6–73.1° for γ = 1.15–1.25.
+- **Streamline check (annular):** the wall is placed by mass conservation, so being a
+  streamline is independent. The largest wall-to-flow angle over interior segments, at
+  Me = 3 and γ = 1.4, is:
+
+| n | 20 | 40 | 80 |
+|---|---|---|---|
+| max angle (deg) | 0.18 | 0.14 | 0.08 |
+
+**Known limits:**
+- The two end segments are excluded from the streamline check:
+  - the throat segment inherits the straight-sonic-line assumption (exact in planar flow,
+    about 3° in annular flow);
+  - the tip sits on the singular axis.
+- **Angelino's approximation:** a planned cross-check, waiting for a readable source.
+- **Altitude-compensation performance curve:** `not_computed` until a cited public model is
+  available.
+
 ## Code verification (tests/unit/rocket_engine/test_moc.py)
 
 - **Planar, exact theory:**

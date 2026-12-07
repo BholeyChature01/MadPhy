@@ -12,3 +12,6 @@ license (CLAUDE.md §3, §13).
 | RP-1311 Example 8 published output (benchmark) | `tests/benchmarks/test_cea_rp1311.py` | Gordon & McBride, *Computer Program for Calculation of Complex Chemical Equilibrium Compositions and Applications, Part II: Users Manual and Program Description*, NASA RP-1311 (1996), pp. 145–146 | NASA publication (public) | Values transcribed with page numbers |
 
 No material property tables have been added yet.
+| Method-of-characteristics equations and the minimum-length nozzle procedure | `rocket_engine/nozzle/moc.py` | Aldo & Argrow, *Supersonic Minimum Length Nozzle Design for Dense Gases*, NASA NTRS 19940019183 (1994), p. 332, eqs. (1a)–(1b), Fig. 1 | NASA NTRS (public) | Read from page images (the scan has no text layer) |
+| 15° reference cone and the "% bell" length convention; ideal plug design principle | `rocket_engine/nozzle/bell.py`, aerospike (planned) | NASA SP-8120, *Liquid Rocket Engine Nozzles* (1976), pp. 12, 20–21 | NASA publication (public) | Read from page images |
+| Axisymmetric plug nozzle by MOC (planned aerospike designer; benchmark candidate) | `rocket_engine/benchmarks/annular_aerospike/README.md` | Abdallah Elhirtsi & Zebbiche, INCAS Bulletin 15(3) 3–18 (2023), doi:10.13111/2066-8201.2023.15.3.1 | CC BY-NC-ND 4.0 | Text layer extracted; cite only, do not copy |

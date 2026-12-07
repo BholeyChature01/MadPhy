@@ -1,0 +1,49 @@
+"""Citations used by the rocket engine plugin. All public; see ``docs/data_sources.md``."""
+
+from __future__ import annotations
+
+from madphy.core.provenance import Citation
+
+__all__ = ["NACA_1135", "RP_1311_P1", "RP_1311_P2", "TP_2002_211556"]
+
+NACA_1135 = Citation(
+    key="naca-1135",
+    authors="Ames Research Staff",
+    title="Equations, Tables, and Charts for Compressible Flow",
+    year=1953,
+    publisher="NACA Report 1135",
+    url="https://ntrs.nasa.gov/citations/19930091059",
+)
+
+RP_1311_P1 = Citation(
+    key="nasa-rp-1311-1",
+    authors="Gordon, S.; McBride, B. J.",
+    title=(
+        "Computer Program for Calculation of Complex Chemical Equilibrium Compositions and "
+        "Applications. I. Analysis"
+    ),
+    year=1994,
+    publisher="NASA RP-1311",
+    url="https://ntrs.nasa.gov/citations/19950013764",
+)
+
+RP_1311_P2 = Citation(
+    key="nasa-rp-1311-2",
+    authors="McBride, B. J.; Gordon, S.",
+    title=(
+        "Computer Program for Calculation of Complex Chemical Equilibrium Compositions and "
+        "Applications. II. Users Manual and Program Description"
+    ),
+    year=1996,
+    publisher="NASA RP-1311",
+    url="https://ntrs.nasa.gov/citations/19960044559",
+)
+
+TP_2002_211556 = Citation(
+    key="nasa-tp-2002-211556",
+    authors="McBride, B. J.; Zehe, M. J.; Gordon, S.",
+    title="NASA Glenn Coefficients for Calculating Thermodynamic Properties of Individual Species",
+    year=2002,
+    publisher="NASA TP-2002-211556",
+    url="https://ntrs.nasa.gov/citations/20020085330",
+)

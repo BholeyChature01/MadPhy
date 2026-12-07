@@ -1,0 +1,7 @@
+.venv/
+results/**/*.stl
+results/**/*.step
+results/**/*.json.job
+results/runs/
+picogk_helper/bin/
+picogk_helper/obj/

@@ -291,7 +291,6 @@ uv run ruff check . && uv run ruff format --check . && uv run mypy src
 uv run madphy plugins                                   # list domain plugins and their models
 uv run madphy design <spec.json> --runs-dir runs        # exit 1 if checks fail (run still written)
 uv run madphy verify runs/<run_dir>                     # byte-for-byte reproducibility, exit 3 if not
-# not yet implemented: uv run madphy export runs/<run_dir> --format step   (Phase 3)
 
 # geometry (ADR-0003): PicoGK first (needs the .NET 10 SDK), CadQuery as memory fallback and for STEP
 uv sync --extra geometry                                # installs CadQuery
@@ -299,9 +298,11 @@ uv run madphy gui examples/benchmark_section/project.json          # desktop win
 uv run madphy geometry build examples/benchmark_section/project.json [--kernel cadquery] [--voxel-size 0.1]
 uv run pytest -m slow                                   # real kernel builds (slow, opt-in)
 
-# rocket engine (spec schema 2): LOX/RP-1 example, ideal L0/L1 performance + MOC bell contour
+# rocket engine (spec schema 3): LOX/RP-1 example, ideal L0/L1 performance, chamber + MOC contour
 uv run madphy design examples/kerolox_5kN_bell/spec.json --runs-dir runs
 uv run madphy design examples/kerolox_5kN_aerospike/spec.json --runs-dir runs   # same engine, plug nozzle
+uv run --extra geometry madphy geometry build runs/<run_dir> --kernel cadquery   # solids + STEP/STL into <run_dir>/geometry/
+uv run madphy gui examples/kerolox_5kN_bell/spec.json   # Design, then Build geometry
 uv run pytest tests/benchmarks -rs                      # CEA benchmark + published nozzle cases
 # add a published nozzle case: one JSON in plugins/rocket_engine/benchmarks/<bell|annular_aerospike>/
 

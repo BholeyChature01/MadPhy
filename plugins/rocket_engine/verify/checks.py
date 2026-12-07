@@ -332,6 +332,23 @@ def _fuel_pressure_available(design: Design) -> Outcome:
     )
 
 
+def _tank_budget(design: Design) -> Outcome:
+    need = {s: _value(design, f"{s}_tank_pressure") for s in _SIDES}
+    if any(v is None for v in need.values()):
+        entry = design.card.get("feed")
+        return Outcome(
+            passed=None, message=entry.reason if isinstance(entry, NotComputed) else "no feed"
+        )
+    req = _side_values(design, "{}_tank_pressure", "bar")
+    lim = _side_values(design, "{}_tank_pressure_limit", "bar")
+    short = [s for s in _SIDES if req[s] > lim[s]]
+    return Outcome(
+        passed=not short,
+        message="; ".join(f"{s} tank needs {req[s]:.2f} bar (limit {lim[s]:.2f})" for s in _SIDES)
+        + (f": {' and '.join(short)} over the limit" if short else ""),
+    )
+
+
 def _contour_area(design: Design) -> Outcome:
     re, ae = design.card.get("exit_radius"), design.card.get("exit_area")
     if not isinstance(re, Value) or not isinstance(ae, Value):
@@ -518,6 +535,14 @@ def rocket_checks() -> CheckRegistry:
                 Severity.ERROR,
                 _fuel_pressure_available,
                 (SP_125.model_copy(update={"locator": "eq. (4-44) p. 129; Table 3-3 p. 70"}),),
+            ),
+            Check(
+                "rocket_engine.tank_pressure_budget",
+                "Required tank pressures are within the user's tank pressure limits",
+                CheckCategory.MARGIN,
+                Severity.ERROR,
+                _tank_budget,
+                (SP_125.model_copy(update={"locator": "Table 3-3 p. 70"}),),
             ),
             Check(
                 "rocket_engine.c_star_ideal_gas_consistency",

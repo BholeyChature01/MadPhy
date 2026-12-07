@@ -46,3 +46,7 @@ runs/
 # OS
 .DS_Store
 Thumbs.db
+
+# PicoGK helper build output
+tools/picogk_helper/bin/
+tools/picogk_helper/obj/

@@ -48,6 +48,11 @@ src = ["src", "plugins", "tests"]
 [tool.ruff.lint]
 select = ["E", "W", "F", "I", "UP", "B", "SIM", "N", "RUF"]
 
+[tool.ruff.lint.per-file-ignores]
+# V (vertices) and F (faces) are the standard mesh notation.
+"src/madphy/geometry/meshcheck.py" = ["N803", "N806"]
+"tests/unit/geometry/test_meshcheck.py" = ["N803", "N806"]
+
 [tool.mypy]
 python_version = "3.12"
 strict = true

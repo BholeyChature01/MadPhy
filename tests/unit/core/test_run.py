@@ -84,6 +84,7 @@ def test_report_structure(tmp_path: Path) -> None:
     assert list(idx.values()) == sorted(idx.values()), "sections out of order"
     assert "DEFAULT_USED" in text  # height defaulted -> flagged
     assert "perimeter" in text  # not-computed entry listed
+    assert "| `width` | 2 m |" in text  # quantities rendered with units, not as dicts
     assert "madphy-test-fixture" in text or "MadPhy test suite" in text
     check_claim_wording(text)
 

@@ -1,0 +1,70 @@
+{
+  "id": "nasa-sp-125-table-3-3",
+  "what": "Pressure schedule of the A-2 engine (SP-125 Table 3-3) rebuilt with rocket_engine.feed.tank_pressure (known answer), and the injector-end / nozzle-stagnation pressure ratio from CEA's finite-area combustor versus the table (model comparison)",
+  "citation": {
+    "key": "nasa-sp-125",
+    "authors": "Huzel, D. K.; Huang, D. H.",
+    "title": "Design of Liquid Propellant Rocket Engines, second edition",
+    "year": 1971,
+    "publisher": "NASA SP-125",
+    "url": "https://ntrs.nasa.gov/citations/19710019929",
+    "locator": "Table 3-3, p. 70"
+  },
+  "schedule_psi": {
+    "injector_end_pressure": 875,
+    "oxidizer": {
+      "steps": [
+        160,
+        40,
+        20,
+        20,
+        60
+      ],
+      "names": [
+        "injector",
+        "torus dome",
+        "line",
+        "main valve",
+        "calibration orifice"
+      ],
+      "pump_discharge": 1175
+    },
+    "fuel": {
+      "steps": [
+        100,
+        325,
+        20,
+        20,
+        60
+      ],
+      "names": [
+        "injector",
+        "jacket and manifold",
+        "line",
+        "main valve",
+        "calibration orifice"
+      ],
+      "pump_discharge": 1400
+    }
+  },
+  "fac": {
+    "conditions": {
+      "fuel": "H2(L)",
+      "oxidizer": "O2(L)",
+      "fuel_temperature_k": 20.27,
+      "oxidizer_temperature_k": 90.17,
+      "mixture_ratio": 5.22,
+      "contraction_ratio": 1.6,
+      "nozzle_stagnation_psia": 800
+    },
+    "assumptions": [
+      "propellant temperatures not given in Table 3-3: normal boiling points (CEA defaults for H2(L), O2(L))"
+    ],
+    "book_ratio": 1.09375,
+    "achieved": {
+      "ratio": 1.083,
+      "error": -0.0099,
+      "note": "regression value; re-derive if CEA or the model changes"
+    }
+  }
+}

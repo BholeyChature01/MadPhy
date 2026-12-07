@@ -1,0 +1,49 @@
+{
+  "id": "nasa-sp-125-sample-calc-4-4",
+  "what": "Liner combined stress (pressure + thermal terms, the two terms SP-125 eqs. 4-27 and 4-31 share): MadPhy's rocket_engine.structure.liner_stress versus NASA SP-125 Sample Calc 4-4 throat tubes (bending moment term M_A excluded). A published worked example: code verification",
+  "citation": {
+    "key": "nasa-sp-125",
+    "authors": "Huzel, D. K.; Huang, D. H.",
+    "title": "Design of Liquid Propellant Rocket Engines, second edition",
+    "year": 1971,
+    "publisher": "NASA SP-125",
+    "url": "https://ntrs.nasa.gov/citations/19710019929",
+    "locator": "Sample Calc 4-4, pp. 109-112"
+  },
+  "assumptions": [
+    "wall temperature drop q t / k from the book's q, t and k (its eq. 4-19); radius as printed",
+    "SP-125 rounds the A-1 sum to 52,500 psi (20,000 + 32,500) and later uses 53,700; 52,500 is compared"
+  ],
+  "cases": [
+    {
+      "name": "A-1",
+      "coolant_psia": 1500,
+      "gas_psia": 562,
+      "radius_in": 0.427,
+      "thickness_in": 0.02,
+      "E_psi": 28000000.0,
+      "alpha_per_F": 8e-06,
+      "nu": 0.35,
+      "q_btu_in2_s": 3.0,
+      "k_btu_in_s_F": 0.000319,
+      "book_stress_psi": 52500
+    },
+    {
+      "name": "A-2",
+      "coolant_psia": 1200,
+      "gas_psia": 443,
+      "radius_in": 0.0925,
+      "thickness_in": 0.008,
+      "E_psi": 24000000.0,
+      "alpha_per_F": 8.2e-06,
+      "nu": 0.35,
+      "q_btu_in2_s": 19.1,
+      "k_btu_in_s_F": 0.000386,
+      "book_stress_psi": 68750
+    }
+  ],
+  "tolerance": {
+    "rel": 0.005,
+    "why": "the book rounds each term to 3 significant figures"
+  }
+}

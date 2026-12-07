@@ -1,0 +1,83 @@
+{
+  "id": "nasa-sp-125-sample-calc-4-8",
+  "what": "Injector orifice sizing: MadPhy's isentropic CoolProp orifice (rocket_engine.injector.orifice) versus NASA SP-125 Sample Calc 4-8, which uses eq. (4-40) with fixed propellant densities. A published worked example (code verification of eqs. 4-39, 4-42 and hole sizing), plus a model comparison where real-fluid properties differ from the book's densities",
+  "citation": {
+    "key": "nasa-sp-125",
+    "authors": "Huzel, D. K.; Huang, D. H.",
+    "title": "Design of Liquid Propellant Rocket Engines, second edition",
+    "year": 1971,
+    "publisher": "NASA SP-125",
+    "url": "https://ntrs.nasa.gov/citations/19710019929",
+    "locator": "Sample Calc 4-8, pp. 129-131; Tables 3-2, 3-3"
+  },
+  "assumptions": [
+    "A-1 absolute pressures: manifold 1200 psia, chamber 1000 psia ((p_c)ns of Sample Calc 4-4); the book gives only the 200 psi drop, and a liquid result barely depends on the level",
+    "A-1 LOX at 90.17 K; RP-1 modelled by the n-dodecane stand-in at 298.15 K (CoolProp has no RP-1)",
+    "A-2: injector-end pressure 875 psia (Table 3-3); hydrogen at 180 deg R (100 K, the book's value; OCR of the scan reads 1800 R) evaluated at the 935 psia manifold pressure; the book does not say at which pressure its 0.72 lb/ft3 applies",
+    "SP-125 values are as printed (3 significant figures)"
+  ],
+  "cases": [
+    {
+      "name": "A-1 oxidizer",
+      "fluid": "Oxygen",
+      "temperature_k": 90.17,
+      "manifold_psia": 1200,
+      "chamber_psia": 1000,
+      "cd": 0.75,
+      "mass_flow_lb_s": 1941,
+      "book_density_lb_ft3": 71.38,
+      "book_area_in2": 32.4,
+      "book_velocity_ft_s": 121,
+      "holes": 1400,
+      "book_hole_diameter_in": 0.172
+    },
+    {
+      "name": "A-1 fuel",
+      "fluid": "n-Dodecane",
+      "temperature_k": 298.15,
+      "manifold_psia": 1200,
+      "chamber_psia": 1000,
+      "cd": 0.75,
+      "mass_flow_lb_s": 827,
+      "book_density_lb_ft3": 50.45,
+      "book_area_in2": 16.4,
+      "book_velocity_ft_s": 144,
+      "holes": 1400,
+      "book_hole_diameter_in": 0.122
+    },
+    {
+      "name": "A-2 oxidizer",
+      "fluid": "Oxygen",
+      "temperature_k": 90.17,
+      "manifold_psia": 1035,
+      "chamber_psia": 875,
+      "cd": 0.62,
+      "mass_flow_lb_s": 285.2,
+      "book_density_lb_ft3": 71.38,
+      "book_area_in2": 6.43,
+      "book_velocity_ft_s": 89.6
+    },
+    {
+      "name": "A-2 fuel",
+      "fluid": "Hydrogen",
+      "temperature_k": 100.0,
+      "manifold_psia": 935,
+      "chamber_psia": 875,
+      "cd": 0.9,
+      "mass_flow_lb_s": 54.5,
+      "book_density_lb_ft3": 0.72,
+      "book_area_in2": 13.79,
+      "book_velocity_ft_s": 790
+    }
+  ],
+  "book_momentum_ratio_a1": 1.97,
+  "achieved": {
+    "note": "MadPhy (CoolProp states) / SP-125 total orifice area; regression values, re-derive if the model changes. The A-1 fuel gap is the n-dodecane stand-in density (-7 %); the A-2 fuel gap is the book's hydrogen density 0.72 vs CoolProp 0.96 lb/ft3 at 180 R and 935 psia",
+    "area_ratio": {
+      "A-1 oxidizer": 0.9946,
+      "A-1 fuel": 1.0391,
+      "A-2 oxidizer": 0.9967,
+      "A-2 fuel": 0.8889
+    }
+  }
+}

@@ -20,6 +20,7 @@ from madphy.core.verification import (
     margin_check,
 )
 from rocket_engine.cooling import MARCH_FAILED, throat_channel_width
+from rocket_engine.injector import INJECTOR_FAILED
 from rocket_engine.references import (
     ALDO_ARGROW_1994,
     COLEBROOK_1939,
@@ -33,6 +34,8 @@ from rocket_engine.references import (
 __all__ = [
     "CONTOUR_AREA_TOLERANCE",
     "C_STAR_TOLERANCE",
+    "DISCHARGE_COEFFICIENT_RANGE",
+    "INJECTOR_DP_FRACTION",
     "PLUG_TANGENCY_TOLERANCE_DEG",
     "rocket_checks",
 ]
@@ -181,8 +184,8 @@ def _outlet_pressure(design: Design) -> Outcome:
     return Outcome(
         passed=a > b,
         message=(
-            f"coolant outlet {a:.2f} bar vs chamber {b:.2f} bar; injector pressure drop not "
-            "modelled until Phase 5"
+            f"coolant outlet {a:.2f} bar vs chamber {b:.2f} bar (with an injector section, "
+            "fuel_injection_pressure_available also checks the injector pressure drop)"
         ),
         measured=po.quantity,
         limit="> chamber pressure",
@@ -236,6 +239,99 @@ def _correlation_validity(design: Design) -> Outcome:
     )
 
 
+# NASA SP-125 p. 128 ranges: rule-of-thumb injector pressure drop and discharge coefficient.
+INJECTOR_DP_FRACTION = (0.15, 0.20)
+DISCHARGE_COEFFICIENT_RANGE = (0.5, 0.92)
+_SIDES = ("fuel", "oxidizer")
+
+
+def _no_injector(design: Design) -> Outcome | None:
+    if _value(design, "injection_momentum_ratio") is None:
+        entry = design.card.get("injector")
+        reason = entry.reason if isinstance(entry, NotComputed) else "injector not computed"
+        return Outcome(passed=None, message=reason)
+    return None
+
+
+def _injector_computed(design: Design) -> Outcome:
+    entry = design.card.get("injector")
+    if isinstance(entry, NotComputed):
+        return Outcome(
+            passed=False if entry.reason.startswith(INJECTOR_FAILED) else None,
+            message=entry.reason,
+        )
+    return Outcome(passed=True, message="injector sized")
+
+
+def _side_values(design: Design, fmt: str, unit: str) -> dict[str, float]:
+    out = {}
+    for s in _SIDES:
+        v = _value(design, fmt.format(s))
+        assert v is not None
+        out[s] = float(v.quantity.m_as(unit))
+    return out
+
+
+def _dp_fraction(design: Design) -> Outcome:
+    if skip := _no_injector(design):
+        return skip
+    pc = _value(design, "chamber_pressure")
+    assert pc is not None
+    dp = _side_values(design, "{}_injector_pressure_drop", "bar")
+    lo, hi = INJECTOR_DP_FRACTION
+    frac = {s: dp[s] / float(pc.quantity.m_as("bar")) for s in _SIDES}
+    return Outcome(
+        passed=all(lo <= f <= hi for f in frac.values()),
+        message="; ".join(f"{s} dp {dp[s]:.3g} bar = {frac[s]:.1%} of p_c" for s in _SIDES)
+        + f" (SP-125 rule of thumb {lo:.0%}-{hi:.0%})",
+    )
+
+
+def _cd_range(design: Design) -> Outcome:
+    if skip := _no_injector(design):
+        return skip
+    cd = _side_values(design, "{}_discharge_coefficient", "")
+    lo, hi = DISCHARGE_COEFFICIENT_RANGE
+    return Outcome(
+        passed=all(lo <= c <= hi for c in cd.values()),
+        message="; ".join(f"{s} Cd {cd[s]:.3g}" for s in _SIDES)
+        + f" (SP-125 range {lo}-{hi}; measure by water-flow test)",
+    )
+
+
+def _choked(design: Design) -> Outcome:
+    if skip := _no_injector(design):
+        return skip
+    ch = [s for s, v in _side_values(design, "{}_injector_choked", "").items() if v]
+    return Outcome(
+        passed=not ch,
+        message=(
+            f"choked orifice flow on the {' and '.join(ch)} side: mass flow no longer responds "
+            "to chamber pressure"
+            if ch
+            else "neither side choked"
+        ),
+    )
+
+
+def _fuel_pressure_available(design: Design) -> Outcome:
+    if skip := _no_injector(design):
+        return skip
+    m = _value(design, "fuel_pressure_margin")
+    if m is None:
+        return Outcome(passed=None, message="fuel is not regeneratively cooled")
+    bar = float(m.quantity.m_as("bar"))
+    return Outcome(
+        passed=bar >= 0.0,
+        message=(
+            f"coolant outlet minus fuel manifold pressure = {bar:+.2f} bar"
+            + (" (dropped across a calibration orifice)" if bar >= 0 else ": the jacket is short")
+        ),
+        measured=m.quantity,
+        limit=">= 0 bar",
+    )
+
+
 def _contour_area(design: Design) -> Outcome:
     re, ae = design.card.get("exit_radius"), design.card.get("exit_area")
     if not isinstance(re, Value) or not isinstance(ae, Value):
@@ -254,6 +350,7 @@ def _contour_area(design: Design) -> Outcome:
 def rocket_checks() -> CheckRegistry:
     rp = RP_1311_P1.model_copy(update={"locator": "eqs. (6.7), (6.11), (6.13)"})
     moc = ALDO_ARGROW_1994.model_copy(update={"locator": "p. 332"})
+    sp_inj = SP_125.model_copy(update={"locator": "pp. 128-129, eqs. (4-39)-(4-44)"})
     return CheckRegistry(
         [
             bounds_check(
@@ -381,6 +478,46 @@ def rocket_checks() -> CheckRegistry:
                 Severity.WARNING,
                 _correlation_validity,
                 (INCROPERA_2007.model_copy(update={"locator": "eq. 8.60; locator unchecked"}),),
+            ),
+            Check(
+                "rocket_engine.injector_computed",
+                "The injector sizing completes (single-phase orifice flow, supported propellants)",
+                CheckCategory.CONSISTENCY,
+                Severity.ERROR,
+                _injector_computed,
+                (sp_inj,),
+            ),
+            Check(
+                "rocket_engine.injector_pressure_drop_fraction",
+                "Injector pressure drops inside the SP-125 rule of thumb (15-20 % of p_c)",
+                CheckCategory.SANITY,
+                Severity.WARNING,
+                _dp_fraction,
+                (sp_inj,),
+            ),
+            Check(
+                "rocket_engine.injector_discharge_coefficient_range",
+                "Discharge coefficients inside the SP-125 range (0.5-0.92)",
+                CheckCategory.SANITY,
+                Severity.WARNING,
+                _cd_range,
+                (sp_inj,),
+            ),
+            Check(
+                "rocket_engine.injector_choked",
+                "Injector orifices are not choked",
+                CheckCategory.SANITY,
+                Severity.WARNING,
+                _choked,
+                (SP_125.model_copy(update={"locator": "eq. (1-10) p. 5"}),),
+            ),
+            Check(
+                "rocket_engine.fuel_injection_pressure_available",
+                "Coolant leaves the jacket at or above the fuel manifold pressure",
+                CheckCategory.MARGIN,
+                Severity.ERROR,
+                _fuel_pressure_available,
+                (SP_125.model_copy(update={"locator": "eq. (4-44) p. 129; Table 3-3 p. 70"}),),
             ),
             Check(
                 "rocket_engine.c_star_ideal_gas_consistency",

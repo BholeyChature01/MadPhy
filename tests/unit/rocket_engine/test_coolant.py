@@ -36,3 +36,8 @@ def test_rp1_is_a_labelled_stand_in_with_quantified_error() -> None:
 def test_unsupported_coolant_fails_loudly() -> None:
     with pytest.raises(MadPhyError, match="no coolant model"):
         coolant_for("H2(L)")
+
+
+def test_lox_maps_to_coolprop_oxygen_without_stand_in() -> None:
+    lox = coolant_for("O2(L)")
+    assert (lox.fluid, lox.stand_in) == ("Oxygen", None)

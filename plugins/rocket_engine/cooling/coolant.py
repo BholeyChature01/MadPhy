@@ -16,7 +16,7 @@ from typing import Any
 
 from madphy.core.errors import MadPhyError
 
-__all__ = ["Coolant", "CoolantError", "CoolantState", "coolant_for"]
+__all__ = ["CP", "Coolant", "CoolantError", "CoolantState", "coolant_for"]
 
 CP: Any = importlib.import_module("CoolProp.CoolProp")
 
@@ -95,10 +95,12 @@ def _rp1_stand_in_note() -> str:
 def coolant_for(propellant: str) -> Coolant:
     if propellant == "CH4(L)":
         fluid, note = "Methane", None
+    elif propellant == "O2(L)":  # injector oxidizer (Phase 5), never a coolant here
+        fluid, note = "Oxygen", None
     elif propellant == "RP-1":
         fluid, note = "n-Dodecane", _rp1_stand_in_note()
     else:
         raise CoolantError(
-            f"no coolant model for propellant {propellant!r}; supported: CH4(L), RP-1"
+            f"no coolant model for propellant {propellant!r}; supported: CH4(L), RP-1, O2(L)"
         )
     return Coolant(propellant, fluid, note, float(CP.PropsSI("Pcrit", fluid)))

@@ -16,5 +16,7 @@ Every equation, correlation and property in MadPhy carries a citation (CLAUDE.md
 ## Pages
 
 - [fidelity_levels.md](fidelity_levels.md): the meaning of fidelity levels L0–L3.
-
-Physics pages (gas dynamics, thermochemistry, nozzles, ...) start in Phase 1.
+- [gasdynamics.md](gasdynamics.md), [thermochemistry.md](thermochemistry.md): Phase 1.
+- [nozzle_moc.md](nozzle_moc.md), [chamber.md](chamber.md): Phases 2–3.
+- [cooling.md](cooling.md): Phase 4 regenerative cooling.
+- [injector.md](injector.md), [feed.md](feed.md), [structure.md](structure.md): Phase 5.

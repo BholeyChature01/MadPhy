@@ -1,7 +1,8 @@
 """Physical constants as pint quantities, taken from :mod:`scipy.constants`.
 
-No constant is typed in by hand. Each one is read from SciPy, whose values come from CODATA
-(CODATA 2018 for SciPy >= 1.4). Sources are listed in ``CONSTANT_SOURCES`` and in
+No constant is typed in by hand. Each one is read from SciPy, which bundles a CODATA
+adjustment (CODATA 2022 in SciPy 1.18). Both constants below are exact by SI definition, so
+their values do not depend on the CODATA edition. Sources are listed in ``CONSTANT_SOURCES`` and in
 ``docs/data_sources.md``.
 """
 
@@ -23,8 +24,8 @@ CONSTANT_SOURCES: dict[str, str] = {
         "(3rd CGPM 1901; NIST SP 330, 2019 ed.)"
     ),
     "R_universal": (
-        "scipy.constants.R; molar gas constant N_A*k, exact in the 2019 SI "
-        "(CODATA 2018, Tiesinga et al., Rev. Mod. Phys. 93, 025010, 2021)"
+        "scipy.constants.R; molar gas constant N_A*k, exact since the 2019 SI "
+        "redefinition (BIPM SI Brochure, 9th ed., 2019)"
     ),
 }
 

@@ -281,14 +281,20 @@ Never start phase N+1 before phase N's gate passes.
 
 ## 16. Commands (fill in as they exist)
 
+The package and CLI are named `madphy` (ADR-0001). Specs are JSON for now (no YAML dependency).
+
 ```bash
 uv sync
 uv run pytest
 uv run pytest tests/benchmarks
-uv run ruff check . && uv run mypy src
-uv run open-cem design examples/kerolox_5kN_bell/spec.yaml
-uv run open-cem verify runs/<run_dir>
-uv run open-cem export runs/<run_dir> --format step
+uv run ruff check . && uv run ruff format --check . && uv run mypy src
+uv run madphy plugins                                   # list domain plugins and their models
+uv run madphy design <spec.json> --runs-dir runs        # exit 1 if checks fail (run still written)
+uv run madphy verify runs/<run_dir>                     # byte-for-byte reproducibility, exit 3 if not
+# not yet implemented: uv run madphy export runs/<run_dir> --format step   (Phase 3)
+
+# end-to-end smoke test with the toy test plugin (not physics):
+MADPHY_EXTRA_PLUGINS=tests.fixtures.toy_plugin:PLUGIN uv run python -m madphy design tests/fixtures/toy_spec.json --runs-dir runs
 ```
 
 ---

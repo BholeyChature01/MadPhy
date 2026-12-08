@@ -5,17 +5,28 @@ section, at every cooling-march segment.
 
 ## Liner
 
-NASA SP-125 eq. (4-31), p. 109, gives the coaxial-shell inner wall. Its maximum compressive
-stress is at the gas-side surface:
+In a milled-channel wall the ribs tie the liner to the closeout. The liner strip between two
+ribs is therefore a beam with both ends fixed, loaded by the net pressure Δp = p_co − p_g
+(Young & Budynas, *Roark's Formulas for Stress and Strain*, 7th ed., Table 8.1; locator
+unchecked against a copy):
 
-    S_c = (p_co − p_g) R / t + E α q t / (2 (1 − ν) k)
+    M = Δp w² / 12 at the ribs,   σ_b = 6 M / t² = Δp w² / (2 t²)
 
-- With q t / k = T_wg − T_wc (SP-125 eq. 4-19, the same 1D conduction the march solves), the
-  thermal term is E α (T_wg − T_wc) / (2 (1 − ν)).
-- p_co is the march's coolant pressure.
-- p_g is the local static gas pressure, p_c (1 + (γ−1)/2 M²)^(−γ/(γ−1)) (NACA 1135 eq. 44, at
-  the march's Mach).
-- R is the liner mid-surface radius, r + t/2.
+The thermal term of SP-125 eq. (4-31) p. 109 is added:
+
+    S = Δp w² / (2 t²) + E α (T_wg − T_wc) / (2 (1 − ν))
+
+- w is the channel width at each station (`channel_width_profile`), t is `liner_thickness`.
+- q t / k = T_wg − T_wc (SP-125 eq. 4-19, the same 1D conduction the march solves).
+- p_co is the march's coolant pressure. p_g is the local static gas pressure,
+  p_c (1 + (γ−1)/2 M²)^(−γ/(γ−1)) (NACA 1135 eq. 44, at the march's Mach).
+- At the rib root the gas-side fibre is compressed by both terms, so their magnitudes add
+  (conservative).
+- No hoop load is credited to the liner; the closeout carries it (below).
+
+SP-125's coaxial-shell form, S_c = (p_co − p_g) R / t + thermal term, has no ribs. It stays in
+the code as `liner_stress` for the Sample Calc 4-4 benchmark. For the methalox example it reads
+about 300 MPa at the nozzle exit, where rib-span bending is a few MPa.
 
 ## Jacket
 
@@ -26,7 +37,7 @@ p. 109). So σ = p_co R_o / t_o, with:
 
 ## Benchmark
 
-SP-125 Sample Calc 4-4 (pp. 109–112) evaluates the same two terms for tube walls (eq. 4-27,
+SP-125 Sample Calc 4-4 (pp. 109–112) checks the coaxial-shell `liner_stress` code: it evaluates the same two terms for tube walls (eq. 4-27,
 without the bending term M_A):
 
 | Case | MadPhy | SP-125 |
@@ -38,10 +49,10 @@ without the bending term M_A):
 
 | Check | Severity | Rule |
 |---|---|---|
-| `liner_stress_margin` | ERROR | max S_c × safety factor ≤ yield strength |
+| `liner_stress_margin` | ERROR | max S (rib-span + thermal) × safety factor ≤ yield strength |
 | `jacket_stress_margin` | ERROR | max jacket hoop stress × safety factor ≤ yield strength |
 | `structural_allowable_temperature` | ERROR | max liner mean temperature ≤ the temperature the yield strength applies to |
-| `thin_wall_validity` | WARNING | t/R > 0.1 for liner or jacket. This is a screening threshold, not a cited limit. |
+| `thin_wall_validity` | WARNING | jacket t/R > 0.1. This is a screening threshold, not a cited limit. |
 
 ## Material data
 
@@ -51,14 +62,17 @@ CuCrZr. The only cited value found is NASA AIAA-2019-4390 Table 2: vendor L-PBF 
 HIP, solution and aging has a 26 ksi (179 MPa) yield at room temperature, with "a lot of
 scatter". The paper also notes reduced strength at elevated temperature.
 
-The examples use that value, valid to 293 K, so their structure checks fail. That is the
-honest result: no data shows the liner holds at about 900 K.
+The examples use that value, valid to 293 K, so `structural_allowable_temperature` fails:
+no data shows the liner holds at about 950 K. Their closeouts also fail `jacket_stress_margin`
+at the nozzle exit (methalox 292 MPa, kerolox 718 MPa against 179 MPa), where the radius is
+largest and the wall left outside the channels is thin.
 
 ## Limits
 
 - **Elastic only.** In real channel-wall chambers the liner usually yields thermally, so life
   is set by low-cycle fatigue and creep. Neither is modelled.
-- **Coaxial shell.** Ribs give neither hoop support nor span bending in this model. The liner
-  at the nozzle exit, under a large coolant-to-gas pressure difference, therefore reads high.
+- **Rigid ribs, full closeout hoop.** The ribs are taken as rigid supports and the closeout
+  carries all the hoop load. Both are conservative for the liner and the closeout
+  respectively; rib stresses and the fillet stress concentration are not computed.
 - **Not modelled:** buckling (SP-125 eqs. 4-28, 4-29 need tangent moduli) and SP-125's tube
   bending term (4-30 is for adjacent tubes).

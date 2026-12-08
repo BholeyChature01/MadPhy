@@ -31,11 +31,11 @@
     },
     "wall_thickness": "3 mm",
     "cooling": {
-      "material": "cucrzr_lpbf_aged",
-      "channel_count": 60,
+      "material": "grcop42_lpbf",
+      "channel_count": 80,
       "channel_height": "1.0 mm",
       "rib_width": "1.0 mm",
-      "liner_thickness": "1.0 mm",
+      "liner_thickness": "0.8 mm",
       "channel_roughness": "10 um",
       "throat_curvature_ratio": 1.5,
       "coolant_inlet_pressure": "60 bar",
@@ -43,10 +43,7 @@
       "coolant_wall_temperature_limit": "1000 K",
       "structure": {
         "elastic_modulus": "120 GPa",
-        "thermal_expansion": "17e-6 1/K",
         "poisson_ratio": 0.33,
-        "yield_strength": "179 MPa",
-        "yield_strength_temperature": "293 K",
         "safety_factor": 1.0
       }
     }
@@ -67,8 +64,8 @@
   },
   "assembly": {
     "coolant_manifold": {
-      "height": "3 mm",
-      "length": "8 mm",
+      "height": "6 mm",
+      "length": "18 mm",
       "port_diameter": "4 mm"
     },
     "injector": {

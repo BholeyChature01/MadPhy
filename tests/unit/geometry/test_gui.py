@@ -106,10 +106,12 @@ def test_failing_design_builds_only_with_the_box_ticked(
     win: GeometryWindow, tmp_path: Path
 ) -> None:
     from madphy.core.run import run_design
+    from tests.fixtures.failing_bell import failing_bell_spec
 
     win.runs_dir = tmp_path
-    win.load_from(BELL)  # fails structural_allowable_temperature (room-temperature yield)
-    win._show_design(run_design(BELL, tmp_path))
+    spec = failing_bell_spec(tmp_path)  # fails structural_allowable_temperature
+    win.load_from(spec)
+    win._show_design(run_design(spec, tmp_path))
     win._mode()
     assert "FAILED" in win.result.cget("text") and "Build even if" in win.result.cget("text")
     assert str(win.build_button.cget("state")) == "disabled"

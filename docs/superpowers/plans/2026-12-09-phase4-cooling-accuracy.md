@@ -99,7 +99,9 @@ def test_one_station_reproduces_constant_march():
     assert r.hot_wall_temperature.max() == pytest.approx(SNAPSHOT_TWG_MAX, rel=1e-12)
     assert r.outlet_pressure == pytest.approx(SNAPSHOT_P_OUT, rel=1e-12)
 
+
 def test_two_equal_stations_equal_one_station(): ...  # all arrays equal to 1e-12
+
 
 def test_bifurcation_steps_count_at_station_x():
     st = (ChannelStation(-0.05, 50, h, rib, tw), ChannelStation(0.0, 100, h, rib, tw))
@@ -107,11 +109,14 @@ def test_bifurcation_steps_count_at_station_x():
     assert set(r.channel_count[r.x < 0.0]) == {50}
     assert set(r.channel_count[r.x > 0.0]) == {100}
 
+
 def test_linear_height_between_stations(): ...  # midpoint segment height == mean of the two
+
 
 def test_table_not_covering_wall_holds_end_values_and_counts():
     r = march(_inputs(stations=(ChannelStation(-0.01, ...), ChannelStation(0.01, ...))))
     assert r.stations_held == int(np.sum((r.x < -0.01) | (r.x > 0.01)))
+
 
 def test_energy_balance_with_stations():
     assert r.heat_load == pytest.approx(r.coolant_enthalpy_rise, rel=1e-6)
@@ -179,9 +184,10 @@ Expected: all pass, with no change to existing cooling test values.
 - [ ] **Step 1: Write the failing tests**
 
 ```python
-def test_spec_rejects_both_sources(): ...       # ValueError "either ... or stations"
+def test_spec_rejects_both_sources(): ...  # ValueError "either ... or stations"
 def test_spec_rejects_unsorted_stations(): ...  # "strictly increasing x"
-def test_spec_rejects_single_station(): ...     # ">= 2 stations"
+def test_spec_rejects_single_station(): ...  # ">= 2 stations"
+
 
 def test_equal_stations_give_same_card_as_constant(tmp_path):
     # kerolox example; stations at the chamber start and the exit with the example's values
@@ -189,12 +195,15 @@ def test_equal_stations_give_same_card_as_constant(tmp_path):
     for key in ("max_hot_wall_temperature", "coolant_pressure_drop", "liner_stress_margin"):
         assert value(a, key) == pytest.approx(value(b, key), rel=1e-12)
 
+
 def test_narrow_throat_station_changes_throat_scalar_and_profile(): ...
 def test_channel_width_positive_fails_off_throat():
     # rib so wide at x = +40 mm that the width is <= 0 there only
     assert check("channel_width_positive").status is FAIL and "x = 40" in check.message
 
+
 def test_structure_uses_per_segment_liner_thickness(): ...  # thicker liner downstream lowers stress there
+
 
 def test_geometry_refuses_varying_stations():
     with pytest.raises(GeometryError, match="varying cooling stations"):
@@ -250,9 +259,12 @@ def test_hydrogen_coolant_supercritical_state():
     assert s.temperature == pytest.approx(40.0, abs=1e-6) and s.density > 0
     assert c.saturation_temperature(5.0e6) is None  # above p_crit ~1.3 MPa
 
+
 def test_hydrogen_subcritical_inlet_reports_saturation():
     assert coolant_for("H2(L)").saturation_temperature(1.0e6) == pytest.approx(
-        CP.PropsSI("T", "P", 1.0e6, "Q", 0, fluid), rel=1e-9)
+        CP.PropsSI("T", "P", 1.0e6, "Q", 0, fluid), rel=1e-9
+    )
+
 
 def test_unknown_coolant_lists_h2(): ...  # error message names H2(L)
 ```

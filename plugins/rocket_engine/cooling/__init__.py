@@ -18,7 +18,7 @@ from madphy.core.design import Design
 from madphy.core.provenance import Fidelity, ModelFunction, Source, SourceKind, Value, model
 from madphy.core.units import Q_, Quantity
 from rocket_engine.cooling.coolant import CoolantError, coolant_for
-from rocket_engine.cooling.march import CoolingInputs, CoolingResult, march
+from rocket_engine.cooling.march import ChannelStation, CoolingInputs, CoolingResult, march
 from rocket_engine.references import (
     BARTZ_1957,
     COLEBROOK_1939,
@@ -123,10 +123,15 @@ def _inputs(q: dict[str, Any]) -> CoolingInputs:
         viscosity=m("chamber_viscosity", "Pa*s"),
         cp=m("chamber_cp_frozen", "J/(kg*K)"),
         prandtl=m("chamber_prandtl_frozen", ""),
-        channel_count=round(m("channel_count", "")),
-        channel_height=m("channel_height"),
-        rib_width=m("rib_width"),
-        liner_thickness=m("liner_thickness"),
+        stations=(
+            ChannelStation(
+                0.0,
+                round(m("channel_count", "")),
+                m("channel_height"),
+                m("rib_width"),
+                m("liner_thickness"),
+            ),
+        ),
         roughness=m("channel_roughness"),
         curvature_ratio=m("throat_curvature_ratio", ""),
         mass_flow=m("fuel_mass_flow", "kg/s"),

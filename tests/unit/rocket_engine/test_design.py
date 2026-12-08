@@ -85,12 +85,8 @@ def _design(spec: RocketEngineSpec) -> Any:
     return d, {k: v.quantity for k, v in d.card.items() if hasattr(v, "quantity")}
 
 
-# Liner passes on rib-span bending; the 0.4 mm kerolox closeout (2 - 1 - 0.6 mm) cannot hold the
-# chamber hoop force p_g r + p_co h, and the cited yield is room-temperature only.
-STRUCTURE_FAILS = [
-    "jacket_stress_margin",
-    "structural_allowable_temperature",
-]
+# Liner and closeout pass; the cited yield is room-temperature only.
+STRUCTURE_FAILS = ["structural_allowable_temperature"]
 
 
 def test_example_design_card_is_consistent() -> None:

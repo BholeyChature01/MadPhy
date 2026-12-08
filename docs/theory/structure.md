@@ -68,7 +68,7 @@ without the bending term M_A):
 | Check | Severity | Rule |
 |---|---|---|
 | `liner_stress_margin` | ERROR | max S (rib-span + thermal) × safety factor ≤ yield strength |
-| `jacket_stress_margin` | ERROR | max closeout hoop stress (p_g r + p_co h)/t_o × safety factor ≤ yield strength |
+| `jacket_stress_margin` | ERROR | max closeout hoop stress (p_g r + p_co h)/t_o × safety factor ≤ yield strength; on failure, reports the wall thickness that would pass |
 | `structural_allowable_temperature` | ERROR | max liner mean temperature ≤ the temperature the yield strength applies to |
 | `thin_wall_validity` | WARNING | jacket t/R > 0.1. This is a screening threshold, not a cited limit. |
 
@@ -81,9 +81,12 @@ HIP, solution and aging has a 26 ksi (179 MPa) yield at room temperature, with "
 scatter". The paper also notes reduced strength at elevated temperature.
 
 The examples use that value, valid to 293 K, so `structural_allowable_temperature` fails:
-no data shows the liner holds at about 950 K. The kerolox closeout also fails
-`jacket_stress_margin`: 242 MPa at x = −41.5 mm in the chamber against 179 MPa, because only
-2 − 1 − 0.6 = 0.4 mm of wall is left outside its channels. The methalox closeout (1 mm) passes.
+no data shows the liner holds at about 950 K. Both closeouts pass. Kerolox had a 2 mm wall,
+which left only 2 − 1 − 0.6 = 0.4 mm outside the channels: 242 MPa at x = −41.5 mm against
+179 MPa. Its wall is now 3 mm (1.4 mm closeout).
+
+When `jacket_stress_margin` fails, its message gives the closeout and `wall_thickness` that just
+pass: σ ∝ 1/t_o with t_o constant, so t_o,needed = t_o · σ_max · SF / σ_y.
 
 The Gradl et al. 2022 review (NASA, J. Mater. Eng. Perform.) was read from a local copy. It
 cites the C-18150 tensile paper (Zeng et al. 2021, its ref. 63) but gives no

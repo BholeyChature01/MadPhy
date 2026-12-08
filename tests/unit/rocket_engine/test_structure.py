@@ -127,6 +127,26 @@ def test_each_structure_check_trips(change: dict[str, Any], check: str) -> None:
     assert _status(_design(**change))[check] == CheckStatus.FAIL
 
 
+def test_failing_closeout_reports_the_thickness_that_just_passes() -> None:
+    d = _design(yield_strength="50 MPa")
+    (r,) = [
+        r
+        for r in run_checks(d, PLUGIN.checks()).results
+        if r.check_id.endswith("jacket_stress_margin")
+    ]
+    need = float(r.message.split("wall_thickness >= ")[1].split(" mm")[0])
+    c = d.card
+    lh = c["liner_thickness"].quantity.m_as("mm") + c["channel_height"].quantity.m_as("mm")
+    data = json.loads((EXAMPLES / "methalox_5kN_bell" / "spec.json").read_text(encoding="utf-8"))
+    data["nozzle"]["cooling"]["structure"] = {**STRUCTURE, "yield_strength": "50 MPa"}
+    for wall, ok in ((need + 0.01, CheckStatus.PASS), (lh + 0.98 * (need - lh), CheckStatus.FAIL)):
+        data["nozzle"]["wall_thickness"] = f"{wall} mm"
+        assert (
+            _status(PLUGIN.design(RocketEngineSpec.model_validate(data)))["jacket_stress_margin"]
+            == ok
+        )
+
+
 def test_safety_factor_scales_the_applied_stress() -> None:
     d = _design()
     peak = float(d.card["liner_stress_profile"].quantity.m_as("MPa").max())

@@ -59,6 +59,7 @@ class GeometryWindow:
         self.run_dir: Path | None = None
         self.spec_path: Path | None = None  # set when a domain spec (not a benchmark) is open
         self.design_run: Path | None = None  # last design run of that spec
+        self.design_passed = False
         root.title("MadPhy")
 
         self.name = tk.StringVar(value="benchmark-section")
@@ -69,6 +70,7 @@ class GeometryWindow:
         self.stations = tk.StringVar(value="24")
         self.budget = tk.StringVar(value="")
         self.fallback = tk.BooleanVar(value=True)
+        self.allow_failed = tk.BooleanVar(value=False)
 
         f = ttk.Frame(root, padding=10)
         f.grid(sticky="nsew")
@@ -132,6 +134,13 @@ class GeometryWindow:
                 variable=self.fallback,
             ),
         )
+        self.allow_failed_box = ttk.Checkbutton(
+            f,
+            text="Build even if the design checks fail (marked CHECKS-FAILED, not for manufacture)",
+            variable=self.allow_failed,
+            command=self._mode,
+        )
+        row("", self.allow_failed_box)
         self.prediction = ttk.Label(f, text="")
         self.prediction.grid(row=r, column=0, columnspan=3, sticky="w", pady=4)
         r += 1
@@ -233,7 +242,10 @@ class GeometryWindow:
         for w in (self.save_button, self.name_entry, *self.cases.winfo_children()):
             w.configure({"state": bench})
         self.design_button.config(state="normal" if spec else "disabled")
-        can_build = not spec or self.design_run is not None
+        self.allow_failed_box.configure(state="normal" if spec else "disabled")
+        can_build = not spec or (
+            self.design_run is not None and (self.design_passed or self.allow_failed.get())
+        )
         self.build_button.config(
             text="Build geometry" if spec else "Build", state="normal" if can_build else "disabled"
         )
@@ -336,7 +348,13 @@ class GeometryWindow:
                 return
             self._start(
                 "Building geometry...",
-                lambda log: build_run_geometry(run, settings[0], log=log, cancel=self.cancel_event),
+                lambda log: build_run_geometry(
+                    run,
+                    settings[0],
+                    log=log,
+                    cancel=self.cancel_event,
+                    allow_failed_checks=self.allow_failed.get(),
+                ),
             )
             return
         project: list[BenchmarkProject] = []
@@ -377,7 +395,8 @@ class GeometryWindow:
         self.open_button.config(state="normal")
         rep = res.verification
         builder = get_plugin(res.design.plugin).geometry_builder
-        self.design_run = res.run_dir if rep.passed and builder is not None else None
+        self.design_run = res.run_dir if builder is not None else None
+        self.design_passed = rep.passed
         lines = [
             f"Design run: {res.run_dir}",
             f"Checks: {'PASSED' if rep.passed else 'FAILED'} ({len(rep.results)} run)",
@@ -388,13 +407,22 @@ class GeometryWindow:
             lines.append(f"Domain {res.design.plugin!r} has no geometry builder.")
         elif rep.passed:
             lines.append("Press Build geometry to make the solid.")
+        else:
+            lines.append(
+                "To look at the shape anyway, tick 'Build even if the design checks fail' "
+                "and press Build geometry."
+            )
         self.result.config(text="\n".join(lines), foreground="black" if rep.passed else "red")
 
     def _show(self, res: BuildResult) -> None:
         s = res.summary
         self.run_dir = res.run_dir
         self.open_button.config(state="normal")
-        lines = [f"Output: {res.run_dir}"]
+        stamped = (res.run_dir / "NOT_FOR_MANUFACTURE.txt").exists()
+        lines = [
+            *(["CHECKS FAILED - NOT FOR MANUFACTURE (look only)"] if stamped else []),
+            f"Output: {res.run_dir}",
+        ]
         if s.get("backend_used"):
             lines.append(f"Built with {s['backend_used']}")
         if s.get("fallback"):
@@ -419,7 +447,8 @@ class GeometryWindow:
             lines.append(f"STL: {s['stl']}")
         if s.get("step"):
             lines.append(f"STEP: {s['step']}")
-        self.result.config(text="\n".join(lines), foreground="black" if res.ok else "red")
+        good = res.ok and not stamped
+        self.result.config(text="\n".join(lines), foreground="black" if good else "red")
 
     def _append(self, line: str) -> None:
         self.log.config(state="normal")

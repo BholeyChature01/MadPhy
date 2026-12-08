@@ -100,3 +100,22 @@ def test_domain_spec_routes_to_design_then_build(win: GeometryWindow, tmp_path: 
     win.load_from(EXAMPLE)
     assert win.spec_path is None and str(win.design_button.cget("state")) == "disabled"
     assert str(win.name_entry.cget("state")) == "normal"
+
+
+def test_failing_design_builds_only_with_the_box_ticked(
+    win: GeometryWindow, tmp_path: Path
+) -> None:
+    from madphy.core.run import run_design
+
+    win.runs_dir = tmp_path
+    win.load_from(BELL)  # fails structural_allowable_temperature (room-temperature yield)
+    win._show_design(run_design(BELL, tmp_path))
+    win._mode()
+    assert "FAILED" in win.result.cget("text") and "Build even if" in win.result.cget("text")
+    assert str(win.build_button.cget("state")) == "disabled"
+    win.allow_failed.set(True)
+    win._mode()
+    assert str(win.build_button.cget("state")) == "normal"
+    win.allow_failed.set(False)
+    win._mode()
+    assert str(win.build_button.cget("state")) == "disabled"

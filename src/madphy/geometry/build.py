@@ -289,11 +289,15 @@ def build_run_geometry(
     *,
     log: Log = print,
     cancel: threading.Event | None = None,
+    allow_failed_checks: bool = False,
 ) -> BuildResult:
     """Build the solids of a design run into ``<run_dir>/geometry/<stamp>/``.
 
     The design is re-run from the run's spec and must reproduce its stored card and pass its
-    checks; the plugin's ``geometry_builder`` turns it into parts.
+    checks; the plugin's ``geometry_builder`` turns it into parts. With
+    ``allow_failed_checks`` a failing design is built anyway, to look at, and stamped: the
+    folder ends in ``-CHECKS-FAILED``, the label starts with "CHECKS FAILED", and
+    ``NOT_FOR_MANUFACTURE.txt`` lists the failed checks.
 
     Raises:
         RunError: the run does not reproduce.
@@ -301,17 +305,29 @@ def build_run_geometry(
     """
     rd = Path(run_dir)
     design, report = load_run_design(rd)
-    if not report.passed:
-        failed = ", ".join(r.check_id for r in report.failures())
+    failures = report.failures()
+    failed = ", ".join(r.check_id for r in failures)
+    if failures and not allow_failed_checks:
         raise GeometryError(f"design checks failed ({failed}); geometry not built")
     builder = get_plugin(design.plugin).geometry_builder
     if builder is None:
         raise GeometryError(f"plugin {design.plugin!r} has no geometry builder")
     parts: list[RevolvedPart] = builder(design)
+    stamp = f"CHECKS FAILED ({failed}), NOT FOR MANUFACTURE; " if failures else ""
     label = (
-        f"{design.plugin} geometry from design run {rd.name} ({design.tier_claim.value}); "
-        "not structurally checked"
+        f"{stamp}{design.plugin} geometry from design run {rd.name} "
+        f"({design.tier_claim.value}); not structurally checked"
     )
-    out = rd / "geometry" / f"{datetime.now():%Y%m%d-%H%M%S}"
+    out = rd / "geometry" / f"{datetime.now():%Y%m%d-%H%M%S}{'-CHECKS-FAILED' if failures else ''}"
+    if failures:
+        log(f"WARNING: {stamp}building anyway, on request")
     log(f"parts: {', '.join(p.name for p in parts)}")
-    return build_parts(parts, settings, out, label=label, log=log, cancel=cancel)
+    result = build_parts(parts, settings, out, label=label, log=log, cancel=cancel)
+    if failures:
+        (out / "NOT_FOR_MANUFACTURE.txt").write_text(
+            "This geometry comes from a design that FAILED its checks. Look only; do not "
+            "manufacture or test it.\n\n"
+            + "".join(f"{r.check_id}: {r.message}\n" for r in failures),
+            encoding="utf-8",
+        )
+    return result

@@ -1,0 +1,24 @@
+{
+  "id": "rp1104-fig2-untruncated-length",
+  "kind": "minimum_length_bell",
+  "citation": {
+    "key": "nasa-rp-1104",
+    "authors": "Tuttle, J. L.; Blount, D. H.",
+    "title": "Perfect Bell Nozzle Parametric and Optimization Curves",
+    "year": 1983,
+    "publisher": "NASA RP-1104",
+    "locator": "p. 1 (corner expansion), Table 1 (R = 0.0), Fig. 2 p. 8 (L/D_t vs A_D)",
+    "url": "https://ntrs.nasa.gov/citations/19830016278"
+  },
+  "gamma": 1.2,
+  "axisymmetric": true,
+  "points": [
+    {"area_ratio": 10, "length_over_throat_diameter": 6.62},
+    {"area_ratio": 20, "length_over_throat_diameter": 10.65},
+    {"area_ratio": 30, "length_over_throat_diameter": 13.77},
+    {"area_ratio": 40, "length_over_throat_diameter": 16.45},
+    {"area_ratio": 50, "length_over_throat_diameter": 19.05}
+  ],
+  "rel_tol": 0.035,
+  "note": "Untruncated perfect bells with a corner expansion at the throat are minimum-length nozzles. Values are the tops of the epsilon = A_D curves of Fig. 2, read from a 330-dpi rendering of the scan (no text layer) against the plot grid (1.25 L/D_t per cell; resolution about +/-0.1 L/D_t). Curves above A_D = 50 are not used: scan distortion and gridline breaks make their tops ambiguous. Achieved: MadPhy is 0.7-3.2 % longer (largest at A_D = 10), converged in characteristics to 0.02 %. rel_tol is the achieved error rounded up, set after the comparison (CLAUDE.md §9 stores the tolerance achieved); the residual is plausibly RP-1104's M = 1.005 uniform starting line (Table 1, FM) but that is not verified."
+}

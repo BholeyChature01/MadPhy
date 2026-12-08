@@ -44,14 +44,14 @@ class BenchmarkCase(BaseModel):
     note: str = ""
 
 
-_SUBSYSTEMS = ("cooling", "injector", "structure", "feed")
+_SUBSYSTEMS = ("cooling", "injector", "structure", "feed", "nozzle_moc")
 
 
 def load_cases(root: Path = CASES_DIR) -> list[tuple[Path, BenchmarkCase]]:
     """All case files under ``root/<nozzle_type>/*.json``, validated, sorted by path.
 
-    ``cooling/``, ``injector/``, ``structure/`` and ``feed/`` hold subsystem cases with their
-    own formats and tests.
+    ``cooling/``, ``injector/``, ``structure/``, ``feed/`` and ``nozzle_moc/`` hold cases with
+    their own formats and tests.
     """
     out = []
     for path in sorted(p for p in root.glob("*/*.json") if p.parent.name not in _SUBSYSTEMS):

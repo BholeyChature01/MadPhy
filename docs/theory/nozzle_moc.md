@@ -96,8 +96,14 @@ sec. 2, eqs. (4)–(8), Figs. 2–3; NASA SP-8120 pp. 20–21, Fig. 9.
   - γ 1.402: wrong up to M_e 2.4 (29°).
   The streamline check `plug_wall_is_streamline` (ERROR, 0.5°) fails those designs. Rocket
   plugs (ε ≥ 4 at γ 1.2 means M_e ≥ 2.62) are clear of the limit.
-- **No published benchmark yet.** Elhirtsi & Zebbiche's tables could not be reproduced: their
-  y* normalization is undefined, and Table 3 repeats Table 2. See
+- **Published benchmark, planar (2026-12-09).** The Mueller, Sule & Hall (1971) M 2 planar plug,
+  Table II:
+  - the ideal planar plug matches the expansion surface within 0.001 in (0.13 % of the throat
+    gap);
+  - nothing is fitted: the scale comes from the stated throat gap, and the throat sits where
+    the contour reaches the predicted throat-point height.
+- **Axisymmetric plug: no published case yet.** Elhirtsi & Zebbiche's tables could not be
+  reproduced: their y* normalization is undefined, and Table 3 repeats Table 2. See
   `plugins/rocket_engine/benchmarks/annular_aerospike/README.md`.
 - **Angelino's approximation:** a planned cross-check, waiting for a readable source.
 - **Altitude-compensation performance curve:** `not_computed` until a cited public model is

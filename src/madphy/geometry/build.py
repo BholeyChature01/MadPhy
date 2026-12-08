@@ -240,18 +240,23 @@ def build_geometry(
 MIN_VOXELS_PER_FEATURE = 4
 
 
-def _parts_mesh_summary(stl: Path, solids: Solids) -> dict[str, Any]:
+def _parts_mesh_summary(stl: Path, solids: Solids, voxel_mm: float) -> dict[str, Any]:
     rep = check_stl_full(stl)
     clean: dict[str, Any] = rep["degenerates_dropped"] or rep["raw"]
     ref = solids.reference_volume()
     expected = solids.components()
+    # Shells enclosing less than one voxel are meshing leftovers (PicoGK leaves 12-triangle,
+    # zero-volume slivers in thin channels), not bodies or cavities: a real sealed cavity or
+    # loose piece encloses far more than one voxel.
+    slivers = sum(abs(v) < voxel_mm**3 for v in clean["component_volumes"])
     return {
         "watertight": clean["watertight"],
         "watertight_raw": rep["raw"]["watertight"],
         "zero_area_triangles_dropped": rep["raw"]["degenerate_triangles"],
         "components": clean["components"],
+        "slivers_ignored": slivers,
         "components_expected": expected,
-        "components_ok": clean["components"] == expected,
+        "components_ok": clean["components"] - slivers == expected,
         "genus": clean["genus"],
         "triangles": clean["n_triangles"],
         "volume_mm3": clean["volume"],
@@ -294,7 +299,7 @@ def build_parts(
         settings,
         run_dir,
         parts_job(solids, stl_tolerance_mm=tol),
-        lambda stl: _parts_mesh_summary(stl, solids),
+        lambda stl: _parts_mesh_summary(stl, solids, magnitude_in(settings.voxel_size, "mm")),
         label=label,
         log=log,
         cancel=cancel,

@@ -4,7 +4,9 @@ Every coordinate comes from a value on the card (spec input or computed), so eac
 traces back through provenance. Units: mm, x along the axis, x = 0 at the throat (bell) or at
 the plug throat point B (aerospike).
 
-Bell: one wall, revolved. Inner profile = chamber cylinder (r_c, L_cyl), straight convergent
+Bell with an ``assembly`` section: the whole featured engine (``layout.Layout.solids``).
+
+Bell without: one wall, revolved. Inner profile = chamber cylinder (r_c, L_cyl), straight convergent
 cone to the throat (r_t), then the MOC divergent contour; sharp corners, open at both ends.
 Outer profile r_out = r_in + t / cos(slope), i.e. normal thickness t on straight segments (the
 slope is averaged at the two corners, so the thickness there is approximate).
@@ -21,13 +23,23 @@ import numpy as np
 
 from madphy.core.design import Design
 from madphy.core.provenance import Value
-from madphy.geometry.parts import RevolvedPart
-from rocket_engine.geometry.layout import PROFILE_STEP_MM, _densify, _f, _mm, bell_wall
+from madphy.geometry.parts import RevolvedPart, Solids
+from rocket_engine.geometry.layout import (
+    PROFILE_STEP_MM,
+    _densify,
+    _f,
+    _mm,
+    bell_wall,
+    has_assembly,
+    layout,
+)
 
 __all__ = ["PROFILE_STEP_MM", "engine_parts"]
 
 
-def _bell(d: Design) -> list[RevolvedPart]:
+def _bell(d: Design) -> list[RevolvedPart] | Solids:
+    if has_assembly(d):
+        return layout(d).solids
     x, r, sec = bell_wall(d)
     return [RevolvedPart("thrust_chamber", x, r, r + _f(d, "wall_thickness") * sec)]
 
@@ -46,7 +58,7 @@ def _aerospike(d: Design) -> list[RevolvedPart]:
     return [plug, cowl]
 
 
-def engine_parts(design: Design) -> list[RevolvedPart]:
+def engine_parts(design: Design) -> list[RevolvedPart] | Solids:
     """The engine's solids for ``madphy.geometry.build.build_parts`` (the plugin's builder)."""
     nozzle = design.spec.nozzle  # type: ignore[attr-defined]
     builders = {"bell": _bell, "annular_aerospike": _aerospike}

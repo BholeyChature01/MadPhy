@@ -129,3 +129,29 @@ def test_picogk_build_warns_when_a_feature_spans_few_voxels(
     settings = _project().geometry.model_copy(update={"kernel": "picogk"})
     build_parts(Solids([part], [pin]), settings, tmp_path / "g", label="t", log=lines.append)
     assert any("pin diameter" in ln and "3.0 PicoGK voxels" in ln for ln in lines), lines
+
+
+@pytest.mark.parametrize(("side", "ok"), [(0.01, True), (0.5, False)])
+def test_sub_voxel_slivers_do_not_count_as_components(
+    side: float, ok: bool, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # unit cube plus a far-away cube of the given side; 0.1 mm voxels -> 1e-3 mm^3 threshold
+    extra = np.asarray(CUBE_V) * side + 5.0
+    verts = np.vstack([CUBE_V, extra])
+    faces = np.vstack([CUBE_F, np.asarray(CUBE_F) + len(CUBE_V)])
+
+    def run(backend: Kernel, *a: Any, **k: Any) -> BackendRun:
+        out = a[3]
+        out.mkdir(parents=True, exist_ok=True)
+        write_stl(out / "part.stl", verts, faces)
+        return BackendRun(
+            backend, True, None, out / "part.stl", None, {"ok": True}, 1.0, False, False, 1.0
+        )
+
+    monkeypatch.setattr(build_mod, "_run_backend", run)
+    r = (1.0 / np.pi) ** 0.5
+    part = RevolvedPart("c", np.array([0.0, 1.0]), np.zeros(2), np.array([r, r]))
+    res = build_parts([part], _project().geometry, tmp_path / "g", label="t", log=lambda _: None)
+    mc = res.summary["mesh_check"]
+    assert mc["components"] == 2 and mc["slivers_ignored"] == (1 if ok else 0)
+    assert res.ok is ok and mc["components_ok"] is ok

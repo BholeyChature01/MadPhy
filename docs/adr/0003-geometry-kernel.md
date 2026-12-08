@@ -161,3 +161,42 @@ Consequences:
 
 3MF export, PicoGK on Linux, OpenVDB/libfive/Python SDF libraries, lattices, full-engine
 scale, and GPU use.
+
+## Addendum (2026-12-08): featured engines on both kernels (Phase 6)
+
+The user chooses the kernel at build time, and both must build the complete featured engine
+(PicoGK for a larger machine later). Measured on this laptop (14 GB budget) with the kerolox
+example plus a Phase 6 `assembly` section: wall, 90 cooling channels, 2 coolant rings in
+bosses, injector body with 12 O-F-O elements, fuel groove, oxidizer dome, ports, flange with
+8 bolt holes; 55 cut tools, one printed body.
+
+| Kernel | Result | Time | Peak memory | Volume vs reference |
+|---|---|---|---|---|
+| CadQuery, cuts in batches of 10 | valid B-rep, STEP + STL, watertight, 1 component, genus 138 | 295 s | 4.3 GB | +0.31 % |
+| PicoGK, 0.2 mm voxels | watertight, 1 component | 197 s | 5.0 GB | +0.63 % |
+
+Findings:
+
+1. **CadQuery: one cut with all 90 channel tools passes 14 GB within 10 s.** Ten at a time
+   stays at 1.5 GB (213 s for the channels alone); thirty at a time took 292 s.
+   `cadquery_backend.CUT_BATCH = 10` is a resource setting.
+2. **Loft stations by chord tolerance.** Wall, ring and channel profiles use the fewest wall
+   points whose chords stay within 0.01 mm of the 0.25 mm wall polyline, plus every feature
+   edge, shared by all three (1784 -> 45 wall points, 111 -> 41 channel stations). An earlier
+   station picker matched the cone corners by exact float equality, missed them, and made
+   the channel floor cut straight across the convergent cone. A test now checks that the floor
+   follows the wall at liner depth.
+3. **PicoGK at 0.2 mm is coarse for 0.4 mm channels** (2 voxels; the build log warns). An
+   earlier build left 8 zero-volume, 12-triangle shells in the throat channels. The mesh check
+   now ignores shells that enclose less than one voxel; a sealed cavity or loose piece
+   encloses far more and still fails the build.
+4. **PicoGK crashed once** (native access violation, exit 0xC0000005) while voxelizing the
+   injector body, at 3.3 GB. A rerun of the same job succeeded, so 1 of 3 full-engine runs
+   failed. Not explained. With fallback on, the build falls back to CadQuery.
+5. **The PicoGK memory prediction (1.0 GB) underestimates parts mode** (5.0 GB measured).
+   The watchdog still kills at the budget.
+6. **The reference volume does not correct hole and cut overlaps** (holes opening into the
+   groove, dome and rings are subtracted twice), so both kernels read slightly above it.
+
+Not run: PicoGK at 0.1 mm on the full engine (about 4x the surface voxels of 0.2 mm, so
+roughly 20 GB, past this laptop's budget).

@@ -122,27 +122,41 @@ class Chamber(BaseModel):
 
 
 class Structure(BaseModel):
-    """Liner and jacket stress inputs (Phase 5). All user-supplied: MadPhy has no cited
-    temperature-dependent allowables for the wall material yet, so the report labels them so.
+    """Liner and jacket stress inputs (Phase 5).
+
+    Yield strength and thermal expansion come from the cooling material's sourced table
+    (``madphy.materials``) at each segment's temperature, unless given here as overrides. The
+    modulus, Poisson's ratio and safety factor are user-supplied: no cited source for them yet.
     """
 
     model_config = _FROZEN
 
     elastic_modulus: Pressure = Field(description="Young's modulus at the wall temperature")
-    thermal_expansion: ThermalExpansion = Field(description="Linear thermal expansion coefficient")
     poisson_ratio: float = Field(gt=0.0, lt=0.5, description="Poisson's ratio")
-    yield_strength: Pressure = Field(description="Allowable (yield) stress at temperature")
-    yield_strength_temperature: Temperature = Field(
-        description="Highest wall temperature the yield strength applies to"
-    )
     safety_factor: float = Field(ge=1.0, description="Applied stress multiplier, >= 1")
+    thermal_expansion: ThermalExpansion | None = Field(
+        default=None,
+        description="Override: one linear expansion coefficient (default: material table)",
+    )
+    yield_strength: Pressure | None = Field(
+        default=None, description="Override: one yield stress (default: material table at T)"
+    )
+    yield_strength_temperature: Temperature | None = Field(
+        default=None, description="Highest wall temperature the override yield applies to"
+    )
 
     @field_validator(
         "elastic_modulus", "thermal_expansion", "yield_strength", "yield_strength_temperature"
     )
     @classmethod
-    def _positive(cls, v: Quantity) -> Quantity:
-        return _positive(v)
+    def _positive(cls, v: Quantity | None) -> Quantity | None:
+        return None if v is None else _positive(v)
+
+    @model_validator(mode="after")
+    def _yield_pair(self) -> Structure:
+        if (self.yield_strength is None) != (self.yield_strength_temperature is None):
+            raise ValueError("give yield_strength and yield_strength_temperature together")
+        return self
 
 
 class Cooling(BaseModel):

@@ -44,14 +44,17 @@ class PropertyTable:
     values: tuple[float, ...]
 
     def at(self, temperature: Quantity) -> Quantity:
-        t = float(temperature.m_as("K"))
+        """Scalar or array temperature in; the same shape out."""
+        t = np.asarray(temperature.m_as("K"), dtype=float)
         lo, hi = self.temperature_k[0], self.temperature_k[-1]
-        if not lo <= t <= hi:
+        if t.size and not (lo <= t.min() and t.max() <= hi):
+            bad = t.min() if t.min() < lo else t.max()
             raise MaterialError(
-                f"{self.material} {self.name}: temperature {t:.1f} K is outside the sourced "
+                f"{self.material} {self.name}: temperature {bad:.1f} K is outside the sourced "
                 f"range {lo:.1f}-{hi:.1f} K ({self.citation.short()})"
             )
-        return Q_(float(np.interp(t, self.temperature_k, self.values)), self.unit)
+        v = np.interp(t, self.temperature_k, self.values)
+        return Q_(float(v) if v.ndim == 0 else v, self.unit)
 
 
 @dataclass(frozen=True)

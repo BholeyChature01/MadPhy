@@ -20,20 +20,40 @@ p_g r + p_co h. All of it is given to the closeout:
 The coolant pressure is internal to the wall; SP-125's coaxial outer shell (p_co R_o / t_o,
 p. 109) assumes a liner free to move inward, which bonded ribs prevent.
 
+Allowables: the yield strength comes from the wall material's sourced table at each
+segment's own temperature: the liner at its mean temperature (T_wg + T_wc) / 2, the closeout at
+the coolant-side wall temperature (hotter than the closeout itself, so conservative). SP-125
+Sample Calc 4-4 (p. 111) takes F_ty at the coolant-side wall temperature (1000 R against
+T_wg = 1188 R); the liner mean used here is hotter, so more conservative. The thermal term uses
+the mean expansion coefficient over the liner, alpha = (eps(T_wg) - eps(T_wc)) / (T_wg - T_wc)
+from the table's thermal strain eps(T), so E alpha (T_wg - T_wc) equals E (eps(T_wg) - eps(T_wc))
+exactly. A spec may override yield (with the temperature it applies up to) and alpha.
+
 Elastic only. Not modelled: liner-closeout thermal mismatch, low-cycle fatigue, creep,
-buckling, rib stresses, stress concentration at the rib fillet. Material values and the
-allowable are user-supplied spec inputs.
+buckling, rib stresses, stress concentration at the rib fillet. The modulus, Poisson's ratio
+and safety factor are user-supplied spec inputs.
 """
 
 from __future__ import annotations
 
+import inspect
+from functools import cache
 from typing import Any
 
 import numpy as np
 
 from madphy.core.design import Design
-from madphy.core.provenance import Fidelity, Source, SourceKind, Value, model
+from madphy.core.provenance import (
+    Fidelity,
+    ModelFunction,
+    Source,
+    SourceKind,
+    Value,
+    get_model_info,
+    model,
+)
 from madphy.core.units import Q_, Quantity
+from madphy.materials import MaterialError, load_material
 from rocket_engine.references import ROARK_2002, SP_125
 from rocket_engine.spec import BellNozzle, RocketEngineSpec
 
@@ -44,6 +64,7 @@ __all__ = [
     "liner_mid_radius",
     "liner_rib_span_stress",
     "liner_stress",
+    "material_model",
 ]
 
 _ELASTIC = "linear elastic; no fatigue, creep or buckling"
@@ -221,29 +242,98 @@ def liner_mid_radius(cooling_wall_radius: Quantity, liner_thickness: Quantity) -
 
 MODELS = (liner_mid_radius, liner_stress, liner_rib_span_stress, jacket_hoop_stress)
 
+_HOT, _COLD = "hot_wall_temperature_profile", "coolant_wall_temperature_profile"
+_TABLE = "sourced material table, linear interpolation between points; no extrapolation"
+_KINDS = {  # kind -> (table property, inputs, output, assumption)
+    "liner_yield_strength": (
+        "yield_strength",
+        (_HOT, _COLD),
+        "[pressure]",
+        "liner yield at the liner mean temperature (T_wg + T_wc) / 2; SP-125 Sample Calc 4-4 "
+        "takes F_ty at the cooler coolant-side wall temperature",
+    ),
+    "closeout_yield_strength": (
+        "yield_strength",
+        (_COLD,),
+        "[pressure]",
+        "closeout yield at the coolant-side wall temperature (hotter than the closeout)",
+    ),
+    "thermal_expansion": (
+        "thermal_strain",
+        (_HOT, _COLD),
+        "1 / [temperature]",
+        "mean coefficient over the liner (eps(T_wg) - eps(T_wc)) / (T_wg - T_wc); the table "
+        "segment slope where the drop is under 1 K",
+    ),
+}
+
+
+def _compute(kind: str, table: Any, t: dict[str, Quantity]) -> Quantity:
+    if kind == "closeout_yield_strength":
+        return table.at(t[_COLD])  # type: ignore[no-any-return]
+    th, tc = t[_HOT].m_as("K"), t[_COLD].m_as("K")
+    if kind == "liner_yield_strength":
+        return table.at(Q_(0.5 * (th + tc), "K"))  # type: ignore[no-any-return]
+    eh = table.at(Q_(th, "K")).m_as("")
+    ec = table.at(Q_(tc, "K")).m_as("")
+    dt = th - tc
+    small = np.abs(dt) < 1.0
+    tk, ev = np.asarray(table.temperature_k), np.asarray(table.values) * Q_(1, table.unit).m_as("")
+    seg = np.clip(np.searchsorted(tk, 0.5 * (th + tc), side="right") - 1, 0, len(tk) - 2)
+    slope = (ev[seg + 1] - ev[seg]) / (tk[seg + 1] - tk[seg])
+    return Q_(np.where(small, slope, (eh - ec) / np.where(small, 1.0, dt)), "1/K")
+
+
+@cache
+def material_model(material: str, kind: str) -> ModelFunction[...]:
+    """A cited model reading ``kind`` from the material's table (raises MaterialError)."""
+    prop, inputs, output, assumption = _KINDS[kind]
+    table = load_material(material).table(prop)
+
+    def fn(**t: Quantity) -> Quantity:
+        return _compute(kind, table, t)
+
+    fn.__qualname__ = fn.__name__ = f"{material}_{kind}"
+    fn.__doc__ = f"{kind} from the {material} table ({table.citation.short()})."
+    fn.__signature__ = inspect.Signature(  # type: ignore[attr-defined]
+        [inspect.Parameter(n, inspect.Parameter.KEYWORD_ONLY) for n in inputs]
+    )
+    return model(
+        source=Source(
+            kind=SourceKind.EQUATION, name=f"{material}_{prop}_table", citations=(table.citation,)
+        ),
+        fidelity=Fidelity.L0,
+        inputs={n: "[temperature]" for n in inputs},
+        output=output,
+        assumptions=(_TABLE, f"{material} {prop}: {table.condition}", assumption),
+    )(fn)
+
+
 _INPUT_KEYS = (
     "elastic_modulus",
-    "thermal_expansion",
     "poisson_ratio",
+    "safety_factor",
+    "thermal_expansion",
     "yield_strength",
     "yield_strength_temperature",
-    "safety_factor",
 )
 
 
 def design_structure(d: Design, spec: RocketEngineSpec) -> None:
-    """Put the stress inputs and profiles on the card (cooled bell with ``structure``)."""
+    """Put the stress inputs, allowables and profiles on the card (cooled bell + ``structure``)."""
     nz = spec.nozzle
-    st = nz.cooling.structure if isinstance(nz, BellNozzle) and nz.cooling else None
-    if st is None:
+    cooling = nz.cooling if isinstance(nz, BellNozzle) else None
+    st = cooling.structure if cooling else None
+    if cooling is None or st is None:
         d.not_computed("structure", "no cooling.structure section in the spec (Phase 5)")
         return
     g = d.graph
     for key in _INPUT_KEYS:
         raw = getattr(st, key)
-        d.put(key, g.spec_input(key, raw if hasattr(raw, "units") else Q_(raw, "")))
+        if raw is not None:
+            d.put(key, g.spec_input(key, raw if hasattr(raw, "units") else Q_(raw, "")))
     card = d.card
-    if not isinstance(card.get("hot_wall_temperature_profile"), Value):
+    if not isinstance(card.get(_HOT), Value):
         d.not_computed("structure", "needs the cooling march profiles; cooling not computed")
         return
 
@@ -258,21 +348,35 @@ def design_structure(d: Design, spec: RocketEngineSpec) -> None:
     if t_o.m <= 0:
         d.not_computed("structure", "no jacket left outside the channels (see channels_fit_wall)")
         return
+    table_keys = {
+        "thermal_expansion_profile": "thermal_expansion" if st.thermal_expansion is None else "",
+        "liner_yield_strength_profile": "liner_yield_strength" if st.yield_strength is None else "",
+        "closeout_yield_strength_profile": (
+            "closeout_yield_strength" if st.yield_strength is None else ""
+        ),
+    }
+    try:
+        for key, kind in table_keys.items():
+            if kind:
+                fn = material_model(cooling.material, kind)
+                args: dict[str, Any] = {n: v(n) for n in get_model_info(fn).inputs}
+                d.put(key, g.evaluate(fn, **args))
+    except MaterialError as exc:
+        d.not_computed("structure", f"wall material data: {exc}")
+        return
+    alpha = "thermal_expansion" if st.thermal_expansion is not None else "thermal_expansion_profile"
     liner_keys = (
         "coolant_pressure_profile",
         "gas_static_pressure_profile",
         "channel_width_profile",
         "liner_thickness",
-        "hot_wall_temperature_profile",
-        "coolant_wall_temperature_profile",
+        _HOT,
+        _COLD,
         "elastic_modulus",
-        "thermal_expansion",
         "poisson_ratio",
     )
-    d.put(
-        "liner_stress_profile",
-        g.evaluate(liner_rib_span_stress, **{k: v(k) for k in liner_keys}),  # type: ignore[arg-type]
-    )
+    liner_args: dict[str, Any] = {k: v(k) for k in liner_keys} | {"thermal_expansion": v(alpha)}
+    d.put("liner_stress_profile", g.evaluate(liner_rib_span_stress, **liner_args))
     jacket_keys = (
         "coolant_pressure_profile",
         "gas_static_pressure_profile",
@@ -285,10 +389,24 @@ def design_structure(d: Design, spec: RocketEngineSpec) -> None:
         "jacket_hoop_stress_profile",
         g.evaluate(jacket_hoop_stress, **{k: v(k) for k in jacket_keys}),  # type: ignore[arg-type]
     )
+    sourced = [
+        name
+        for name, given in (
+            ("yield strength", st.yield_strength),
+            ("thermal expansion", st.thermal_expansion),
+        )
+        if given is None
+    ]
     d.assumptions += [
-        "structure: elastic modulus, thermal expansion, Poisson's ratio, yield strength (and "
-        "the temperature it applies up to) and the safety factor are user-supplied; MadPhy has "
-        "no cited temperature-dependent allowables for the wall material yet",
+        "structure: elastic modulus, Poisson's ratio and the safety factor are user-supplied "
+        "(no cited source yet)"
+        + (
+            f"; {' and '.join(sourced)} from the {cooling.material!r} table at temperature"
+            if sourced
+            else ""
+        )
+        + ("; yield strength and its temperature are user overrides" if st.yield_strength else "")
+        + ("; thermal expansion is a user override" if st.thermal_expansion else ""),
         f"structure: {_ELASTIC}; liner = rib-span bending (fixed-fixed beam) plus the SP-125 "
         "thermal term; closeout carries the whole hoop force p_g r + p_co h of a section "
         "through a channel; liner-closeout thermal mismatch not computed",

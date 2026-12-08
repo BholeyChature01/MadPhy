@@ -21,6 +21,7 @@ from madphy.core.verification import (
     margin_check,
 )
 from madphy.manufacturing import Features, load_rules, manufacturing_checks
+from madphy.materials import MaterialError, load_material
 from rocket_engine.cooling import MARCH_FAILED, throat_channel_width
 from rocket_engine.geometry.layout import has_assembly, layout
 from rocket_engine.injector import INJECTOR_FAILED
@@ -35,6 +36,7 @@ from rocket_engine.references import (
     SP_125,
     VENTERS_2019,
 )
+from rocket_engine.spec import BellNozzle, Structure
 
 __all__ = [
     "AM_RULES",
@@ -397,61 +399,121 @@ def _no_structure(design: Design) -> Outcome | None:
     return None
 
 
-def _stress_margin(profile: str, what: str) -> Callable[[Design], Outcome]:
+def _structure_spec(design: Design) -> tuple[str, Structure] | None:
+    nz = getattr(design.spec, "nozzle", None)
+    c = nz.cooling if isinstance(nz, BellNozzle) else None
+    return (c.material, c.structure) if c is not None and c.structure is not None else None
+
+
+def _stress_margin(
+    profile: str, what: str, yield_profile: str, temperature: Callable[[Design], np.ndarray]
+) -> Callable[[Design], Outcome]:
+    """Worst sigma x SF / yield(T) over the segments, yield at each segment's own temperature."""
+
     def fn(design: Design) -> Outcome:
         if skip := _no_structure(design):
             return skip
-        vals = {k: _value(design, k) for k in (profile, "yield_strength", "safety_factor")}
-        assert all(v is not None for v in vals.values())
-        s = np.abs(vals[profile].quantity.m_as("MPa"))  # type: ignore[union-attr]
-        sf = float(vals["safety_factor"].quantity.m_as(""))  # type: ignore[union-attr]
-        sy = float(vals["yield_strength"].quantity.m_as("MPa"))  # type: ignore[union-attr]
-        i = int(np.argmax(s))
+        sv, sfv = _value(design, profile), _value(design, "safety_factor")
+        assert sv is not None and sfv is not None
+        s = np.abs(sv.quantity.m_as("MPa"))
+        sf = float(sfv.quantity.m_as(""))
+        override = _value(design, "yield_strength")
+        yv = override or _value(design, yield_profile)
+        assert yv is not None
+        sy = np.broadcast_to(yv.quantity.m_as("MPa"), s.shape)
+        found = _structure_spec(design)
+        assert found is not None
+        src = "user yield strength" if override else f"{found[0]} yield at"
+        ratio = s * sf / sy
+        i = int(np.argmax(ratio))
         x = _value(design, "cooling_station_x")
         at = f" at x = {x.quantity.m_as('mm')[i]:.1f} mm" if x is not None else ""
-        peak = float(s[i])
+        t = float(temperature(design)[i])
+        worst = float(ratio[i])
         hint = ""
-        if profile == "jacket_hoop_stress_profile" and peak * sf > sy:
-            # sigma = force / t_o with t_o constant, so the closeout that just passes scales by it.
-            t, h, w = (
+        if profile == "jacket_hoop_stress_profile" and worst > 1.0:
+            # sigma = force / t_o, T_wc independent of t_o: the passing closeout scales by it.
+            t_l, h, w = (
                 _value(design, k) for k in ("liner_thickness", "channel_height", "wall_thickness")
             )
-            assert t is not None and h is not None and w is not None
-            lh = t.quantity.m_as("mm") + h.quantity.m_as("mm")
-            need = (w.quantity.m_as("mm") - lh) * peak * sf / sy
+            assert t_l is not None and h is not None and w is not None
+            lh = t_l.quantity.m_as("mm") + h.quantity.m_as("mm")
+            need = (w.quantity.m_as("mm") - lh) * worst
             hint = f"; needs a closeout >= {need:.2f} mm (wall_thickness >= {lh + need:.2f} mm)"
         return Outcome(
-            passed=peak * sf <= sy,
+            passed=worst <= 1.0,
             message=(
-                f"max {what} {peak:.1f} MPa{at} x safety factor {sf:g} = {peak * sf:.1f} MPa vs "
-                f"user yield strength {sy:.1f} MPa{hint}"
+                f"worst {what}{at}: {s[i]:.1f} MPa x safety factor {sf:g} = {s[i] * sf:.1f} MPa "
+                f"vs {src} {t:.0f} K: {sy[i]:.1f} MPa (ratio {worst:.3f}){hint}"
             ),
-            measured=Q_(peak * sf, "MPa"),
-            limit=f"<= {sy:.1f} MPa",
+            measured=Q_(worst, ""),
+            limit="<= 1 (stress x safety factor / yield at the segment temperature)",
         )
 
     return fn
 
 
-def _allowable_temperature(design: Design) -> Outcome:
-    if skip := _no_structure(design):
-        return skip
-    twg, twc, lim = (
+def _wall_temperatures(design: Design) -> tuple[np.ndarray, np.ndarray] | None:
+    twg, twc = (
         _value(design, k)
-        for k in (
-            "hot_wall_temperature_profile",
-            "coolant_wall_temperature_profile",
-            "yield_strength_temperature",
-        )
+        for k in ("hot_wall_temperature_profile", "coolant_wall_temperature_profile")
     )
-    assert twg is not None and twc is not None and lim is not None
-    mean = float((0.5 * (twg.quantity.m_as("K") + twc.quantity.m_as("K"))).max())
-    tl = float(lim.quantity.m_as("K"))
+    if twg is None or twc is None:
+        return None
+    return np.asarray(twg.quantity.m_as("K")), np.asarray(twc.quantity.m_as("K"))
+
+
+def _liner_mean_t(design: Design) -> np.ndarray:
+    t = _wall_temperatures(design)
+    assert t is not None
+    return np.asarray(0.5 * (t[0] + t[1]))
+
+
+def _coolant_wall_t(design: Design) -> np.ndarray:
+    t = _wall_temperatures(design)
+    assert t is not None
+    return t[1]
+
+
+def _allowable_temperature(design: Design) -> Outcome:
+    """Every temperature the allowables are read at lies where they are defined."""
+    found = _structure_spec(design)
+    temps = _wall_temperatures(design)
+    if found is None or temps is None:
+        return _no_structure(design) or Outcome(passed=None, message="structure not computed")
+    material, st = found
+    twg, twc = temps
+    mean = 0.5 * (twg + twc)
+    bad: list[str] = []
+    ok: list[str] = []
+    if st.yield_strength_temperature is not None:
+        tl = float(st.yield_strength_temperature.m_as("K"))
+        (bad if mean.max() > tl else ok).append(
+            f"max liner mean temperature {mean.max():.0f} K vs user yield strength given up to "
+            f"{tl:.0f} K"
+        )
+    need = [("yield_strength", "liner mean", mean), ("yield_strength", "coolant-side wall", twc)]
+    if st.yield_strength is not None:
+        need = []
+    if st.thermal_expansion is None:
+        need += [
+            ("thermal_strain", "gas-side wall", twg),
+            ("thermal_strain", "coolant-side wall", twc),
+        ]
+    for prop, where, t in need:
+        try:
+            tab = load_material(material).table(prop)
+        except MaterialError as exc:
+            bad.append(f"{exc}; give the structure override in the spec")
+            continue
+        lo, hi = tab.temperature_k[0], tab.temperature_k[-1]
+        msg = f"{where} {t.min():.0f}-{t.max():.0f} K vs {material} {prop} data {lo:.0f}-{hi:.0f} K"
+        (bad if t.min() < lo or t.max() > hi else ok).append(msg)
     return Outcome(
-        passed=mean <= tl,
-        message=f"max liner mean temperature {mean:.0f} K vs yield strength given up to {tl:.0f} K",
-        measured=Q_(mean, "K"),
-        limit=f"<= {tl:.0f} K",
+        passed=not bad,
+        message="; ".join([f"outside: {m}" for m in bad] + ok),
+        measured=Q_(float(mean.max()), "K"),
+        limit="inside the sourced range (or below the override temperature)",
     )
 
 
@@ -686,23 +748,35 @@ def rocket_checks() -> CheckRegistry:
             ),
             Check(
                 "rocket_engine.liner_stress_margin",
-                "Liner rib-span bending + thermal stress x safety factor within the user's yield",
+                "Liner rib-span bending + thermal stress x safety factor within the yield at "
+                "each segment's liner mean temperature",
                 CheckCategory.MARGIN,
                 Severity.ERROR,
-                _stress_margin("liner_stress_profile", "liner rib-span + thermal stress"),
+                _stress_margin(
+                    "liner_stress_profile",
+                    "liner rib-span + thermal stress",
+                    "liner_yield_strength_profile",
+                    _liner_mean_t,
+                ),
                 (ROARK_2002, SP_125.model_copy(update={"locator": "eq. (4-31) thermal term"})),
             ),
             Check(
                 "rocket_engine.jacket_stress_margin",
-                "Closeout hoop stress x safety factor within the user's yield",
+                "Closeout hoop stress x safety factor within the yield at each segment's "
+                "coolant-side wall temperature",
                 CheckCategory.MARGIN,
                 Severity.ERROR,
-                _stress_margin("jacket_hoop_stress_profile", "jacket hoop stress"),
+                _stress_margin(
+                    "jacket_hoop_stress_profile",
+                    "jacket hoop stress",
+                    "closeout_yield_strength_profile",
+                    _coolant_wall_t,
+                ),
                 (ROARK_2002.model_copy(update={"locator": "Table 13.1 case 1a"}),),
             ),
             Check(
                 "rocket_engine.structural_allowable_temperature",
-                "Liner mean temperature within the range the user's yield strength applies to",
+                "Wall temperatures inside the range of the yield and expansion data used",
                 CheckCategory.MARGIN,
                 Severity.ERROR,
                 _allowable_temperature,

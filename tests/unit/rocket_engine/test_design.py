@@ -129,8 +129,13 @@ def test_example_design_card_is_consistent() -> None:
     # Only the structure checks fail: the example's yield strength is NASA's room-temperature
     # value (no cited allowable at the ~900 K liner temperature), so failing is the honest result.
     assert sorted(r.check_id.split(".")[-1] for r in report.failures()) == STRUCTURE_FAILS
-    # The viscous RP-1 stand-in near the channel inlet is inside Gnielinski's range (min ~3.4e3).
-    assert [r.check_id for r in report.warnings()] == []
+    # The viscous RP-1 stand-in near the channel inlet is inside Gnielinski's range (min ~3.4e3);
+    # the only warnings are the AM rules the rules file does not specify.
+    assert [r.check_id.split(".")[-1] for r in report.warnings()] == [
+        "am_overhang_angle",
+        "am_build_volume",
+        "am_minimum_hole_diameter_for_powder_removal",
+    ]
 
 
 def test_inconsistent_chamber_inputs_fail_the_cylinder_check() -> None:

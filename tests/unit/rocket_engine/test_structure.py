@@ -3,20 +3,32 @@
 from __future__ import annotations
 
 import json
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
 import numpy as np
 import pytest
+from pydantic import ValidationError
 
-from madphy.core.provenance import NotComputed
+from madphy import materials
+from madphy.core.provenance import NotComputed, get_model_info
 from madphy.core.units import Q_
 from madphy.core.verification import CheckStatus, run_checks
+from rocket_engine import structure
 from rocket_engine.plugin import PLUGIN
 from rocket_engine.spec import RocketEngineSpec
-from rocket_engine.structure import jacket_hoop_stress, liner_rib_span_stress, liner_stress
+from rocket_engine.structure import (
+    jacket_hoop_stress,
+    liner_rib_span_stress,
+    liner_stress,
+    material_model,
+)
+from rocket_engine.verify import checks
 
-EXAMPLES = Path(__file__).resolve().parents[3] / "examples"
+ROOT = Path(__file__).resolve().parents[3]
+EXAMPLES = ROOT / "examples"
+GRCOP = ROOT / "src" / "madphy" / "materials" / "grcop42_lpbf.json"
 
 
 def test_liner_stress_reproduces_sp125_sample_calc_4_4() -> None:
@@ -161,3 +173,110 @@ def test_no_structure_section_is_not_computed() -> None:
     d = PLUGIN.design(RocketEngineSpec.model_validate(data))
     assert isinstance(d.card["structure"], NotComputed)
     assert _status(d)["liner_stress_margin"] == CheckStatus.NOT_APPLICABLE
+
+
+# --- yield strength and thermal expansion from the material table (GRCop-42) -----------------
+# Hand values from the table points in src/madphy/materials/grcop42_lpbf.json (all on grid points).
+
+
+def test_table_models_hand_case() -> None:
+    hot = Q_(np.array([400.0, 700.0]) + 273.15, "K")
+    cold = Q_(np.array([200.0, 500.0]) + 273.15, "K")
+    liner = material_model("grcop42_lpbf", "liner_yield_strength")
+    closeout = material_model("grcop42_lpbf", "closeout_yield_strength")
+    alpha = material_model("grcop42_lpbf", "thermal_expansion")
+    kw = {"hot_wall_temperature_profile": hot, "coolant_wall_temperature_profile": cold}
+    # liner at the mean, 300 and 600 degC; closeout at the coolant-side wall, 200 and 500 degC
+    assert liner(**kw).m_as("MPa") == pytest.approx([155.1, 105.3])
+    assert closeout(coolant_wall_temperature_profile=cold).m_as("MPa") == pytest.approx(
+        [166.2, 125.2]
+    )
+    # mean coefficient over the liner: strain difference / temperature difference
+    assert alpha(**kw).m_as("1/K") == pytest.approx(
+        [(0.687 - 0.314) / 100 / 200, (1.256 - 0.868) / 100 / 200]
+    )
+    # no temperature drop: the slope of the table segment (300-350 degC)
+    flat = Q_(np.array([310.0 + 273.15]), "K")
+    a = alpha(hot_wall_temperature_profile=flat, coolant_wall_temperature_profile=flat)
+    assert a.m_as("1/K") == pytest.approx([(0.591 - 0.497) / 100 / 50])
+
+
+def test_table_model_cites_the_figure() -> None:
+    info = get_model_info(material_model("grcop42_lpbf", "liner_yield_strength"))
+    assert any(c.locator and "Fig. 9" in c.locator for c in info.source.citations)
+    info = get_model_info(material_model("grcop42_lpbf", "thermal_expansion"))
+    assert any(c.locator and "Fig. 5" in c.locator for c in info.source.citations)
+
+
+TABLE_STRUCTURE = {"elastic_modulus": "120 GPa", "poisson_ratio": 0.33, "safety_factor": 1.0}
+
+
+def _grcop_design(**change: Any) -> Any:
+    data = json.loads((EXAMPLES / "methalox_5kN_bell" / "spec.json").read_text(encoding="utf-8"))
+    data["nozzle"]["cooling"]["material"] = "grcop42_lpbf"
+    data["nozzle"]["cooling"]["structure"] = {**TABLE_STRUCTURE, **change}
+    return PLUGIN.design(RocketEngineSpec.model_validate(data))
+
+
+def _result(d: Any, check: str) -> Any:
+    (r,) = [r for r in run_checks(d, PLUGIN.checks()).results if r.check_id.endswith(check)]
+    return r
+
+
+def test_design_takes_yield_and_expansion_from_the_table() -> None:
+    d = _grcop_design()
+    c = d.card
+    twg = c["hot_wall_temperature_profile"].quantity.m_as("degC")
+    twc = c["coolant_wall_temperature_profile"].quantity.m_as("degC")
+    pts = np.array(json.loads(GRCOP.read_text(encoding="utf-8"))["yield_strength"]["points"])
+    assert c["liner_yield_strength_profile"].quantity.m_as("MPa") == pytest.approx(
+        np.interp(0.5 * (twg + twc), pts[:, 0], pts[:, 1])
+    )
+    assert c["closeout_yield_strength_profile"].quantity.m_as("MPa") == pytest.approx(
+        np.interp(twc, pts[:, 0], pts[:, 1])
+    )
+    assert "yield_strength" not in c and "thermal_expansion" not in c
+    assert c["thermal_expansion_profile"].quantity.shape == twg.shape
+    for check in ("liner_stress_margin", "jacket_stress_margin"):
+        msg = _result(d, check).message
+        assert "grcop42_lpbf" in msg and " K" in msg
+    assert _result(d, "structural_allowable_temperature").status == CheckStatus.PASS
+
+
+def test_override_yield_needs_its_temperature() -> None:
+    data = json.loads((EXAMPLES / "methalox_5kN_bell" / "spec.json").read_text(encoding="utf-8"))
+    data["nozzle"]["cooling"]["structure"] = {**TABLE_STRUCTURE, "yield_strength": "100 MPa"}
+    with pytest.raises(ValidationError, match="together"):
+        RocketEngineSpec.model_validate(data)
+
+
+def test_material_without_yield_data_fails_loudly() -> None:
+    data = json.loads((EXAMPLES / "methalox_5kN_bell" / "spec.json").read_text(encoding="utf-8"))
+    data["nozzle"]["cooling"]["material"] = "cucrzr_lpbf_aged"
+    data["nozzle"]["cooling"]["structure"] = TABLE_STRUCTURE
+    d = PLUGIN.design(RocketEngineSpec.model_validate(data))
+    assert isinstance(d.card["structure"], NotComputed)
+    assert _status(d)["liner_stress_margin"] == CheckStatus.NOT_APPLICABLE
+    r = _result(d, "structural_allowable_temperature")
+    assert r.status == CheckStatus.FAIL and "no sourced yield_strength" in r.message
+
+
+def test_temperature_outside_the_table_fails(monkeypatch: pytest.MonkeyPatch) -> None:
+    real = materials.load_material
+
+    def short(name: str) -> materials.MaterialTable:
+        m = real(name)
+        ys = m.table("yield_strength")
+        cut = replace(ys, temperature_k=ys.temperature_k[:2], values=ys.values[:2])  # to 50 degC
+        return replace(m, properties={**m.properties, "yield_strength": cut})
+
+    material_model.cache_clear()
+    monkeypatch.setattr(structure, "load_material", short)
+    monkeypatch.setattr(checks, "load_material", short)
+    try:
+        d = _grcop_design()
+        assert isinstance(d.card["structure"], NotComputed)
+        r = _result(d, "structural_allowable_temperature")
+        assert r.status == CheckStatus.FAIL and "outside" in r.message
+    finally:
+        material_model.cache_clear()

@@ -78,3 +78,12 @@ def test_energy_balance_with_stations(base: CoolingInputs) -> None:
     st = (ChannelStation(-0.05, 40, 1.5e-3, RIB, TW), ChannelStation(0.0, 80, 0.8e-3, 0.8e-3, TW))
     r = march(_with(base, *st))
     assert r.heat_load == pytest.approx(r.coolant_enthalpy_rise, rel=1e-3)
+
+
+def test_taylor_option_runs_and_counts_out_of_range(base: CoolingInputs) -> None:
+    gn = march(base)
+    ty = march(dataclasses.replace(base, coolant_correlation="taylor"))
+    assert ty.heat_load == pytest.approx(ty.coolant_enthalpy_rise, rel=1e-3)
+    assert not np.allclose(ty.hot_wall_temperature, gn.hot_wall_temperature)
+    # methane at T_w/T_b < 1.1 or x/D > 252 somewhere along a 0.3 m channel of D_h ~1 mm
+    assert 0 < ty.correlation_out_of_range <= len(ty.x)

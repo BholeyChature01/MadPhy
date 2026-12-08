@@ -308,7 +308,10 @@ COOLING_MODELS: dict[str, ModelFunction[...]] = {
         "boiling", "[]", "segments with T_wc >= T_sat (subcritical coolant)", _count("boiling")
     ),
     "cooling_correlation_range_segments": _cooling_model(
-        "db_range", "[]", "segments outside the Gnielinski range", _count("db_out_of_range")
+        "db_range",
+        "[]",
+        "segments outside the Gnielinski range",
+        _count("correlation_out_of_range"),
     ),
     "cooling_laminar_segments": _cooling_model(
         "laminar", "[]", "segments with laminar coolant flow (Re < 2300)", _count("laminar")

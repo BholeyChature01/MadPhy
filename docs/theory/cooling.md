@@ -74,6 +74,19 @@ adiabatic-tip fin (Incropera, Table 3.4; locator not checked).
   kerolox example's channel height went from 0.6 to 0.4 mm (977 K, Δp 27 bar)
   as a result. Methalox (Re ≥ 2.5·10⁴) moved by little: liner mean 947 → 972 K.
 
+**Coolant heat transfer, Taylor (opt-in, hydrogen):** with bulk properties,
+
+    Nu_b = 0.023 Re_b^0.8 Pr_b^0.4 (T_w/T_b)^−(0.57 − 1.59/(x/D))
+
+- Source: Taylor, NASA TM X-52437 (1968), eq. (1), p. 1 (restating TN D-4332). T_w is the
+  coolant-side wall temperature, so h_c is solved together with T_wc; x is the wetted length
+  from the coolant inlet, D the hydraulic diameter.
+- Range (Table I, p. 4): x/D 2–252, T_w/T_b 1.1–27.6, Re_b 7,500–1.38·10⁷. Segments outside it
+  are counted like the Gnielinski range.
+- Stated accuracy: 87 % of points within ±25 % away from the critical region, 40 % near it.
+- Selected with `CoolingInputs.coolant_correlation = "taylor"`. Designs keep Gnielinski until
+  the owner picks the design correlation; the TN D-7207 benchmark reports both.
+
 **Wall conductivity:** k(T) comes from the `cooling.material` table in `src/madphy/materials/`:
 - `grcop42_lpbf`, used by the examples: SLM GRCop-42, Gradl et al. IAC-19 Fig. 12, 25–705 °C;
 - `cucrzr_lpbf_aged`: Zeng et al. 2021 Fig. 1c, 25–800 °C.

@@ -29,6 +29,7 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass
 from functools import lru_cache
+from typing import Literal
 
 import numpy as np
 from numpy.typing import NDArray
@@ -112,6 +113,8 @@ class CoolingInputs:
     coolant: str  # CEA propellant name
     material: str
     step: float = STEP_M
+    # Taylor (NASA TM X-52437) is opt-in, for hydrogen; designs use Gnielinski (owner's choice)
+    coolant_correlation: Literal["gnielinski", "taylor"] = "gnielinski"
 
 
 @dataclass(frozen=True)
@@ -136,7 +139,7 @@ class CoolingResult:
     outlet_temperature: float
     outlet_pressure: float
     boiling: int  # segments with T_wc >= T_sat (subcritical coolant)
-    db_out_of_range: int
+    correlation_out_of_range: int  # segments outside the selected correlation's range
     laminar: int
     conductivity_clamped: int
     stations_held: int  # segments outside the station table's x range (end values held)
@@ -211,13 +214,22 @@ def march(c: CoolingInputs) -> CoolingResult:
     out = {key: np.zeros(n_seg) for key in ("twg", "twc", "q", "tb", "p", "re", "pr", "pg")}
     p, h = c.inlet_pressure, cool.enthalpy(c.inlet_temperature, c.inlet_pressure)
     h_in = h
-    q_total = 0.0
+    q_total = wetted = 0.0
     boiling = db_bad = laminar = clamped = 0
     for i in reversed(range(n_seg)):  # counter-flow: exit -> injector face
         s = cool.state(p, h)
         g = c.mass_flow / (n[i] * width[i] * h_ch[i])  # coolant mass flux per channel
         re = g * dh[i] / s.viscosity
-        hc = k.gnielinski(re, s.prandtl) * s.conductivity / dh[i]
+        x_d = (wetted + 0.5 * ds[i]) / dh[i]  # from the coolant inlet (Taylor's x/D)
+
+        def h_coolant(
+            twc: float, re: float = re, pr: float = s.prandtl, kc: float = s.conductivity,
+            tb: float = s.temperature, x_d: float = x_d, d: float = dh[i],
+        ) -> float:  # fmt: skip
+            if c.coolant_correlation == "taylor":
+                return k.taylor(re, pr, twc / tb, x_d) * kc / d
+            return k.gnielinski(re, pr) * kc / d
+
         mach = _mach((rm[i] / c.throat_radius) ** 2, c.gamma, supersonic=xm[i] > 0.0)
         taw = k.adiabatic_wall_temperature(c.chamber_temperature, mach, c.gamma, recovery)
         s_h = 2.0 * math.pi * rm[i] / n[i]
@@ -243,11 +255,10 @@ def march(c: CoolingInputs) -> CoolingResult:
                 twc = new
             return new
 
-        def residual(
-            twg: float, s_h: float = s_h, hc: float = hc, i: int = i, tb: float = s.temperature
-        ) -> float:
+        def residual(twg: float, s_h: float = s_h, i: int = i, tb: float = s.temperature) -> float:
             q = q_gas(twg) * s_h
             twc = coolant_side_wall(twg, q)
+            hc = h_coolant(twc)
             ml = math.sqrt(2.0 * hc / (kwall(twc) * w_rib[i])) * h_ch[i]
             return float(q - hc * (twc - tb) * (width[i] + 2.0 * k.fin_efficiency(ml) * h_ch[i]))
 
@@ -261,10 +272,13 @@ def march(c: CoolingInputs) -> CoolingResult:
 
         tsat = cool.saturation_temperature(p)
         boiling += int(tsat is not None and twc >= tsat)
-        db_bad += int(
-            not GN_RE_RANGE[0] <= re <= GN_RE_RANGE[1]
-            or not GN_PR_RANGE[0] <= s.prandtl <= GN_PR_RANGE[1]
-        )
+        if c.coolant_correlation == "taylor":
+            db_bad += int(not k.taylor_in_range(re, twc / s.temperature, x_d))
+        else:
+            db_bad += int(
+                not GN_RE_RANGE[0] <= re <= GN_RE_RANGE[1]
+                or not GN_PR_RANGE[0] <= s.prandtl <= GN_PR_RANGE[1]
+            )
         laminar += int(re < k.LAMINAR_LIMIT_RE)
         clamped += int(not (kt[0] <= twc and twg <= kt[-1]))
 
@@ -275,6 +289,7 @@ def march(c: CoolingInputs) -> CoolingResult:
         if p <= 0.0:
             raise ValueError(f"coolant pressure exhausted at x = {xm[i] * 1e3:.1f} mm")
         h += dq / c.mass_flow
+        wetted += ds[i]
 
     return CoolingResult(
         x=xm,
@@ -297,7 +312,7 @@ def march(c: CoolingInputs) -> CoolingResult:
         outlet_temperature=cool.state(p, h).temperature,
         outlet_pressure=p,
         boiling=boiling,
-        db_out_of_range=db_bad,
+        correlation_out_of_range=db_bad,
         laminar=laminar,
         conductivity_clamped=clamped,
         stations_held=held,

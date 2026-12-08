@@ -149,6 +149,31 @@ def test_channel_floor_follows_the_wall_at_liner_depth(kerolox: Any) -> None:
     assert len(ch.x) < 60  # straight runs need only their ends (CadQuery memory)
 
 
+def test_am_checks_on_the_kerolox_layout(kerolox: Any) -> None:
+    lay = layout(kerolox)
+    # the declared passages are exactly the cuts that get built
+    assert lay.features.passages == {c.name for c in lay.solids.cuts}
+    assert _status(kerolox, "am_min_feature").status == CheckStatus.PASS
+    assert _status(kerolox, "am_powder_removal").status == CheckStatus.PASS
+    assert _status(kerolox, "am_overhang_angle").status == CheckStatus.WARN
+
+
+def test_thin_clearance_fails_the_am_minimum_feature() -> None:
+    # s = 4.6 tan 30 = 2.656 mm leaves 0.10 mm between fuel and oxidizer holes: fits, too thin
+    d = _design(impingement_distance="4.6 mm")
+    assert _status(d, "assembly_features_fit").status == CheckStatus.PASS
+    r = _status(d, "am_min_feature")
+    assert r.status == CheckStatus.FAIL and "fuel and oxidizer holes at the face" in r.message
+
+
+def test_layout_not_computed_when_an_upstream_model_fails() -> None:
+    data = _data()
+    data["nozzle"]["cooling"]["channel_height"] = "0.15 mm"  # march fails -> no injector sizing
+    d = PLUGIN.design(RocketEngineSpec.model_validate(data))
+    r = _status(d, "assembly_features_fit")
+    assert r.status == CheckStatus.NOT_APPLICABLE and "not computed" in r.message
+
+
 def test_crowded_injector_fails_the_fit_check() -> None:
     d = _design(impingement_distance="1 mm")  # oxidizer holes overlap the fuel hole
     r = _status(d, "assembly_features_fit")
@@ -161,6 +186,7 @@ def test_no_assembly_section_is_not_computed() -> None:
     d = PLUGIN.design(RocketEngineSpec.model_validate(data))
     assert isinstance(d.card["assembly"], NotComputed)
     assert _status(d, "assembly_features_fit").status == CheckStatus.NOT_APPLICABLE
+    assert _status(d, "am_min_feature").status == CheckStatus.NOT_APPLICABLE
 
 
 @pytest.mark.slow

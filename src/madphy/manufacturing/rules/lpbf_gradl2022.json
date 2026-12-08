@@ -1,0 +1,21 @@
+{
+  "title": "Laser powder-bed fusion (L-PBF), general feature resolution",
+  "process": "L-PBF",
+  "material_basis": "Inconel 718",
+  "min_feature": "0.2 mm",
+  "min_feature_note": "\"the L-PBF process can often build walls, holes, slots, etc. down to 0.2 mm repeatedly, but may result in higher dimensional tolerances (based on Inconel 718)\". Not CuCrZr or GRCop data; a machine- and material-specific value from the printer vendor should replace it.",
+  "citation": {
+    "key": "gradl-2022-am-process-selection",
+    "authors": "Gradl, P. R.; Tinker, D. C.; Park, A.; Mireles, O. R.; Garcia, M.; Wilkerson, R.; Mckinney, C.",
+    "title": "Robust Metal Additive Manufacturing Process Selection and Development for Aerospace Components",
+    "year": 2022,
+    "publisher": "Journal of Materials Engineering and Performance",
+    "locator": "Sec. 4.1.2 (Part Complexity, Feature Resolution, and Build), p. 9 of the PDF",
+    "doi": "10.1007/s11665-022-06850-0"
+  },
+  "not_specified": {
+    "overhang angle": "no cited value in this rules file",
+    "build volume": "no cited value in this rules file",
+    "minimum hole diameter for powder removal": "no cited value in this rules file"
+  }
+}

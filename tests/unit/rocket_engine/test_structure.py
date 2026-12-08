@@ -1,4 +1,4 @@
-"""Liner and jacket stresses (SP-125 eq. 4-31 and hoop stress) and the structure checks."""
+"""Liner and jacket stresses (rib-span bending, SP-125 eq. 4-31, hoop stress) and the checks."""
 
 from __future__ import annotations
 
@@ -14,7 +14,7 @@ from madphy.core.units import Q_
 from madphy.core.verification import CheckStatus, run_checks
 from rocket_engine.plugin import PLUGIN
 from rocket_engine.spec import RocketEngineSpec
-from rocket_engine.structure import jacket_hoop_stress, liner_stress
+from rocket_engine.structure import jacket_hoop_stress, liner_rib_span_stress, liner_stress
 
 EXAMPLES = Path(__file__).resolve().parents[3] / "examples"
 
@@ -48,6 +48,23 @@ def test_jacket_hoop_stress_is_p_r_over_t() -> None:
     assert s.m_as("MPa") == pytest.approx([5.0 * 12.0, 4.0 * 22.0])
 
 
+def test_rib_span_stress_is_fixed_beam_bending_plus_thermal() -> None:
+    # Fixed-fixed strip: M = dp w^2 / 12 at the ribs, sigma = 6 M / t^2 = dp w^2 / (2 t^2).
+    # 4 MPa x (2 mm)^2 / (2 x (1 mm)^2) = 8 MPa; thermal 100 GPa x 1e-5 x 100 K / (2 x 0.75).
+    s = liner_rib_span_stress(
+        coolant_pressure_profile=Q_(np.array([50.0]), "bar"),
+        gas_static_pressure_profile=Q_(np.array([10.0]), "bar"),
+        channel_width_profile=Q_(np.array([2.0]), "mm"),
+        liner_thickness=Q_(1.0, "mm"),
+        hot_wall_temperature_profile=Q_(np.array([600.0]), "K"),
+        coolant_wall_temperature_profile=Q_(np.array([500.0]), "K"),
+        elastic_modulus=Q_(100.0, "GPa"),
+        thermal_expansion=Q_(1e-5, "1/K"),
+        poisson_ratio=Q_(0.25, ""),
+    )
+    assert s.m_as("MPa")[0] == pytest.approx(8.0 + 100e3 * 1e-5 * 100 / 1.5)
+
+
 STRUCTURE = {
     "elastic_modulus": "120 GPa",
     "thermal_expansion": "17e-6 1/K",
@@ -74,6 +91,20 @@ def test_structure_on_the_methalox_example() -> None:
     jacket = d.card["jacket_hoop_stress_profile"].quantity.m_as("MPa")
     assert liner.shape == jacket.shape == d.card["cooling_station_x"].quantity.shape
     assert np.all(liner > 0) and np.all(jacket > 0)
+    assert "liner_radius_profile" not in d.card
+    # the ribs carry the hoop load: rib-span bending is far below the coaxial-shell pR/t term
+    c = d.card
+    shell = (
+        (c["coolant_pressure_profile"].quantity - c["gas_static_pressure_profile"].quantity)
+        * c["cooling_wall_radius"].quantity
+        / c["liner_thickness"].quantity
+    )
+    span = (
+        (c["coolant_pressure_profile"].quantity - c["gas_static_pressure_profile"].quantity)
+        * c["channel_width_profile"].quantity ** 2
+        / (2 * c["liner_thickness"].quantity ** 2)
+    )
+    assert float(span.m_as("MPa").max()) < 0.2 * float(shell.m_as("MPa").max())
     st = _status(d)
     for k in ("liner_stress_margin", "jacket_stress_margin", "structural_allowable_temperature"):
         assert st[k] == CheckStatus.PASS

@@ -63,9 +63,9 @@ def test_peak_heat_flux_is_at_the_throat(methalox: Any) -> None:
 def test_examples_design_with_cooling_and_pass(methalox: Any) -> None:
     assert isinstance(methalox.card["max_hot_wall_temperature"], Value)
     failed = {r.check_id.split(".")[-1] for r in run_checks(methalox, PLUGIN.checks()).failures()}
-    # Cooling passes; only the structure checks fail (room-temperature yield, see the example).
+    # Cooling passes; only structure fails: closeout hoop stress at the exit and the
+    # room-temperature-only yield (see the example).
     assert failed == {
-        "liner_stress_margin",
         "jacket_stress_margin",
         "structural_allowable_temperature",
     }

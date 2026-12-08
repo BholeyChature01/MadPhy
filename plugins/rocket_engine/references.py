@@ -15,6 +15,7 @@ __all__ = [
     "INCROPERA_2007",
     "KAYS_CRAWFORD_1993",
     "NACA_1135",
+    "ROARK_2002",
     "RP_1311_P1",
     "RP_1311_P2",
     "SP_125",
@@ -203,4 +204,15 @@ HUBER_2009 = Citation(
     locator="Table 3 (288.7 K, 101.325 kPa); Conclusions",
     doi="10.1021/ef900216z",
     url="https://tsapps.nist.gov/publication/get_pdf.cfm?pub_id=900238",
+)
+
+# --- Phase 5 structure -------------------------------------------------------------------
+
+ROARK_2002 = Citation(
+    key="roark-2002",
+    authors="Young, W. C.; Budynas, R. G.",
+    title="Roark's Formulas for Stress and Strain, 7th edition",
+    year=2002,
+    publisher="McGraw-Hill",
+    locator="Table 8.1, both ends fixed, uniformly distributed load: M = w l^2 / 12 (unchecked)",
 )

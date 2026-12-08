@@ -28,7 +28,7 @@ from madphy.core.units import magnitude_in
 from madphy.geometry.benchmark import job, load_case, reference_cavity_volume, reference_volume
 from madphy.geometry.kernel_choice import BUDGET_FRACTION, choose_backend
 from madphy.geometry.meshcheck import check_stl_full
-from madphy.geometry.parts import RevolvedPart, parts_job
+from madphy.geometry.parts import RevolvedPart, Solids, parts_job
 from madphy.geometry.picogk_backend import ensure_helper
 from madphy.geometry.project import BenchmarkProject, GeometrySettings, Kernel, save_project
 from madphy.geometry.watchdog import physical_memory_gb, run_watched
@@ -236,28 +236,31 @@ def build_geometry(
     return res
 
 
-def _parts_mesh_summary(stl: Path, parts: list[RevolvedPart]) -> dict[str, Any]:
+def _parts_mesh_summary(stl: Path, solids: Solids) -> dict[str, Any]:
     rep = check_stl_full(stl)
     clean: dict[str, Any] = rep["degenerates_dropped"] or rep["raw"]
-    ref = sum(p.volume() for p in parts)
+    ref = solids.reference_volume()
+    expected = solids.components()
     return {
         "watertight": clean["watertight"],
         "watertight_raw": rep["raw"]["watertight"],
         "zero_area_triangles_dropped": rep["raw"]["degenerate_triangles"],
         "components": clean["components"],
-        "components_expected": len(parts),
-        "components_ok": clean["components"] == len(parts),
+        "components_expected": expected,
+        "components_ok": clean["components"] == expected,
         "genus": clean["genus"],
         "triangles": clean["n_triangles"],
         "volume_mm3": clean["volume"],
         "reference_volume_mm3": ref,
         "volume_error_pct": 100 * (clean["volume"] - ref) / ref,
-        "parts": {p.name: p.volume() for p in parts},
+        "reference_note": solids.reference_note if solids.cuts else "exact",
+        "parts": {p.name: p.volume() for p in solids.parts},
+        "cuts": {c.name: c.volume() for c in solids.cuts},
     }
 
 
 def build_parts(
-    parts: list[RevolvedPart],
+    parts: list[RevolvedPart] | Solids,
     settings: GeometrySettings,
     out_dir: str | Path,
     *,
@@ -265,18 +268,21 @@ def build_parts(
     log: Log = print,
     cancel: threading.Event | None = None,
 ) -> BuildResult:
-    """Build the union of ``parts`` into ``out_dir`` (created; must not exist).
+    """Build the union of ``parts`` (minus the cuts of a ``Solids``) into ``out_dir`` (created;
+    must not exist).
 
-    The mesh check expects one connected component per part, so parts must not touch.
+    The mesh check expects one connected component per part (or ``expected_components``), so
+    plain parts must not touch, and an enclosed cavity shows up as an extra component.
     """
+    solids = parts if isinstance(parts, Solids) else Solids(list(parts))
     run_dir = Path(out_dir)
     run_dir.mkdir(parents=True, exist_ok=False)
     tol = magnitude_in(settings.stl_tolerance, "mm")
     return _build(
         settings,
         run_dir,
-        parts_job(parts, stl_tolerance_mm=tol),
-        lambda stl: _parts_mesh_summary(stl, parts),
+        parts_job(solids, stl_tolerance_mm=tol),
+        lambda stl: _parts_mesh_summary(stl, solids),
         label=label,
         log=log,
         cancel=cancel,
@@ -312,7 +318,8 @@ def build_run_geometry(
     builder = get_plugin(design.plugin).geometry_builder
     if builder is None:
         raise GeometryError(f"plugin {design.plugin!r} has no geometry builder")
-    parts: list[RevolvedPart] = builder(design)
+    built = builder(design)
+    parts = built if isinstance(built, Solids) else Solids(list(built))
     stamp = f"CHECKS FAILED ({failed}), NOT FOR MANUFACTURE; " if failures else ""
     label = (
         f"{stamp}{design.plugin} geometry from design run {rd.name} "
@@ -321,7 +328,10 @@ def build_run_geometry(
     out = rd / "geometry" / f"{datetime.now():%Y%m%d-%H%M%S}{'-CHECKS-FAILED' if failures else ''}"
     if failures:
         log(f"WARNING: {stamp}building anyway, on request")
-    log(f"parts: {', '.join(p.name for p in parts)}")
+    log(
+        f"parts: {', '.join(p.name for p in parts.parts)}"
+        + (f"; cuts: {', '.join(c.name for c in parts.cuts)}" if parts.cuts else "")
+    )
     result = build_parts(parts, settings, out, label=label, log=log, cancel=cancel)
     if failures:
         (out / "NOT_FOR_MANUFACTURE.txt").write_text(

@@ -148,6 +148,12 @@ def _hole(h: Hole) -> cq.Solid:
     return cq.Solid.makeCylinder(h.diameter / 2.0, (end - start).Length, start, end - start)
 
 
+# Tools per boolean cut (a resource setting, not geometry). Kerolox engine, 90 channels on this
+# laptop: all 90 in one cut passed 14 GB within 10 s; batches of 10 took 213 s at 1.5 GB peak,
+# batches of 30 took 292 s (Phase 6, 2026-12-08).
+CUT_BATCH = 10
+
+
 def build_parts(parts: list[RevolvedPart], cuts: list[Any] | None = None) -> cq.Shape:
     """Union of the revolved parts minus the cuts (disjoint parts stay separate solids)."""
     solids = [_revolve(p) for p in parts]
@@ -163,8 +169,8 @@ def build_parts(parts: list[RevolvedPart], cuts: list[Any] | None = None) -> cq.
         else:
             groups[RevolvedPart].append(_revolve(c))
     for tools in groups.values():
-        if tools:
-            body = body.cut(*tools)
+        for k in range(0, len(tools), CUT_BATCH):
+            body = body.cut(*tools[k : k + CUT_BATCH])
     return body  # no clean(): merging faces after these cuts leaves an invalid shape
 
 

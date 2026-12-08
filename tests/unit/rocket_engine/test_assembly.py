@@ -135,6 +135,20 @@ def test_layout_solids_are_one_body_with_every_feature(kerolox: Any) -> None:
     assert ch.count == 90 and ch.rib_width == pytest.approx(1.0)
 
 
+def test_channel_floor_follows_the_wall_at_liner_depth(kerolox: Any) -> None:
+    import numpy as np
+
+    from rocket_engine.geometry.layout import CHORD_TOLERANCE_MM
+
+    lay = layout(kerolox)
+    (ch,) = [c for c in lay.solids.cuts if isinstance(c, ChannelArray)]
+    m = (lay.xw >= ch.x[0]) & (lay.xw <= ch.x[-1])
+    x = lay.xw[m]
+    floor = lay.rw[m] + lay.tl * lay.sec[m]
+    assert np.abs(np.interp(x, ch.x, ch.r_in) - floor).max() <= CHORD_TOLERANCE_MM + 1e-9
+    assert len(ch.x) < 60  # straight runs need only their ends (CadQuery memory)
+
+
 def test_crowded_injector_fails_the_fit_check() -> None:
     d = _design(impingement_distance="1 mm")  # oxidizer holes overlap the fuel hole
     r = _status(d, "assembly_features_fit")
@@ -147,3 +161,27 @@ def test_no_assembly_section_is_not_computed() -> None:
     d = PLUGIN.design(RocketEngineSpec.model_validate(data))
     assert isinstance(d.card["assembly"], NotComputed)
     assert _status(d, "assembly_features_fit").status == CheckStatus.NOT_APPLICABLE
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize(("kernel", "voxel"), [("cadquery", "0.2 mm"), ("picogk", "0.2 mm")])
+def test_kerolox_engine_builds_as_one_watertight_body(
+    kernel: str, voxel: str, kerolox: Any, tmp_path: Path
+) -> None:
+    import shutil
+
+    from madphy.geometry.build import build_parts
+    from madphy.geometry.project import GeometrySettings
+    from rocket_engine.geometry import engine_parts
+
+    if kernel == "cadquery":
+        pytest.importorskip("cadquery")
+    elif shutil.which("dotnet") is None:
+        pytest.skip("needs the .NET 10 SDK")
+    settings = GeometrySettings.model_validate(
+        {"kernel": kernel, "voxel_size": voxel, "fallback_to_cadquery": False}
+    )
+    res = build_parts(engine_parts(kerolox), settings, tmp_path / "engine", label="kerolox")
+    mc = res.summary["mesh_check"]
+    assert res.ok, res.summary["attempts"]
+    assert mc["components"] == 1 and mc["watertight"]

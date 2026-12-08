@@ -50,7 +50,7 @@ from madphy.geometry.parts import ChannelArray, Cut, Hole, RevolvedPart, Solids
 from rocket_engine.spec import RocketEngineSpec
 
 __all__ = [
-    "CHANNEL_STATION_STEP_MM",
+    "CHORD_TOLERANCE_MM",
     "EXTEND_MM",
     "PROFILE_STEP_MM",
     "Layout",
@@ -62,7 +62,9 @@ __all__ = [
 
 # Discretization settings, not physics.
 PROFILE_STEP_MM = 0.25  # wall resampling: keeps the corner-averaged slope to one step
-CHANNEL_STATION_STEP_MM = 2.0  # channel loft stations on the curved bell (chord sag << 0.01 mm)
+# Featured-engine stations: the fewest wall points whose chords stay within this of the 0.25 mm
+# wall polyline (inner and outer); straight runs keep only their ends. Same as the STL tolerance.
+CHORD_TOLERANCE_MM = 0.01
 EXTEND_MM = 1.0  # cut tools reach this far past the surface they open through
 
 FArr = NDArray[np.float64]
@@ -151,7 +153,6 @@ class Layout:
             return round(float(v.quantity.m_as("")))
 
         self.xw, self.rw, self.sec = bell_wall(d)
-        self._lconv = _f(d, "convergent_length")
         xf, xe = float(self.xw[0]), float(self.xw[-1])
         rc = _f(d, "chamber_radius")
         t, tl, h = _f(d, "wall_thickness"), _f(d, "liner_thickness"), _f(d, "channel_height")
@@ -319,28 +320,57 @@ class Layout:
 
     # -- solids --------------------------------------------------------------------------------
 
+    @cached_property
+    def _key_x(self) -> FArr:
+        """Wall points needed to stay within ``CHORD_TOLERANCE_MM``, plus every feature edge
+        (ring ends and mids, boss ramp corners), so wall, rings and channels share stations."""
+        x, keep = self.xw, [0]
+        ys = (self.rw, self.rw + self.t * self.sec)
+        i = 0
+        while i < len(x) - 1:
+            j = i + 2
+            while j < len(x):
+                f = (x[i + 1 : j] - x[i]) / (x[j] - x[i])
+                dev = max(
+                    float(np.abs(y[i + 1 : j] - (y[i] + f * (y[j] - y[i]))).max()) for y in ys
+                )
+                if dev > CHORD_TOLERANCE_MM:
+                    break
+                j += 1
+            i = j - 1
+            keep.append(i)
+        edges = [
+            v
+            for x0, x1 in self.rings.values()
+            for v in (
+                x0 - self.to - self.mh,
+                x0 - self.to,
+                x0,
+                0.5 * (x0 + x1),
+                x1,
+                x1 + self.to,
+                x1 + self.to + self.mh,
+            )
+        ]
+        xs = np.unique(np.concatenate([x[keep], edges]))
+        return np.asarray(xs[(xs >= x[0]) & (xs <= x[-1])], dtype=np.float64)
+
+    def _stations(self, x0: float, x1: float) -> FArr:
+        xs = self._key_x
+        return np.unique(np.concatenate([[x0, x1], xs[(xs > x0) & (xs < x1)]]))
+
     def _ring(self, name: str, x0: float, x1: float) -> RevolvedPart:
-        xs = np.unique(np.concatenate([[x0, x1], self.xw[(self.xw > x0) & (self.xw < x1)]]))
+        xs = self._stations(x0, x1)
         return RevolvedPart(
             name, xs, self._offset(xs, self.tl), self._offset(xs, self.tl + self.h + self.mh)
         )
-
-    def _channel_stations(self, x0: float, x1: float) -> FArr:
-        """Ends, the two wall corners, every wall point inside the rings (so channel floors and
-        ring floors are the same polyline there) and a ``CHANNEL_STATION_STEP_MM`` grid on the
-        bell."""
-        inside = [self.xw[(self.xw >= a) & (self.xw <= b)] for a, b in self.rings.values()]
-        corners = self.xw[np.isin(self.xw, [self.xw[0], -self._lconv, 0.0])]
-        bell = np.arange(0.0, x1, CHANNEL_STATION_STEP_MM)
-        xs = np.unique(np.concatenate([[x0, x1], corners, *inside, bell]))
-        return xs[(xs >= x0) & (xs <= x1)]
 
     @cached_property
     def solids(self) -> Solids:
         if bad := {k: v for k, v in self.clearances.items() if v < 0}:
             raise GeometryError(f"assembly features do not fit: {bad} (see assembly_features_fit)")
-        xw = self.xw
-        wall = RevolvedPart("thrust_chamber", xw, self.rw, self.outer_r(xw))
+        xw = self._key_x
+        wall = RevolvedPart("thrust_chamber", xw, np.interp(xw, self.xw, self.rw), self.outer_r(xw))
         xb, xf, rb = self.xb, self.xf, self.rb
         parts = [
             wall,
@@ -354,7 +384,7 @@ class Layout:
             self._ring("coolant_inlet_ring", i0, i1),
         ]
         xc0, xc1 = 0.5 * (o0 + o1), 0.5 * (i0 + i1)
-        xs = self._channel_stations(xc0, xc1)
+        xs = self._stations(xc0, xc1)
         cuts.append(
             ChannelArray(
                 "cooling_channels",

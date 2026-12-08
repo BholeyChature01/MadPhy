@@ -30,8 +30,8 @@ def test_cadquery_engine_solid(
     data = json.loads((EXAMPLES / example / "spec.json").read_text(encoding="utf-8"))
     if truncation is not None:
         data["nozzle"]["truncation_fraction"] = truncation
-    # Geometry is built only for passing designs; drop the honestly failing structure section.
-    data["nozzle"].get("cooling", {}).pop("structure", None)
+    # The plain wall solid; the featured engine (assembly) is built in test_assembly.py.
+    data.pop("assembly", None)
     spec = tmp_path / "spec.json"
     spec.write_text(json.dumps(data), encoding="utf-8")
     run = run_design(spec, tmp_path / "runs")

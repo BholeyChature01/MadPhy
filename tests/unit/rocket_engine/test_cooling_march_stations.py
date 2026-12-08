@@ -87,3 +87,29 @@ def test_taylor_option_runs_and_counts_out_of_range(base: CoolingInputs) -> None
     assert not np.allclose(ty.hot_wall_temperature, gn.hot_wall_temperature)
     # methane at T_w/T_b < 1.1 or x/D > 252 somewhere along a 0.3 m channel of D_h ~1 mm
     assert 0 < ty.correlation_out_of_range <= len(ty.x)
+
+
+def _hydrogen_steel(base: CoolingInputs, step: float) -> CoolingInputs:
+    """LH2 in thin steel tubes (TN D-7207-like): low wall k, so the solver's lower bracket
+    (T_wg = T_bulk) puts the coolant-side wall below 0 K."""
+    st = (ChannelStation(0.0, N, H, 0.6e-3, 0.3e-3),)
+    return dataclasses.replace(
+        base, stations=st, coolant="H2(L)", material="aisi304", inlet_temperature=28.0,
+        inlet_pressure=5.0e6, mass_flow=0.5, coolant_correlation="taylor", step=step,
+    )  # fmt: skip
+
+
+def test_taylor_hydrogen_thin_steel_wall_runs(base: CoolingInputs) -> None:
+    r = march(_hydrogen_steel(base, 1.0e-3))
+    assert np.all(np.isfinite(r.hot_wall_temperature))
+    assert r.heat_load == pytest.approx(r.coolant_enthalpy_rise, rel=1e-6)
+
+
+def test_taylor_entrance_term_bounded_below_its_x_over_d_range(base: CoolingInputs) -> None:
+    # first segment at x/D << 2: Taylor's (T_w/T_b)^(1.59/(x/D)) would make h_c explode there;
+    # the march holds x/D at 2 (range end), so the wall-to-bulk rise stays like Gnielinski's
+    c = _hydrogen_steel(base, 0.1e-3)
+    ty, gn = march(c), march(dataclasses.replace(c, coolant_correlation="gnielinski"))
+    rise = (ty.coolant_wall_temperature - ty.coolant_temperature)[-1]
+    rise_gn = (gn.coolant_wall_temperature - gn.coolant_temperature)[-1]
+    assert rise > 0.3 * rise_gn

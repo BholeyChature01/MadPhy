@@ -19,10 +19,10 @@ def test_cucrzr_table_interpolates_between_points() -> None:
 
 
 def test_cucrzr_table_is_cited_and_labelled() -> None:
-    m = load_material("cucrzr_lpbf_aged")
-    assert m.citation.url and "20210010991" in m.citation.url
-    assert "read from plot" in m.note
-    assert "heat-treated" in m.condition
+    k = load_material("cucrzr_lpbf_aged").table("conductivity")
+    assert k.citation.url and "20210010991" in k.citation.url
+    assert "read from plot" in k.note
+    assert "heat-treated" in k.condition
 
 
 def test_out_of_range_temperature_raises() -> None:
@@ -38,3 +38,39 @@ def test_unknown_material_lists_known_ones() -> None:
         load_material("unobtainium")
     with pytest.raises(MaterialError):
         load_material("../materials/cucrzr_lpbf_aged")
+
+
+def test_cucrzr_has_no_yield_data() -> None:
+    with pytest.raises(MaterialError, match="no sourced yield_strength"):
+        load_material("cucrzr_lpbf_aged").value("yield_strength", Q_(300.0, "K"))
+
+
+# GRCop-42 values below are the digitized curve values at grid temperatures (see the JSON notes).
+@pytest.mark.parametrize(
+    ("prop", "t_c", "expected", "unit", "locator"),
+    [
+        ("conductivity", 25.0, 276.0, "W/(m*K)", "Fig. 12"),
+        ("conductivity", 600.0, 272.9, "W/(m*K)", "Fig. 12"),
+        ("yield_strength", 20.0, 178.8, "MPa", "Fig. 9"),
+        ("yield_strength", 700.0, 79.7, "MPa", "Fig. 9"),
+        ("thermal_strain", 25.0, 0.0, "percent", "Fig. 5"),
+        ("thermal_strain", 500.0, 0.868, "percent", "Fig. 5"),
+    ],
+)
+def test_grcop42_values_and_sources(
+    prop: str, t_c: float, expected: float, unit: str, locator: str
+) -> None:
+    m = load_material("grcop42_lpbf")
+    assert m.value(prop, Q_(t_c, "degC")).m_as(unit) == pytest.approx(expected, abs=1e-9)
+    c = m.table(prop).citation
+    assert c.locator and locator in c.locator
+    assert c.url and "ntrs.nasa.gov" in c.url
+
+
+def test_grcop42_ranges_follow_each_curve() -> None:
+    m = load_material("grcop42_lpbf")
+    with pytest.raises(MaterialError, match="outside"):
+        m.value("conductivity", Q_(750.0, "degC"))  # Fig. 12 ends at 704.7 degC
+    with pytest.raises(MaterialError, match="outside"):
+        m.value("yield_strength", Q_(850.0, "degC"))  # Fig. 9 ends at 799.5 degC
+    assert m.value("thermal_strain", Q_(950.0, "degC")).m_as("percent") > 1.8

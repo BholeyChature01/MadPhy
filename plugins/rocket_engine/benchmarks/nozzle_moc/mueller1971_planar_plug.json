@@ -1,0 +1,35 @@
+{
+  "id": "mueller-1971-planar-truncated-plug-contour",
+  "what": "Planar plug (aerospike) contour: MadPhy's ideal_plug (planar, simple-wave MOC) at M 2, gamma 1.4 versus the Notre Dame cold-flow plug's tabulated expansion surface",
+  "citation": {
+    "key": "mueller-sule-hall-1971",
+    "authors": "Mueller, T. J.; Sule, W. P.; Hall, C. R., Jr.",
+    "title": "Characteristics of Separated Flow Regions within Altitude Compensating Nozzles",
+    "year": 1971,
+    "publisher": "University of Notre Dame, NASA contract NSR 15-004-029",
+    "locator": "p. 4 (PDF p. 16): throat gap 0.74 in each side, 'designed for an isentropic expansion to Mach 2', 16 % length truncation; Table II, p. 65 (plug coordinates)",
+    "url": "https://ntrs.nasa.gov/citations/19710009515"
+  },
+  "gamma": 1.4,
+  "mach_exit": 2.0,
+  "axisymmetric": false,
+  "throat_gap_in": 0.74,
+  "stated_truncation_fraction": 0.16,
+  "table2": {
+    "source": "Table II, p. 65, read from the page image (the OCR text layer turns some 1s into i)",
+    "x_in": [0.0, 0.07, 0.17, 0.27, 0.37, 0.47, 0.57, 0.67, 0.77, 0.87, 0.97, 1.07, 1.17, 1.27, 1.37, 1.47, 1.57, 1.67, 1.77, 1.87, 1.97, 2.07, 2.17, 2.27, 2.37, 2.47, 2.57, 2.67, 2.77, 2.87, 2.97, 3.07, 3.17, 3.27, 3.37, 3.47, 3.57, 3.67, 3.77, 3.87, 3.97, 4.07, 4.17, 4.27, 4.37],
+    "y_in": [0.0, 0.0166, 0.0384, 0.0602, 0.082, 0.1038, 0.1256, 0.1474, 0.1692, 0.191, 0.2128, 0.2346, 0.2564, 0.2782, 0.3, 0.3218, 0.3436, 0.3654, 0.3872, 0.409, 0.4308, 0.4526, 0.4744, 0.4962, 0.518, 0.5398, 0.5616, 0.5834, 0.6052, 0.627, 0.6488, 0.6706, 0.6924, 0.7135, 0.7262, 0.7288, 0.7213, 0.7036, 0.675, 0.6346, 0.5853, 0.5357, 0.4872, 0.4395, 0.3933]
+  },
+  "assumptions": [
+    "y' is the plug half-thickness from the symmetry plane (the nose is at x' = 0, y' = 0); the planar plug of the ideal designer has its tip on the same plane",
+    "scale: lip half-height H = throat gap x A/A*(M 2) (the ideal plug's sonic line spans the gap)",
+    "alignment with no fitted parameter: the throat is placed where the Table II contour reaches the ideal throat-point height y_B H; only Table II points downstream of it are compared (the shoulder upstream is not part of the isentropic design)",
+    "base pressure not estimated"
+  ],
+  "achieved": {
+    "note": "regression values (n_char 200); throat placed at x' = 3.969 in; dy at x' = 3.97, 4.07, 4.17, 4.27, 4.37 in: 0.0000, +0.0001, -0.0007, -0.0010, -0.0009 in",
+    "max_abs_dy_in": 0.00099,
+    "max_abs_dy_over_throat_gap": 0.0013,
+    "truncation_fraction": 0.161
+  }
+}

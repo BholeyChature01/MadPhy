@@ -1,7 +1,26 @@
 # Annular aerospike (plug) benchmarks (published cases)
 
-Empty for now: the Phase 2 gate stays **open** for the aerospike until a case here is
-`active` and passes. The case format is the same as `../bell/README.md`.
+**Active (planar plug):** `../nozzle_moc/mueller1971_planar_plug.json`, run by
+`tests/benchmarks/test_nozzle_moc_published.py` (direct MOC call, perfect gas γ 1.4).
+
+**Test case:** Mueller, Sule & Hall (1971), the Notre Dame cold-flow planar plug.
+- "Designed for an isentropic expansion to Mach 2" with a 0.74 in throat gap on each side,
+  truncated at 16 % of its length (p. 4).
+- Its contour is in Table II (p. 65).
+
+**Comparison:** MadPhy's planar `ideal_plug` at M 2.
+- Scaled from the stated throat gap.
+- Placed where the tabulated contour reaches the predicted throat-point height, so nothing is
+  fitted.
+
+**Result:**
+- **Contour:** matches the five tabulated points of the expansion surface within 0.001 in (0.13 %
+  of the throat gap).
+- **Base position:** 16.1 % of the ideal length, against the stated 16 %.
+- **Not compared:** the shoulder upstream of the throat (not part of the isentropic design).
+
+**Gate status:** pending the owner's judgement. This case exercises the planar (simple-wave)
+path. The axisymmetric designer and its low-M_e limit (below) have no published case yet.
 
 **Candidates found so far** (not yet transcribed):
 - **Elhirtsi & Zebbiche** (2023), INCAS Bulletin 15(3) 3–18, doi:10.13111/2066-8201.2023.15.3.1
@@ -27,8 +46,9 @@ Empty for now: the Phase 2 gate stays **open** for the aerospike until a case he
   would remove the limit.
 - **NASA NTRS 19730032085:** truncated plug flow field and base pressure, by MOC. Relevant to
   truncation.
-- **NASA NTRS 19710009515:** planar and axisymmetric truncated plug nozzle tests. Relevant to
-  truncation.
+- **NASA NTRS 19710009515:** planar and axisymmetric truncated plug nozzle tests. The planar
+  plug is now the active case above. Its four tables (I-IV) are all for the planar nozzle: the
+  axisymmetric plug's coordinates are not tabulated (NASA TN D-6897 is the next candidate).
 - **Ruf & Hagemann** (2003), NTRS 20030067412: test data plus CFD for a *linear* plug. That is
   a different geometry, so it is a cross-check only.
 - **NASA SP-8120** (1976) p. 21: the throat flow angle equals ν(Me), "about 70°" for area

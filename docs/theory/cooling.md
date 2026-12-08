@@ -55,10 +55,24 @@ s_m = 2π (r + t_w/2) / N the liner mid-arc:
 **Fin efficiency:** η = tanh(mL)/(mL), with m = √(2 h_c / (k w_rib)) and L = h. This is the
 adiabatic-tip fin (Incropera, Table 3.4; locator not checked).
 
-**Coolant heat transfer, Dittus-Boelter:** Nu = 0.023 Re^0.8 Pr^0.4, with bulk properties.
-- Sources: Dittus & Boelter 1930; the form is per Winterton 1998.
-- Stated range (Incropera eq. 8.60; locator not checked): Re > 10⁴, 0.6 < Pr < 160.
-- Segments outside the range are counted and trip a WARNING check.
+**Coolant heat transfer, Gnielinski:** with bulk properties,
+
+    Nu = (f/8)(Re − 1000) Pr / (1 + 12.7 (f/8)^½ (Pr^⅔ − 1)),   f = (0.790 ln Re − 1.64)⁻²
+
+- Sources: Gnielinski 1975 (Forsch. Ingenieurwes. 41, 8–16, doi:10.1007/BF02559682); f is
+  Petukhov's smooth-tube fit.
+- Stated range (Incropera eqs. 8.62 and 8.21; locator not checked): 3000 ≤ Re ≤ 5·10⁶,
+  0.5 ≤ Pr ≤ 2000.
+- Segments outside the range are counted and trip a WARNING check. Below Re = 1000 the
+  correlation gives Nu ≤ 0, so the march stops ("laminar coolant flow").
+- Roughness is not credited to heat transfer (smooth-tube f); the pressure drop uses Colebrook
+  with the real roughness.
+- Replaced Dittus-Boelter (Nu = 0.023 Re^0.8 Pr^0.4, valid only for Re > 10⁴; still in
+  `correlations.py` for comparison) on 2026-12-08. Near the kerolox nozzle exit the cold
+  RP-1 stand-in runs at Re ≈ 3,100. There Dittus-Boelter was outside its range and gave
+  1/0.70 = 1.42× Gnielinski's Nu, which hid a 1,127 K hot wall at the 1,000 K limit. The
+  kerolox example's channel height went from 0.6 to 0.4 mm (977 K, Δp 27 bar)
+  as a result. Methalox (Re ≥ 2.5·10⁴) moved by little: liner mean 947 → 972 K.
 
 **Wall conductivity:** k(T) comes from `src/madphy/materials/cucrzr_lpbf_aged.json` (Zeng et al.
 2021, Fig. 1c, read from plot). Outside 25–800 °C the end value is used, and the segment is
@@ -103,7 +117,7 @@ are counted. `coolant_wall_temperature_margin` then fails.
 | `coolant_outlet_pressure` | ERROR | p_out > p_c (the injector Δp comes in Phase 5) |
 | `channel_width_positive` | ERROR | w > 0 at the throat |
 | `channels_fit_wall` | ERROR | t_w + h < wall thickness |
-| `cooling_correlation_validity` | WARNING | no segment is outside the Dittus-Boelter or material-table ranges, or laminar |
+| `cooling_correlation_validity` | WARNING | no segment is outside the Gnielinski or material-table ranges, or laminar |
 
 The two temperature limits are user inputs. MadPhy has no cited allowable yet for printed
 CuCrZr, RP-1 coking or methane decomposition.
@@ -127,7 +141,7 @@ This matches the paper's report of throat heat flux about 60 % above its design 
 ## Known limits
 
 - Bartz with constant chamber properties, and a sharp-throat solid.
-- Dittus-Boelter is low confidence near the coolant's pseudo-critical temperature.
+- Gnielinski with bulk properties is low confidence near the coolant's pseudo-critical temperature.
 - Coking, decomposition, curvature and roughness effects on heat transfer are not modelled.
 - 1D liner conduction.
 - The material table ends at 800 °C.

@@ -7,9 +7,12 @@ are checked by the march and reported, not enforced here.
 - Bartz:            NASA SP-125 eq. (4-13), p. 100; sigma eq. (4-14), p. 101 (Bartz 1957).
 - T_aw:             T_s + r (T_0 - T_s), NASA TP-2862 eq. (8), p. 10; r = Pr^(1/3) for a
                     turbulent boundary layer (Kays & Crawford; locator unchecked).
-- Dittus-Boelter:   Nu = 0.023 Re^0.8 Pr^0.4 (Dittus & Boelter 1930; form per Winterton 1998);
-                    stated range Re > 1e4, 0.6 < Pr < 160, L/D > 10 (Incropera, eq. 8.60,
-                    locator unchecked).
+- Gnielinski:       Nu = (f/8)(Re - 1000) Pr / (1 + 12.7 (f/8)^0.5 (Pr^(2/3) - 1)) (Gnielinski
+                    1975), f from Petukhov's smooth-tube fit (0.790 ln Re - 1.64)^-2; stated
+                    range 3000 <= Re <= 5e6, 0.5 <= Pr <= 2000 (Incropera eqs. 8.62 and 8.21,
+                    locator unchecked). Replaced Dittus-Boelter (Re > 1e4 only), which stays for
+                    comparison.
+- Dittus-Boelter:   Nu = 0.023 Re^0.8 Pr^0.4 (Dittus & Boelter 1930; form per Winterton 1998).
 - Colebrook:        1/sqrt(f) = -2 log10(e/(3.7 D) + 2.51/(Re sqrt(f))) (Colebrook 1939);
                     laminar f = 64/Re below Re = 2300 (Incropera ch. 8, locator unchecked).
 - Fin efficiency:   eta = tanh(mL)/(mL), adiabatic-tip straight fin (Incropera Table 3.4,
@@ -31,6 +34,8 @@ __all__ = [
     "darcy_friction",
     "dittus_boelter",
     "fin_efficiency",
+    "gnielinski",
+    "petukhov_smooth_friction",
     "turbulent_recovery_factor",
 ]
 
@@ -85,6 +90,24 @@ def adiabatic_wall_temperature(t0: float, mach: float, gamma: float, recovery: f
 def dittus_boelter(reynolds: float, prandtl: float) -> float:
     """Nusselt number, heating form."""
     return float(0.023 * reynolds**0.8 * prandtl**0.4)
+
+
+def petukhov_smooth_friction(reynolds: float) -> float:
+    """Smooth-tube Darcy friction factor (0.790 ln Re - 1.64)^-2, Gnielinski's basis."""
+    return float((0.790 * math.log(reynolds) - 1.64) ** -2)
+
+
+def gnielinski(reynolds: float, prandtl: float) -> float:
+    """Nusselt number; roughness not credited (smooth-tube f, conservative)."""
+    if reynolds <= 1000.0:  # Nu <= 0: the correlation has no laminar branch
+        raise ValueError(f"Gnielinski: laminar coolant flow (Re = {reynolds:.0f}), no correlation")
+    f8 = petukhov_smooth_friction(reynolds) / 8.0
+    return float(
+        f8
+        * (reynolds - 1000.0)
+        * prandtl
+        / (1.0 + 12.7 * math.sqrt(f8) * (prandtl ** (2 / 3) - 1.0))
+    )
 
 
 def colebrook(reynolds: float, relative_roughness: float) -> float:

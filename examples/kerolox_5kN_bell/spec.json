@@ -33,7 +33,7 @@
     "cooling": {
       "material": "cucrzr_lpbf_aged",
       "channel_count": 90,
-      "channel_height": "0.6 mm",
+      "channel_height": "0.4 mm",
       "rib_width": "1.0 mm",
       "liner_thickness": "1.0 mm",
       "channel_roughness": "10 um",

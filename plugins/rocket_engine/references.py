@@ -11,6 +11,7 @@ __all__ = [
     "COOLPROP_2014",
     "DITTUS_BOELTER_1930",
     "ELHIRTSI_ZEBBICHE_2023",
+    "GNIELINSKI_1975",
     "HUBER_2009",
     "INCROPERA_2007",
     "KAYS_CRAWFORD_1993",
@@ -141,6 +142,19 @@ DITTUS_BOELTER_1930 = Citation(
         "Int. Commun. Heat Mass Transfer 12 (1985) 3-22"
     ),
     doi="10.1016/0735-1933(85)90003-X",
+)
+
+GNIELINSKI_1975 = Citation(
+    key="gnielinski-1975",
+    authors="Gnielinski, V.",
+    title=(
+        "Neue Gleichungen fuer den Waerme- und den Stoffuebergang in turbulent durchstroemten "
+        "Rohren und Kanaelen"
+    ),
+    year=1975,
+    publisher="Forschung im Ingenieurwesen 41(1), 8-16",
+    locator="Nu = (f/8)(Re - 1000) Pr / (1 + 12.7 (f/8)^0.5 (Pr^(2/3) - 1))",
+    doi="10.1007/BF02559682",
 )
 
 WINTERTON_1998 = Citation(

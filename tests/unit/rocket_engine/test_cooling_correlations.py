@@ -55,8 +55,19 @@ def test_adiabatic_wall_temperature() -> None:
     )
 
 
-def test_dittus_boelter_closed_form() -> None:
-    assert k.dittus_boelter(1.0e5, 2.0) == pytest.approx(0.023 * 1e5**0.8 * 2**0.4)
+def test_gnielinski_hand_value_and_dittus_boelter_overlap() -> None:
+    # Re 1e5, Pr 0.7: f = (0.790 ln 1e5 - 1.64)^-2 = 0.017992 (Petukhov, smooth);
+    # Nu = (f/8)(Re - 1000) Pr / (1 + 12.7 sqrt(f/8)(Pr^(2/3) - 1)) = 178.6 (hand calculation).
+    assert k.petukhov_smooth_friction(1.0e5) == pytest.approx(0.017992, rel=1e-4)
+    nu = k.gnielinski(1.0e5, 0.7)
+    assert nu == pytest.approx(178.6, rel=1e-3)
+    # Where both correlations hold, they agree within their stated scatter (Dittus-Boelter 199).
+    assert nu == pytest.approx(0.023 * 1e5**0.8 * 0.7**0.4, rel=0.15)
+
+
+def test_gnielinski_refuses_laminar_reynolds() -> None:
+    with pytest.raises(ValueError, match="laminar"):
+        k.gnielinski(1000.0, 5.0)
 
 
 def test_colebrook_satisfies_its_equation_and_rough_limit() -> None:

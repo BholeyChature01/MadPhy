@@ -23,13 +23,12 @@ from rocket_engine.references import (
     BARTZ_1957,
     COLEBROOK_1939,
     COOLPROP_2014,
-    DITTUS_BOELTER_1930,
+    GNIELINSKI_1975,
     INCROPERA_2007,
     KAYS_CRAWFORD_1993,
     NACA_1135,
     SP_125,
     TP_2862,
-    WINTERTON_1998,
 )
 from rocket_engine.spec import Cooling
 from rocket_engine.thermochem import cea_rocket as cr
@@ -51,13 +50,12 @@ _CITES = (
     BARTZ_1957,
     TP_2862.model_copy(update={"locator": "eq. (8), p. 10 (adiabatic wall temperature)"}),
     KAYS_CRAWFORD_1993.model_copy(update={"locator": f"turbulent r = Pr^(1/3); {_UNCHECKED}"}),
-    DITTUS_BOELTER_1930,
-    WINTERTON_1998,
+    GNIELINSKI_1975,
     INCROPERA_2007.model_copy(
         update={
             "locator": (
-                f"eq. 8.60 (Dittus-Boelter range), Table 3.4 (fin efficiency), ch. 8 "
-                f"(Re 2300 transition); {_UNCHECKED}"
+                "eqs. 8.62, 8.21 (Gnielinski range, Petukhov f), Table 3.4 (fin efficiency), "
+                f"ch. 8 (Re 2300 transition); {_UNCHECKED}"
             )
         }
     ),
@@ -69,8 +67,9 @@ _ASSUMPTIONS = (
     "steady 1D axial march; no axial conduction in the wall; 1D conduction through the liner",
     "gas side: Bartz with chamber (stagnation) CEA properties, isentropic local Mach from A/A_t "
     "at the CEA throat gamma; no film cooling, soot, or radiation",
-    "coolant side: Dittus-Boelter with bulk properties; ribs as adiabatic-tip fins; straight "
-    "axial channels of constant height, rib width and liner thickness",
+    "coolant side: Gnielinski (smooth-tube f, roughness not credited) with bulk properties; "
+    "ribs as adiabatic-tip fins; straight axial channels of constant height, rib width and "
+    "liner thickness",
     "all fuel flows through the channels, counter-flow from the nozzle exit to the injector face",
     "wall conductivity from the material table; outside its range the end value is used "
     "(counted in cooling_conductivity_clamped_segments)",
@@ -252,7 +251,7 @@ COOLING_MODELS: dict[str, ModelFunction[...]] = {
         "boiling", "[]", "segments with T_wc >= T_sat (subcritical coolant)", _count("boiling")
     ),
     "cooling_correlation_range_segments": _cooling_model(
-        "db_range", "[]", "segments outside the Dittus-Boelter range", _count("db_out_of_range")
+        "db_range", "[]", "segments outside the Gnielinski range", _count("db_out_of_range")
     ),
     "cooling_laminar_segments": _cooling_model(
         "laminar", "[]", "segments with laminar coolant flow (Re < 2300)", _count("laminar")
@@ -334,7 +333,7 @@ def design_cooling(d: Design, cooling: Cooling | None, cea_args: dict[str, Any])
         "user-supplied inputs",
         "cooling: the solid (Phase 3) still has a sharp throat; Bartz uses the user-supplied "
         "throat curvature ratio",
-        "cooling: Dittus-Boelter near the coolant's pseudo-critical temperature (supercritical "
+        "cooling: Gnielinski near the coolant's pseudo-critical temperature (supercritical "
         "pressure) is low confidence; coking and decomposition are not modelled",
         "cooling: the outlet-pressure check only requires p_out > p_c; with an injector "
         "section, fuel_injection_pressure_available also covers the injector pressure drop",

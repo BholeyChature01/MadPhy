@@ -226,7 +226,7 @@ def _correlation_validity(design: Design) -> Outcome:
     if skip := _no_cooling(design):
         return skip
     keys = {
-        "cooling_correlation_range_segments": "outside the Dittus-Boelter range",
+        "cooling_correlation_range_segments": "outside the Gnielinski range",
         "cooling_laminar_segments": "laminar (Re < 2300)",
         "cooling_conductivity_clamped_segments": "wall T outside the material table",
     }

@@ -74,3 +74,38 @@ def test_grcop42_ranges_follow_each_curve() -> None:
     with pytest.raises(MaterialError, match="outside"):
         m.value("yield_strength", Q_(850.0, "degC"))  # Fig. 9 ends at 799.5 degC
     assert m.value("thermal_strain", Q_(950.0, "degC")).m_as("percent") > 1.8
+
+
+def _nist_304(t: float) -> float:
+    """NIST cryogenic 304 fit, log10 k = sum a_i (log10 T)^i (trc.nist.gov, 1-300 K)."""
+    import math
+
+    a = (-1.4087, 1.3982, 0.2543, -0.6260, 0.2334, 0.4256, -0.4658, 0.1650, -0.0199)
+    x = math.log10(t)
+    return float(10 ** sum(c * x**i for i, c in enumerate(a)))
+
+
+def _kim_304l(t: float) -> float:
+    """Kim, ANL-75-55 eq. (28): k = 8.116e-2 + 1.618e-4 T W/(cm K), solid 304L."""
+    return (8.116e-2 + 1.618e-4 * t) * 100.0
+
+
+@pytest.mark.parametrize("t", [4.0, 20.0, 30.0, 77.0, 150.0, 300.0])
+def test_aisi304_low_temperature_is_the_nist_fit(t: float) -> None:
+    k = load_material("aisi304").conductivity(Q_(t, "K")).m_as("W/(m*K)")
+    assert k == pytest.approx(_nist_304(t), rel=2e-3)
+
+
+@pytest.mark.parametrize("t", [500.0, 700.0, 900.0, 1200.0])
+def test_aisi304_high_temperature_is_kim_eq_28(t: float) -> None:
+    k = load_material("aisi304").conductivity(Q_(t, "K")).m_as("W/(m*K)")
+    assert k == pytest.approx(_kim_304l(t), rel=1e-3)
+
+
+def test_aisi304_cites_both_sources_and_is_labelled_a_stand_in() -> None:
+    table = load_material("aisi304").table("conductivity")
+    assert "nist" in table.citation.key
+    assert [c.key for c in table.more_citations] == ["kim-1975-anl-75-55"]
+    assert "stand-in" in table.note and "347" in table.note
+    with pytest.raises(MaterialError, match="outside the sourced range"):
+        table.at(Q_(2.0, "K"))

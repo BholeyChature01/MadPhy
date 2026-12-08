@@ -13,6 +13,7 @@ import math
 from collections.abc import Callable
 from functools import lru_cache
 
+import numpy as np
 from scipy.optimize import brentq
 
 from madphy.core.provenance import Fidelity, ModelFunction, Source, SourceKind, model
@@ -21,7 +22,7 @@ from rocket_engine.gasdyn.isentropic import _area_ratio
 from rocket_engine.nozzle.moc import IdealPlug, ideal_plug
 from rocket_engine.references import ALDO_ARGROW_1994, ELHIRTSI_ZEBBICHE_2023, NACA_1135, SP_8120
 
-__all__ = ["AEROSPIKE_MODELS"]
+__all__ = ["AEROSPIKE_MODELS", "TRUNCATION_MODELS"]
 
 _CITES = (
     ELHIRTSI_ZEBBICHE_2023.model_copy(update={"locator": "sec. 2, eqs. (4)-(8), Figs. 2-3"}),
@@ -105,4 +106,54 @@ AEROSPIKE_MODELS: dict[str, ModelFunction[...]] = {
         "largest wall-to-flow angle over interior wall segments (streamline check)",
         lambda p, r: Q_(p.tangency_error, "radian"),
     ),
+}
+
+_TRUNC_CITE = ELHIRTSI_ZEBBICHE_2023.model_copy(
+    update={"locator": "Table 5 (truncation as a % of the plug length L)"}
+)
+_TRUNC_INPUTS = {
+    "nozzle_contour_x": "[length]",
+    "nozzle_contour_r": "[length]",
+    "truncation_fraction": "[]",
+}
+_TRUNC_ASSUMPTIONS = (
+    "plug cut normal to the axis at (1 - f) of its length from the throat; flat base",
+    "base pressure and base thrust not estimated (needs CFD or experiment, CLAUDE.md 7.3)",
+)
+
+
+def _cut(x: Quantity, r: Quantity, f: Quantity) -> tuple[np.ndarray, np.ndarray]:
+    xm, rm = x.m_as("m"), r.m_as("m")
+    xc = xm[0] + (1.0 - _num(f)) * (xm[-1] - xm[0])
+    keep = xm < xc
+    return np.append(xm[keep], xc), np.append(rm[keep], np.interp(xc, xm, rm))
+
+
+def _trunc_model(
+    key: str, what: str, fn: Callable[[np.ndarray, np.ndarray], object]
+) -> ModelFunction[...]:
+    def compute(
+        nozzle_contour_x: Quantity, nozzle_contour_r: Quantity, truncation_fraction: Quantity
+    ) -> Quantity:
+        x, r = _cut(nozzle_contour_x, nozzle_contour_r, truncation_fraction)
+        return Q_(fn(x, r), "m")
+
+    compute.__name__ = compute.__qualname__ = f"aerospike_{key}"
+    compute.__doc__ = f"Truncated annular aerospike: {what}."
+    source = Source(kind=SourceKind.EQUATION, name=f"aerospike_{key}", citations=(_TRUNC_CITE,))
+    return model(
+        source=source,
+        fidelity=Fidelity.L0,
+        inputs=_TRUNC_INPUTS,
+        output="[length]",
+        assumptions=_TRUNC_ASSUMPTIONS,
+    )(compute)
+
+
+TRUNCATION_MODELS: dict[str, ModelFunction[...]] = {
+    "truncated_contour_x": _trunc_model(
+        "truncated_x", "axial plug-wall coordinates", lambda x, r: x
+    ),
+    "truncated_contour_r": _trunc_model("truncated_r", "plug-wall radius", lambda x, r: r),
+    "base_radius": _trunc_model("base_radius", "radius of the flat base", lambda x, r: r[-1]),
 }

@@ -115,3 +115,17 @@ def test_build_parts_checks_components_and_volume(
     # two parts expected, one component built: the build fails the gate
     res2 = build_parts([part, part], settings, tmp_path / "g2", label="test", log=lambda _: None)
     assert not res2.ok and res2.summary["mesh_check"]["components_ok"] is False
+
+
+def test_picogk_build_warns_when_a_feature_spans_few_voxels(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from madphy.geometry.parts import Hole, Solids
+
+    monkeypatch.setattr(build_mod, "_run_backend", _fake(True, []))
+    part = RevolvedPart("tube", np.array([0.0, 10.0]), np.full(2, 5.0), np.full(2, 8.0))
+    pin = Hole("pin", (5.0, 0.0, 4.0), (5.0, 0.0, 9.0), 0.3)
+    lines: list[str] = []
+    settings = _project().geometry.model_copy(update={"kernel": "picogk"})
+    build_parts(Solids([part], [pin]), settings, tmp_path / "g", label="t", log=lines.append)
+    assert any("pin diameter" in ln and "3.0 PicoGK voxels" in ln for ln in lines), lines

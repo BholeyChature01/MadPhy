@@ -133,3 +133,13 @@ def test_reference_volume_does_not_subtract_channel_and_ring_overlap_twice() -> 
     assert s.reference_volume() == pytest.approx(
         body.volume() - ring.volume() - ch.volume() + overlap, rel=1e-6
     )
+
+
+def test_smallest_feature_names_the_thinnest_wall_channel_or_hole() -> None:
+    from madphy.geometry.parts import ChannelArray, Hole, Solids
+
+    body = RevolvedPart("tube", _a(0, 20), _a(5, 5), _a(10, 10))
+    ch = ChannelArray("ch", _a(3, 17), _a(6, 6), _a(6.4, 6.4), count=6, rib_width=1.0)
+    s = Solids([body], [ch, Hole("pin", (1.0, 0.0, 9.0), (1.0, 0.0, 11.0), 0.3)])
+    assert s.smallest_feature() == ("pin diameter", pytest.approx(0.3))
+    assert Solids([body], [ch]).smallest_feature() == ("ch height", pytest.approx(0.4))

@@ -89,9 +89,25 @@ sec. 2, eqs. (4)–(8), Figs. 2–3; NASA SP-8120 pp. 20–21, Fig. 9.
   - the throat segment inherits the straight-sonic-line assumption (exact in planar flow,
     about 3° in annular flow);
   - the tip sits on the singular axis.
+- **Low exit Mach.** There is no transonic start line. Next to the sonic line the C+ and C−
+  are nearly antiparallel, so their crossings are ill-conditioned (n = 80):
+  - M_e 1.5 raises a clear "ill-conditioned" error (γ 1.2 and 1.402);
+  - γ 1.2: M_e 1.8–2.2 give a wrong wall (7.5–89°); M_e 2.4 is fine (0.10°);
+  - γ 1.402: wrong up to M_e 2.4 (29°).
+  The streamline check `plug_wall_is_streamline` (ERROR, 0.5°) fails those designs. Rocket
+  plugs (ε ≥ 4 at γ 1.2 means M_e ≥ 2.62) are clear of the limit.
+- **No published benchmark yet.** Elhirtsi & Zebbiche's tables could not be reproduced: their
+  y* normalization is undefined, and Table 3 repeats Table 2. See
+  `plugins/rocket_engine/benchmarks/annular_aerospike/README.md`.
 - **Angelino's approximation:** a planned cross-check, waiting for a readable source.
 - **Altitude-compensation performance curve:** `not_computed` until a cited public model is
   available.
+
+**Truncation** (`truncation_fraction` f in the spec, 0 ≤ f < 1): the plug is cut normal to the
+axis at (1 − f) of its throat-to-tip length, as Elhirtsi & Zebbiche Table 5 expresses
+truncation, and closed by a flat base (`truncated_contour_x/r`, `base_radius`; the geometry
+uses this contour). `base_pressure` is `not_computed`: a base-pressure value needs CFD or
+experiment (CLAUDE.md §7.3), so no truncated-thrust value is claimed.
 
 ## Code verification (tests/unit/rocket_engine/test_moc.py)
 
@@ -114,7 +130,21 @@ is what set the compression exponent:
   near-sonic fan is under-resolved. Exponent 4 converges at first order.
 - **Default:** n = 80, which gives an exit-area error below 0.1 %.
 
-**Not covered by these checks:**
-- comparison with a published axisymmetric minimum-length contour (Phase 2 benchmark slot,
-  pending);
-- real throats, which are rounded rather than sharp.
+**Published benchmark (Phase 2): NASA RP-1104** (Tuttle & Blount 1983). Its perfect bells use a
+corner expansion (p. 1; Table 1, R = 0.0), so an untruncated one is a minimum-length nozzle.
+Fig. 2 (γ = 1.2) gives untruncated L/D_t, read from the scan against the plot grid (about
+±0.1 L/D_t):
+
+| A_D | 10 | 20 | 30 | 40 | 50 |
+|---|---|---|---|---|---|
+| RP-1104 Fig. 2 | 6.62 | 10.65 | 13.77 | 16.45 | 19.05 |
+| MadPhy (n = 80) | 6.831 | 10.744 | 13.912 | 16.681 | 19.186 |
+| difference | +3.2 % | +0.9 % | +1.0 % | +1.4 % | +0.7 % |
+
+MadPhy converges in n to 0.02 %, so the residual is not discretization. RP-1104 starts from a
+uniform M = 1.005 line (Table 1, FM), which plausibly explains it; that is not verified. Case
+`plugins/rocket_engine/benchmarks/nozzle_moc/rp1104_fig2.json`, stored tolerance 3.5 % (the
+achieved error).
+
+**Not covered by these checks:** real throats, which are rounded rather than sharp (RP-1104
+shows the corner expansion is a published design choice).

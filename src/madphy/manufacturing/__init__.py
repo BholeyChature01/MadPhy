@@ -35,6 +35,7 @@ __all__ = [
     "Features",
     "ManufacturingError",
     "ProcessRules",
+    "list_rules",
     "load_rules",
     "manufacturing_checks",
 ]
@@ -59,11 +60,16 @@ class ProcessRules(BaseModel):
     not_specified: dict[str, str]
 
 
+def list_rules() -> list[str]:
+    """Names of the rules files (what a spec may name)."""
+    return sorted(p.stem for p in _DIR.glob("*.json"))
+
+
 def load_rules(name: str) -> ProcessRules:
     path = _DIR / f"{name}.json"
     if not name.isidentifier() or not path.is_file():  # names may come from specs: no paths
-        known = sorted(p.stem for p in _DIR.glob("*.json"))
-        raise ManufacturingError(f"unknown manufacturing rules {name!r}; known: {', '.join(known)}")
+        known = ", ".join(list_rules())
+        raise ManufacturingError(f"unknown manufacturing rules {name!r}; known: {known}")
     return ProcessRules.model_validate(json.loads(path.read_text(encoding="utf-8")))
 
 

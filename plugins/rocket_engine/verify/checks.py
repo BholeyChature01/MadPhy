@@ -20,7 +20,7 @@ from madphy.core.verification import (
     bounds_check,
     margin_check,
 )
-from madphy.manufacturing import Features, load_rules, manufacturing_checks
+from madphy.manufacturing import Features, list_rules, load_rules, manufacturing_checks
 from madphy.materials import MaterialError, load_material
 from rocket_engine.cooling import MARCH_FAILED, throat_channel_width
 from rocket_engine.geometry.layout import has_assembly, layout
@@ -39,7 +39,6 @@ from rocket_engine.references import (
 from rocket_engine.spec import BellNozzle, Structure
 
 __all__ = [
-    "AM_RULES",
     "CONTOUR_AREA_TOLERANCE",
     "C_STAR_TOLERANCE",
     "DISCHARGE_COEFFICIENT_RANGE",
@@ -249,14 +248,19 @@ def _assembly_fit(design: Design) -> Outcome:
 
 
 # The one rules file there is (user decision, Phase 6); the messages name its basis.
-AM_RULES = "lpbf_gradl2022"
+def _am_features(rules: str) -> Callable[[Design], Features | None]:
+    """The layout's features when the spec's assembly names ``rules``, else None (N/A)."""
 
+    def fn(design: Design) -> Features | None:
+        asm = getattr(design.spec, "assembly", None)
+        if asm is None or asm.manufacturing_rules != rules:
+            return None
+        try:
+            return layout(design).features if has_assembly(design) else None
+        except GeometryError:  # reported by assembly_features_fit
+            return None
 
-def _am_features(design: Design) -> Features | None:
-    try:
-        return layout(design).features if has_assembly(design) else None
-    except GeometryError:  # reported by assembly_features_fit
-        return None
+    return fn
 
 
 def _correlation_validity(design: Design) -> Outcome:
@@ -689,7 +693,13 @@ def rocket_checks() -> CheckRegistry:
                 _assembly_fit,
                 (),
             ),
-            *manufacturing_checks(load_rules(AM_RULES), _am_features, "rocket_engine"),
+            *(
+                c
+                for name in list_rules()
+                for c in manufacturing_checks(
+                    load_rules(name), _am_features(name), f"rocket_engine.{name}"
+                )
+            ),
             Check(
                 "rocket_engine.cooling_correlation_validity",
                 "Every cooling segment is inside the correlation and material-table ranges",

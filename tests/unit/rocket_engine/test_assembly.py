@@ -132,7 +132,7 @@ def test_layout_solids_are_one_body_with_every_feature(kerolox: Any) -> None:
     for name in ("coolant_inlet_port", "coolant_outlet_port", "fuel_port", "oxidizer_port"):
         assert name in holes
     (ch,) = [c for c in sol.cuts if isinstance(c, ChannelArray)]
-    assert ch.count == 90 and ch.rib_width == pytest.approx(1.0)
+    assert ch.count == 121 and ch.rib_width == pytest.approx(1.0)
 
 
 def test_channel_floor_follows_the_wall_at_liner_depth(kerolox: Any) -> None:

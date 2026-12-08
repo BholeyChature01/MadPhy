@@ -63,8 +63,7 @@ def test_peak_heat_flux_is_at_the_throat(methalox: Any) -> None:
 def test_examples_design_with_cooling_and_pass(methalox: Any) -> None:
     assert isinstance(methalox.card["max_hot_wall_temperature"], Value)
     failed = {r.check_id.split(".")[-1] for r in run_checks(methalox, PLUGIN.checks()).failures()}
-    # Cooling and the closeout pass; only the room-temperature-only yield fails (see the example).
-    assert failed == {"structural_allowable_temperature"}
+    assert failed == set()
     rp1 = PLUGIN.design(RocketEngineSpec.model_validate(_data("kerolox_5kN_bell")))
     assert any("n-dodecane" in a for a in rp1.assumptions)
     assert any("carbon deposits" in a for a in rp1.assumptions)
@@ -107,7 +106,7 @@ def test_each_cooling_error_check_trips(change: dict[str, Any], failing: str) ->
 
 def test_outlet_pressure_check_trips_on_a_high_drop() -> None:
     # Shallow channels: the pressure drop leaves the coolant below chamber pressure (but > 0).
-    d = PLUGIN.design(_with_cooling(channel_height="0.65 mm"))
+    d = PLUGIN.design(_with_cooling(channel_height="0.74 mm"))
     report = run_checks(d, PLUGIN.checks())
     failed = {r.check_id.split(".")[-1] for r in report.failures()}
     assert "coolant_outlet_pressure" in failed, d.card.get("cooling")

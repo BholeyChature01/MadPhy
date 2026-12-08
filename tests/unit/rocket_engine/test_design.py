@@ -85,10 +85,6 @@ def _design(spec: RocketEngineSpec) -> Any:
     return d, {k: v.quantity for k, v in d.card.items() if hasattr(v, "quantity")}
 
 
-# Liner and closeout pass; the cited yield is room-temperature only.
-STRUCTURE_FAILS = ["structural_allowable_temperature"]
-
-
 def test_example_design_card_is_consistent() -> None:
     spec = load_spec(EXAMPLE, spec_models=MODELS)
     assert isinstance(spec, RocketEngineSpec)
@@ -126,9 +122,8 @@ def test_example_design_card_is_consistent() -> None:
     )
     assert np.interp(1.0, pa, cf) == pytest.approx(c["thrust_coefficient"].m, rel=1e-9)
     report = run_checks(d, PLUGIN.checks())
-    # Only the structure checks fail: the example's yield strength is NASA's room-temperature
-    # value (no cited allowable at the ~900 K liner temperature), so failing is the honest result.
-    assert sorted(r.check_id.split(".")[-1] for r in report.failures()) == STRUCTURE_FAILS
+    # Every ERROR check passes (yield and expansion from the GRCop-42 table at temperature).
+    assert report.failures() == []
     # The viscous RP-1 stand-in near the channel inlet is inside Gnielinski's range (min ~3.4e3);
     # the only warnings are the AM rules the rules file does not specify.
     assert [r.check_id.split(".")[-1] for r in report.warnings()] == [
@@ -165,13 +160,12 @@ def test_cli_design_and_verify(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) 
     plugin_mod.clear_plugins()  # discover through the installed entry point
     runner = CliRunner()
     res = runner.invoke(app, ["design", str(EXAMPLE), "--runs-dir", str(tmp_path)])
-    assert res.exit_code == 1, res.output  # structure checks fail (see STRUCTURE_FAILS)
+    assert res.exit_code == 0, res.output
     (run_dir,) = [p for p in tmp_path.iterdir() if p.is_dir()]
     report = (run_dir / "report.md").read_text(encoding="utf-8")
     assert "specific_impulse" in report and "validated" not in report.lower()
     res = runner.invoke(app, ["verify", str(run_dir)])
-    # Reproducible, but verify still reports the stored failing checks (exit 1, not 3).
-    assert res.exit_code == 1 and "reproducible" in res.output, res.output
+    assert res.exit_code == 0 and "reproducible" in res.output, res.output
     plugin_mod.clear_plugins()
 
 

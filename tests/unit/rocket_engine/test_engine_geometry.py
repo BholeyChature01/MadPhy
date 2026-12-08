@@ -141,6 +141,7 @@ def test_failing_design_builds_only_on_request_and_is_stamped(
     from madphy.cli import EXIT_CHECKS_FAILED, EXIT_INPUT_ERROR, app
     from madphy.core import plugin as plugin_mod
     from madphy.geometry import build as build_mod
+    from tests.fixtures.failing_bell import failing_bell_spec
     from tests.unit.geometry.test_build import _fake
 
     monkeypatch.delenv(plugin_mod.EXTRA_PLUGINS_ENV, raising=False)
@@ -148,7 +149,7 @@ def test_failing_design_builds_only_on_request_and_is_stamped(
     monkeypatch.setattr(build_mod, "_run_backend", _fake(True, []))
     runner = CliRunner()
     runs = tmp_path / "runs"
-    spec = EXAMPLES / "kerolox_5kN_bell" / "spec.json"  # fails structural_allowable_temperature
+    spec = failing_bell_spec(tmp_path)  # fails structural_allowable_temperature
     assert runner.invoke(app, ["design", str(spec), "--runs-dir", str(runs)]).exit_code == 1
     (run_dir,) = [p for p in runs.iterdir() if p.is_dir()]
     cmd = ["geometry", "build", str(run_dir), "--kernel", "cadquery"]

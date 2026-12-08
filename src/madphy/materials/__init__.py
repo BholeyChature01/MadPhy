@@ -1,8 +1,10 @@
 """Sourced, temperature-dependent material property tables (CLAUDE.md §5 materials DB).
 
 Each material is a JSON file in this folder. Every property section (any top-level object with
-``points``) has a unit, a temperature unit and points, and may carry its own ``citation``,
-``condition`` and ``note``; otherwise the file's top-level ones apply. Queries outside a
+``points``) has a unit, a temperature unit and points, and may carry its own ``citation`` (or
+``citations``, a list, when a table is spliced from several sources: the first is the main one,
+the note says which range each covers), ``condition`` and ``note``; otherwise the file's
+top-level ones apply. Queries outside a
 property's sourced range raise; there is no extrapolation. Sources are also listed in
 ``docs/data_sources.md``.
 """
@@ -42,6 +44,7 @@ class PropertyTable:
     citation: Citation
     temperature_k: tuple[float, ...]
     values: tuple[float, ...]
+    more_citations: tuple[Citation, ...] = ()  # further sources of a spliced table
 
     def at(self, temperature: Quantity) -> Quantity:
         """Scalar or array temperature in; the same shape out."""
@@ -79,15 +82,19 @@ class MaterialTable:
 
 def _section(material: str, prop: str, s: dict[str, Any], top: dict[str, Any]) -> PropertyTable:
     pts = sorted((float(Q_(t, s["temperature_unit"]).m_as("K")), float(v)) for t, v in s["points"])
+    cites = [Citation.model_validate(c) for c in s.get("citations", [])] or [
+        Citation.model_validate(s.get("citation", top.get("citation")))
+    ]
     return PropertyTable(
         material=material,
         name=prop,
         unit=s["unit"],
         condition=s.get("condition", top["condition"]),
         note=s.get("note", top["note"]),
-        citation=Citation.model_validate(s.get("citation", top.get("citation"))),
+        citation=cites[0],
         temperature_k=tuple(t for t, _ in pts),
         values=tuple(v for _, v in pts),
+        more_citations=tuple(cites[1:]),
     )
 
 

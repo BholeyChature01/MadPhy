@@ -47,6 +47,7 @@ from madphy.core.errors import GeometryError
 from madphy.core.provenance import Value
 from madphy.core.units import Q_
 from madphy.geometry.parts import ChannelArray, Cut, Hole, RevolvedPart, Solids
+from madphy.manufacturing import OUTSIDE, Features
 from rocket_engine.spec import RocketEngineSpec
 
 __all__ = [
@@ -148,8 +149,9 @@ class Layout:
             return _f(d, f"assembly_{group}_{name}")
 
         def n(key: str) -> int:
-            v = d.card[key]
-            assert isinstance(v, Value)
+            v = d.card.get(key)
+            if not isinstance(v, Value):
+                raise GeometryError(f"cannot lay out the engine: {key!r} is not computed")
             return round(float(v.quantity.m_as("")))
 
         self.xw, self.rw, self.sec = bell_wall(d)
@@ -303,6 +305,32 @@ class Layout:
         if self.flange:
             sizes["bolt hole"] = self.flange[4]
         return sizes | self.clearances
+
+    @cached_property
+    def features(self) -> Features:
+        """Feature sizes and the passages (cut names) with what each opens into, for the
+        manufacturing checks. The gas side ("chamber") opens through the nozzle exit."""
+        out, ch = OUTSIDE, "chamber"
+        links = [(ch, out)]
+        for end in ("outlet", "inlet"):
+            port, ring = f"coolant_{end}_port", f"coolant_{end}_ring"
+            links += [(out, port), (port, ring), (ring, "cooling_channels")]
+        links += [(out, "fuel_port"), ("fuel_port", "fuel_manifold")]
+        links += [(out, "oxidizer_port"), ("oxidizer_port", "oxidizer_dome")]
+        for k in range(self.ne):
+            links += [("fuel_manifold", f"fuel_hole_{k}"), (f"fuel_hole_{k}", ch)]
+            for side in ("outer", "inner"):
+                h = f"oxidizer_hole_{k}_{side}"
+                links += [("oxidizer_dome", h), (h, ch)]
+        links += [
+            (ch, "pressure_port_axial"),
+            ("pressure_port_axial", "pressure_port_radial"),
+            ("pressure_port_radial", out),
+        ]
+        if self.flange:
+            links += [(out, f"bolt_hole_{j}") for j in range(self.flange[2])]
+        passages = {n for link in links for n in link} - {out, ch}
+        return Features(sizes=self.feature_sizes, passages=passages, links=links)
 
     @cached_property
     def oxidizer_offset(self) -> float:

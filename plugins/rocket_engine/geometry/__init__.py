@@ -18,60 +18,18 @@ thickness t and length L_cowl ending at the lip (r_lip, x_lip). The two parts ar
 from __future__ import annotations
 
 import numpy as np
-from numpy.typing import NDArray
 
 from madphy.core.design import Design
-from madphy.core.errors import GeometryError
 from madphy.core.provenance import Value
 from madphy.geometry.parts import RevolvedPart
+from rocket_engine.geometry.layout import PROFILE_STEP_MM, _densify, _f, _mm, bell_wall
 
 __all__ = ["PROFILE_STEP_MM", "engine_parts"]
 
-# Resampling step of the wall profile (a discretization setting, not physics): keeps the
-# corner-averaged slope of the outer wall confined to one step next to each corner.
-PROFILE_STEP_MM = 0.25
-
-
-def _mm(design: Design, key: str) -> NDArray[np.float64] | float:
-    v = design.card.get(key)
-    if not isinstance(v, Value):
-        raise GeometryError(f"cannot build geometry: {key!r} is not computed on the design card")
-    m = v.quantity.m_as("mm")
-    return np.asarray(m, dtype=np.float64) if np.ndim(m) else float(m)
-
-
-def _f(design: Design, key: str) -> float:
-    v = _mm(design, key)
-    assert isinstance(v, float)
-    return v
-
-
-def _densify(x: NDArray[np.float64], r: NDArray[np.float64]) -> tuple[NDArray[np.float64], ...]:
-    """Insert points so no segment is longer than ``PROFILE_STEP_MM`` (same polyline)."""
-    xs, rs = [x[:1]], [r[:1]]
-    for i in range(len(x) - 1):
-        n = max(1, int(np.ceil(np.hypot(x[i + 1] - x[i], r[i + 1] - r[i]) / PROFILE_STEP_MM)))
-        t = np.arange(1, n + 1) / n
-        xs.append(x[i] + t * (x[i + 1] - x[i]))
-        rs.append(r[i] + t * (r[i + 1] - r[i]))
-    return np.concatenate(xs), np.concatenate(rs)
-
 
 def _bell(d: Design) -> list[RevolvedPart]:
-    lcyl, lconv = _f(d, "cylinder_length"), _f(d, "convergent_length")
-    if lcyl <= 0:
-        raise GeometryError(
-            f"cannot build geometry: chamber cylinder length {lcyl:.3g} mm <= 0 "
-            "(see check chamber_cylinder_positive)"
-        )
-    rc, rt, t = _f(d, "chamber_radius"), _f(d, "throat_radius"), _f(d, "wall_thickness")
-    xn, rn = _mm(d, "nozzle_contour_x"), _mm(d, "nozzle_contour_r")
-    assert isinstance(xn, np.ndarray) and isinstance(rn, np.ndarray)
-    x = np.concatenate([[-(lcyl + lconv), -lconv, 0.0], xn[1:]])
-    r = np.concatenate([[rc, rc, rt], rn[1:]])
-    x, r = _densify(x, r)
-    slope = np.gradient(r, x)
-    return [RevolvedPart("thrust_chamber", x, r, r + t * np.sqrt(1.0 + slope**2))]
+    x, r, sec = bell_wall(d)
+    return [RevolvedPart("thrust_chamber", x, r, r + _f(d, "wall_thickness") * sec)]
 
 
 def _aerospike(d: Design) -> list[RevolvedPart]:

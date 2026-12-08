@@ -26,14 +26,30 @@ _CAL_FINE = (0.1, 7.2)
 _EXPONENT = math.log(_CAL_FINE[1] / _CAL_COARSE[1]) / math.log(_CAL_COARSE[0] / _CAL_FINE[0])
 
 
-def predict_picogk_peak_gb(voxel_mm: float) -> float:
-    """Predicted peak memory of a PicoGK build of the benchmark section.
+# Size law at 0.2 mm, fitted (log-log least squares) to four PicoGK builds against their surface
+# area (Solids.surface_area(); mesh area for the benchmark section), (area mm^2, peak GB):
+# benchmark section (83.4e3, 0.98), plain kerolox bell (242.6e3, 3.58), plain aerospike
+# (35.7e3, 0.88), featured kerolox engine with 90 channels (521.8e3, 5.04). The fit is off by
+# -17 % to +40 % on those four.
+_AREA_REF_MM2 = 100e3
+_AREA_PEAK_GB = 1.561  # at _AREA_REF_MM2 and 0.2 mm
+_AREA_EXPONENT = 0.7262
 
-    shortcut: 2-point power-law fit on one geometry; recalibrate from logged builds when real
-    engine geometry exists (the watchdog still enforces the budget).
+
+def predict_picogk_peak_gb(voxel_mm: float, area_mm2: float | None = None) -> float:
+    """Predicted peak memory of a PicoGK build: of the benchmark section (its own two measured
+    points) when ``area_mm2`` is None, else of a geometry with that surface area.
+
+    shortcut: the area law is a fit to four builds on one laptop (-17 % to +40 %), with the
+    voxel-size exponent taken from the benchmark section alone; refit from logged builds (each
+    geometry.json records the peak) when more exist. The watchdog still enforces the budget.
     """
     v0, m0 = _CAL_FINE
-    return float(m0 * (v0 / voxel_mm) ** _EXPONENT)
+    voxel_factor = (v0 / voxel_mm) ** _EXPONENT
+    if area_mm2 is None:
+        return float(m0 * voxel_factor)
+    at_02 = _AREA_PEAK_GB * (area_mm2 / _AREA_REF_MM2) ** _AREA_EXPONENT
+    return float(at_02 * voxel_factor / (v0 / _CAL_COARSE[0]) ** _EXPONENT)
 
 
 @dataclass(frozen=True)
@@ -45,10 +61,13 @@ class Choice:
     budget_gb: float
 
 
-def choose_backend(settings: GeometrySettings, budget_gb: float) -> Choice:
+def choose_backend(
+    settings: GeometrySettings, budget_gb: float, area_mm2: float | None = None
+) -> Choice:
+    """``area_mm2``: the geometry's surface area (None: the benchmark section)."""
     if settings.kernel == "cadquery":
         return Choice("cadquery", "CadQuery requested", False, None, budget_gb)
-    pred = predict_picogk_peak_gb(magnitude_in(settings.voxel_size, "mm"))
+    pred = predict_picogk_peak_gb(magnitude_in(settings.voxel_size, "mm"), area_mm2)
     msg = f"PicoGK predicted peak {pred:.1f} GB"
     if pred <= budget_gb:
         reason = f"{msg} is within the {budget_gb:.1f} GB budget"

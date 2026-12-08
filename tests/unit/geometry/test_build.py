@@ -155,3 +155,37 @@ def test_sub_voxel_slivers_do_not_count_as_components(
     mc = res.summary["mesh_check"]
     assert mc["components"] == 2 and mc["slivers_ignored"] == (1 if ok else 0)
     assert res.ok is ok and mc["components_ok"] is ok
+
+
+@pytest.mark.parametrize(("crashes", "built"), [(1, True), (2, False)])
+def test_picogk_native_crash_is_retried_once(
+    crashes: int, built: bool, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    calls: list[str] = []
+    ok_run = _fake(True, calls)
+
+    def run(backend: Kernel, *args: Any) -> BackendRun:
+        if backend == "picogk" and calls.count("picogk") < crashes:
+            calls.append(backend)
+            err = f"exited with code {build_mod.ACCESS_VIOLATION}"
+            return BackendRun(
+                backend,
+                False,
+                err,
+                None,
+                None,
+                {},
+                1.0,
+                False,
+                False,
+                1.0,
+                build_mod.ACCESS_VIOLATION,
+            )
+        return ok_run(backend, *args)  # type: ignore[no-any-return]
+
+    monkeypatch.setattr(build_mod, "_run_backend", run)
+    lines: list[str] = []
+    res = build_geometry(_project(fallback_to_cadquery=False), tmp_path, log=lines.append)
+    assert calls == ["picogk", "picogk"] and res.ok is built
+    assert res.summary["picogk_retried"] is True and len(res.summary["attempts"]) == 2
+    assert any("retrying once" in ln for ln in lines)

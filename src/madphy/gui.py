@@ -33,6 +33,7 @@ from madphy.geometry.build import (
     default_budget_gb,
 )
 from madphy.geometry.kernel_choice import predict_picogk_peak_gb
+from madphy.geometry.parts import Solids
 from madphy.geometry.project import (
     BenchmarkProject,
     GeometrySettings,
@@ -57,6 +58,7 @@ class GeometryWindow:
         self.cancel_event: threading.Event | None = None
         self.messages: queue.Queue[tuple[str, Any]] = queue.Queue()
         self.run_dir: Path | None = None
+        self.picogk_area_mm2: float | None = None  # surface area of the designed solids
         self.spec_path: Path | None = None  # set when a domain spec (not a benchmark) is open
         self.design_run: Path | None = None  # last design run of that spec
         self.design_passed = False
@@ -207,6 +209,7 @@ class GeometryWindow:
 
     def load_from(self, path: Path) -> None:
         """Open a benchmark project or a domain spec, routed by its ``domain`` field."""
+        self.picogk_area_mm2 = None
         domain = json.loads(Path(path).read_text(encoding="utf-8")).get("domain")
         if domain != BenchmarkProject.DOMAIN:
             self._load_spec(Path(path))
@@ -302,7 +305,12 @@ class GeometryWindow:
         except ValueError:
             self.prediction.config(text="Enter a voxel size > 0 mm.", foreground="red")
             return
-        pred = predict_picogk_peak_gb(voxel)
+        if self.spec_path is not None and self.picogk_area_mm2 is None:
+            self.prediction.config(
+                text="PicoGK peak is predicted after Design.", foreground="black"
+            )
+            return
+        pred = predict_picogk_peak_gb(voxel, self.picogk_area_mm2)
         text = f"Predicted PicoGK peak: {pred:.1f} GB (budget {budget:.1f} GB)"
         if pred <= budget:
             self.prediction.config(text=text, foreground="black")
@@ -397,6 +405,14 @@ class GeometryWindow:
         builder = get_plugin(res.design.plugin).geometry_builder
         self.design_run = res.run_dir if builder is not None else None
         self.design_passed = rep.passed
+        self.picogk_area_mm2 = None
+        if builder is not None:
+            try:
+                parts = builder(res.design)
+                solids = parts if isinstance(parts, Solids) else Solids(list(parts))
+                self.picogk_area_mm2 = solids.surface_area()
+            except MadPhyError:  # no geometry for this design; the build will say why
+                pass
         lines = [
             f"Design run: {res.run_dir}",
             f"Checks: {'PASSED' if rep.passed else 'FAILED'} ({len(rep.results)} run)",

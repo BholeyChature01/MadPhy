@@ -89,6 +89,15 @@ class RevolvedPart:
 
         return math.pi / 3.0 * (frusta(self.r_out) - frusta(self.r_in))
 
+    def surface_area(self) -> float:
+        """Inner and outer cone frusta plus the two end annuli, mm^2."""
+
+        def lateral(r: NDArray[np.float64]) -> float:
+            return float(np.sum(math.pi * (r[:-1] + r[1:]) * np.hypot(np.diff(self.x), np.diff(r))))
+
+        ends = sum(math.pi * (self.r_out[i] ** 2 - self.r_in[i] ** 2) for i in (0, -1))
+        return lateral(self.r_out) + lateral(self.r_in) + float(ends)
+
     def to_json(self) -> dict[str, Any]:
         return {
             "kind": "revolved",
@@ -145,6 +154,11 @@ class ChannelArray:
     def volume(self) -> float:
         return _integrate(self.area, self.x)
 
+    def surface_area(self) -> float:
+        """Channel walls (floor, roof, two sides) over their axial length, mm^2 (slope ignored)."""
+        per = self.count * (self.phi() * (self.r_in + self.r_out) + 2.0 * (self.r_out - self.r_in))
+        return float(np.sum(0.5 * (per[:-1] + per[1:]) * np.diff(self.x)))
+
     def to_json(self) -> dict[str, Any]:
         return {
             "kind": "channels",
@@ -180,6 +194,9 @@ class Hole:
 
     def volume(self) -> float:
         return math.pi * self.diameter**2 / 4.0 * self.length()
+
+    def surface_area(self) -> float:
+        return math.pi * self.diameter * self.length()
 
     def to_json(self) -> dict[str, Any]:
         return {
@@ -247,6 +264,11 @@ class Solids:
 
                 vol += _integrate(f, xs)
         return vol
+
+    def surface_area(self) -> float:
+        """Sum over parts and cuts, overlaps not removed: a size measure for memory prediction,
+        not an exact area of the built body, mm^2."""
+        return sum(c.surface_area() for c in [*self.parts, *self.cuts])
 
     def smallest_feature(self) -> tuple[str, float]:
         """Thinnest part wall, channel width or height, ring thickness or hole diameter [mm]."""

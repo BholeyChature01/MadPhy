@@ -83,6 +83,11 @@ adiabatic-tip fin (Incropera, Table 3.4; locator not checked).
   from the coolant inlet, D the hydraulic diameter.
 - Range (Table I, p. 4): x/D 2–252, T_w/T_b 1.1–27.6, Re_b 7,500–1.38·10⁷. Segments outside it
   are counted like the Gnielinski range.
+- Two guards in the march (both segments stay counted out of range):
+  - x/D is held at 2, the range end, below it: the entrance term (T_w/T_b)^(1.59/(x/D)) grows
+    without bound as x/D → 0;
+  - T_w/T_b is held at ≥ 1: a ratio below 1 occurs only at the solver's lower bracket, where a
+    thin low-k wall can put T_wc below 0 K.
 - Stated accuracy: 87 % of points within ±25 % away from the critical region, 40 % near it.
 - Selected with `CoolingInputs.coolant_correlation = "taylor"`. Designs keep Gnielinski until
   the owner picks the design correlation; the TN D-7207 benchmark reports both.
@@ -152,7 +157,49 @@ This matches the paper's report of throat heat flux about 60 % above its design 
 **What follows for design use:**
 - On a clean (soot-free) wall, MadPhy's Bartz likely **under-predicts** the gas-side heat flux
   at the throat, so the real wall would run hotter.
-- No coolant-side or pressure-drop comparison exists yet (Phase 4 gate open).
+## Benchmark (coolant side): NASA TN D-7207
+
+`plugins/rocket_engine/benchmarks/cooling/tn_d7207.json`, run by
+`tests/benchmarks/test_cooling_tn_d7207.py`.
+
+**The test case:** a GH2/LOX chamber of 150 AISI-347 tubes, cooled by LH2 at 2–3 MPa chamber
+pressure, six runs.
+- Inputs: Table I gives the tube geometry at 16 stations; Table II gives the run conditions.
+- Measurements read from the figures:
+  - coolant temperature and static pressure at five stations (run 91);
+  - hot-gas wall temperature as a range over runs 83 and 91;
+  - outlet-manifold temperature and pressure for every run.
+
+**How the test compares:**
+- Ratios are predicted/measured. Coolant temperature rise and pressure drop are counted from
+  the inlet state.
+- Both coolant correlations are run.
+- The error table is in the benchmark README.
+
+**What it shows (no pass threshold set; the owner judges):**
+- **Pressure drop: about 4× too low** with friction alone.
+  - The tubes narrow to a third of their inlet area at the throat, so the LH2 reaches about
+    250 m/s there.
+  - The measured static-pressure dip at the throat is mostly the momentum (acceleration)
+    term, which the march leaves out.
+  - Measured losses downstream of the throat (no pressure recovery, a 0.5 MPa outlet loss) are
+    larger again.
+- **Coolant temperature rise: 16–58 % too high with Gnielinski, −7 to +32 % with Taylor.**
+  - The gas side is Bartz with ideal CEA properties; the paper used calorimeter-measured h_g.
+  - So the heat-load error is not the coolant correlation's alone.
+- **Hot-gas wall temperature (run 91, against the middle of the range bar):**
+  - Gnielinski: 0.67–1.15;
+  - Taylor: 1.20–1.99. Taylor's (T_w/T_b)^−0.57 penalty lowers h_c at the large wall-to-bulk
+    ratios (about 10) here.
+
+**What the benchmark cannot show:**
+- **Tube, not milled channel:** the real section is a round-crowned tapered tube (Fig. 1),
+  modelled as a rectangle.
+- **No coolant-side corrections:** curvature (the paper needs one at the throat) and entrance
+  effects are not modelled.
+- **Stand-ins and assumptions:**
+  - the wall is AISI 347, modelled with the 304 table (a stand-in);
+  - the GH2 injection temperature is assumed.
 
 ## Known limits
 

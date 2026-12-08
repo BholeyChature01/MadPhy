@@ -1,0 +1,151 @@
+{
+  "id": "nasa-tn-d-7207-lh2-tube-cooled-chamber",
+  "what": "Coolant side and wall temperature: MadPhy's cooling march (Bartz gas side, Gnielinski or Taylor coolant side, Colebrook friction) versus NASA TN D-7207 measured LH2 coolant temperatures, coolant static pressures and hot-gas wall temperatures in a 150-tube AISI-347 GH2/LOX chamber",
+  "citation": {
+    "key": "nasa-tn-d-7207",
+    "authors": "Schacht, R. L.; Quentmeyer, R. J.",
+    "title": "Coolant-Side Heat-Transfer Rates for a Hydrogen-Oxygen Rocket and a New Technique for Data Correlation",
+    "year": 1973,
+    "publisher": "NASA TN D-7207",
+    "locator": "pp. 2-4 (apparatus, instrumentation); Table I (tube geometry), Table II (run conditions); Fig. 1 (chamber), Fig. 8 (hot-gas wall temperature), Figs. 9-10 (run 91 coolant pressure and temperature), Figs. 17-26 (other runs)",
+    "url": "https://ntrs.nasa.gov/citations/19730010241"
+  },
+  "geometry": {
+    "source": "Table I (printed p. 23); text p. 2 (150 AISI-347 tubes, throat diameter 12.7 cm, contraction and expansion area ratios 4.64, L* 137 cm, injector-to-throat 36.8 cm)",
+    "tube_count": 150,
+    "tube_material": "AISI-347 stainless steel (text p. 2); modelled with the aisi304 table, a flagged stand-in",
+    "throat_diameter_cm": 12.7,
+    "x_note": "Table I axial location X, cm, from the throat, positive downstream (toward the nozzle exit); stations 1-16, instrumented stations 2, 4, 7, 10, 14",
+    "station": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16],
+    "x_cm": [26.807, 20.386, 12.685, 3.175, 1.643, 0.820, 0.0, -1.643, -3.175, -5.398, -7.605, -12.220, -17.137, -22.21, -29.528, -35.278],
+    "tube_height_cm": [0.457, 0.442, 0.406, 0.330, 0.323, 0.320, 0.318, 0.322, 0.356, 0.424, 0.485, 0.572, 0.622, 0.638, 0.665, 0.688],
+    "tube_chord_cm": [0.564, 0.490, 0.401, 0.292, 0.277, 0.269, 0.267, 0.277, 0.302, 0.358, 0.411, 0.505, 0.561, 0.579, 0.579, 0.579],
+    "chamber_diameter_cm": [26.632, 23.178, 19.050, 13.952, 13.132, 12.807, 12.700, 13.132, 14.402, 16.967, 19.530, 23.833, 26.469, 27.356, 27.356, 27.356],
+    "throat_curvature_ratio": 0.999,
+    "throat_curvature_note": "not given in the paper (Fig. 1 has no throat radius): radius of the circle through stations 6, 7 and 8 (x, D/2) = 6.342 cm, divided by the throat radius 6.35 cm"
+  },
+  "runs": {
+    "source": "Table II (printed p. 24): chamber pressure, O/F, coolant flow (total, 150 tubes), coolant inlet pressure and temperature, tube wall thickness, chamber number",
+    "run": [44, 79, 83, 91, 92, 94],
+    "chamber_pressure_mpa": [2.088, 2.108, 2.115, 2.077, 2.070, 3.112],
+    "mixture_ratio": [6.310, 5.579, 5.540, 5.502, 5.506, 5.510],
+    "coolant_flow_kg_s": [4.345, 5.384, 7.058, 7.072, 9.866, 9.902],
+    "coolant_inlet_pressure_mpa": [4.238, 4.954, 5.051, 4.881, 6.337, 6.948],
+    "coolant_inlet_temperature_k": [27.6, 29.2, 26.8, 28.2, 30.9, 30.9],
+    "tube_wall_cm": [0.0254, 0.03048, 0.03048, 0.03048, 0.03048, 0.03048],
+    "chamber": [5, 9, 9, 12, 12, 12]
+  },
+  "propellants": {
+    "fuel": "H2",
+    "oxidizer": "O2(L)",
+    "fuel_temperature_k": 298.15,
+    "oxidizer_temperature_k": 90.17,
+    "coolant": "H2(L)"
+  },
+  "assumptions": [
+    "tube passage mapped to a rectangular channel: liner = tube wall t, rib = 2 t (two touching tube walls), channel height = h' - 2 t, count 150, so width = 2 pi (r + t)/150 - 2 t = chord - 2 t (Table I chords match 2 pi (r + t)/150 within 1 %); the real section is a tapered tube with a round crown (Fig. 1, section A-A)",
+    "gas-side contour linear between the Table I diameters; the march covers Table I's span (x = -35.278 to 26.807 cm), the manifolds sit about 1.5 cm beyond each end (Figs. 9-10)",
+    "counter-flow: coolant enters at the nozzle-exit manifold and leaves at the injector end (Fig. 1), as in the march; inlet state = Table II at x = 26.807 cm",
+    "gas side from Bartz with CEA (equilibrium, ideal c*) chamber properties; the paper used hot-gas h_g from calorimeter tests of the same chamber (p. 5, refs. 2-3), so T_wg errors here include Bartz's error",
+    "GH2 injection temperature not given (the coolant went to a burnoff, p. 5): 298.15 K assumed; LOX at its normal boiling point 90.17 K",
+    "AISI-347 tube conductivity: aisi304 table (stand-in, see docs/data_sources.md)",
+    "tube roughness not given (the paper ignored roughness, p. 10): hydraulically smooth (relative roughness 0)",
+    "para-hydrogen properties (CoolProp ParaHydrogen); the paper does not state the ortho/para form",
+    "no momentum (acceleration) pressure term in the march; the paper's own predictions include it (p. 11)"
+  ],
+  "measured_run91": {
+    "note": "run 91 only has fine-scale figures. Coolant thermocouples sit 1.27 cm either side of each station (p. 4), pressure taps 0.762 cm upstream (toward the injector, the figures' 'Upstream' arrow) of the station. Readings from 220-dpi renderings against the axis ticks; the inlet manifold reads 28.5 K (Table II 28.2 K) and 4.878 MPa (Table II 4.881 MPa)",
+    "station": [2, 4, 7, 10, 14],
+    "coolant_temperature": {
+      "source": "Fig. 10 (printed p. 33), filled = tube a, open = tube b; read +/-0.3 K",
+      "x_cm": [[19.116, 21.656], [1.905, 4.445], [-1.27, 1.27], [-6.668, -4.128], [-23.48, -20.94]],
+      "tube_a_k": [[33.4, 32.1], [41.2, 39.5], [40.2, 40.6], [45.2, 43.8], [50.8, 50.8]],
+      "tube_b_k": [[32.5, 31.2], [42.3, 41.2], [41.5, 41.8], [48.4, 47.3], [null, 48.5]],
+      "excluded": "station 14, tube b at x = -23.48 cm reads 59.8 K: 1.2 K above the outlet manifold, 9 K above tube a at the same point and 11 K above tube b 2.5 cm upstream; not used",
+      "outlet_manifold_k": 58.6,
+      "outlet_manifold_x_cm": -37.0
+    },
+    "coolant_pressure": {
+      "source": "Fig. 9 (printed p. 32), filled = tube a, open = tube b; read +/-0.01 MPa",
+      "x_cm": [19.624, 2.413, -0.762, -6.16, -22.972],
+      "tube_a_mpa": [4.709, 3.965, 3.161, 3.386, 3.450],
+      "tube_b_mpa": [4.741, 3.902, 3.270, 3.338, 3.410],
+      "outlet_manifold_mpa": 2.898
+    },
+    "hot_wall_temperature": {
+      "source": "Fig. 8 (printed p. 31), range bars of runs 83 and 91 together; bar ends read +/-5 K",
+      "x_cm": [20.386, 3.175, 0.0, -5.398, -22.21],
+      "low_k": [328, 525, 720, 497, 613],
+      "high_k": [391, 613, 754, 623, 751]
+    }
+  },
+  "measured_outlet": {
+    "note": "outlet-manifold coolant temperature and static pressure for every run, read from the coarse figures (temperature +/-1 K, pressure +/-0.07 MPa: Fig. 19's inlet diamond reads 4.985 against Table II 5.051 MPa); run 94 has no outlet pressure point in Fig. 21",
+    "run": [44, 79, 83, 91, 92, 94],
+    "temperature_k": [77.3, 77.7, 61.0, 58.6, 52.3, 57.6],
+    "temperature_source": ["Fig. 22", "Fig. 23", "Fig. 24", "Fig. 10", "Fig. 25", "Fig. 26"],
+    "pressure_mpa": [3.275, 3.535, 3.136, 2.898, 3.338, null],
+    "pressure_source": ["Fig. 17", "Fig. 18", "Fig. 19", "Fig. 9", "Fig. 20", "Fig. 21 (no outlet point)"]
+  },
+  "achieved": {
+    "note": "predicted/measured; regression values from the march without a momentum pressure term (friction only); re-derive if the model changes",
+    "gnielinski": {
+      "44": {
+        "outlet_temperature_rise": [1.4068232],
+        "outlet_pressure_drop": [0.25676602]
+      },
+      "79": {
+        "outlet_temperature_rise": [1.1764062],
+        "outlet_pressure_drop": [0.24811723]
+      },
+      "83": {
+        "outlet_temperature_rise": [1.2582598],
+        "outlet_pressure_drop": [0.2425769]
+      },
+      "91": {
+        "outlet_temperature_rise": [1.3702357],
+        "outlet_pressure_drop": [0.24367191],
+        "coolant_temperature_rise": [1.2394975, 1.1622703, 1.2771153, 1.2907064, 1.525199, 1.3622782, 1.2437698, 1.2260115, 1.5022005, 1.5088251],
+        "coolant_pressure_drop": [0.070726768, 0.17870774, 0.17597176, 0.28189343, 0.32297626],
+        "hot_wall_temperature": [1.1482708, 1.1189666, 0.96450237, 1.03092, 0.67014994]
+      },
+      "92": {
+        "outlet_temperature_rise": [1.4339096],
+        "outlet_pressure_drop": [0.2500043]
+      },
+      "94": {
+        "outlet_temperature_rise": [1.5829097],
+        "outlet_pressure_drop": [null]
+      }
+    },
+    "taylor": {
+      "44": {
+        "outlet_temperature_rise": [1.0597396],
+        "outlet_pressure_drop": [0.21092755]
+      },
+      "79": {
+        "outlet_temperature_rise": [0.9313741],
+        "outlet_pressure_drop": [0.2186679]
+      },
+      "83": {
+        "outlet_temperature_rise": [1.0286068],
+        "outlet_pressure_drop": [0.22204599]
+      },
+      "91": {
+        "outlet_temperature_rise": [1.1198254],
+        "outlet_pressure_drop": [0.22343881],
+        "coolant_temperature_rise": [1.1203376, 1.0798093, 1.1349686, 1.145056, 1.3557106, 1.2109914, 1.090567, 1.0844429, 1.2516365, 1.2642579],
+        "coolant_pressure_drop": [0.070547302, 0.16987339, 0.1647159, 0.26057171, 0.29695334],
+        "hot_wall_temperature": [1.9899144, 1.5355941, 1.2589415, 1.5573392, 1.1987004]
+      },
+      "92": {
+        "outlet_temperature_rise": [1.2594488],
+        "outlet_pressure_drop": [0.24066199]
+      },
+      "94": {
+        "outlet_temperature_rise": [1.3242302],
+        "outlet_pressure_drop": [null]
+      }
+    }
+  }
+}

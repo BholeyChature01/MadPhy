@@ -38,7 +38,7 @@
       "liner_thickness": "0.8 mm",
       "channel_roughness": "10 um",
       "throat_curvature_ratio": 1.5,
-      "coolant_inlet_pressure": "60 bar",
+      "coolant_inlet_pressure": "68 bar",
       "hot_wall_temperature_limit": "1000 K",
       "coolant_wall_temperature_limit": "1000 K",
       "structure": {
@@ -59,7 +59,7 @@
   "feed": {
     "fuel_line_pressure_drop": "3 bar",
     "oxidizer_line_pressure_drop": "2 bar",
-    "fuel_tank_pressure_limit": "70 bar",
+    "fuel_tank_pressure_limit": "75 bar",
     "oxidizer_tank_pressure_limit": "35 bar"
   },
   "assembly": {

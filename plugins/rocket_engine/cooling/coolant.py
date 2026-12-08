@@ -5,6 +5,10 @@ RP-1 uses pure n-dodecane as a stand-in. Its error is computed here against the 
 of Huber, Lemmon, Ott & Bruno, Energy & Fuels 23 (2009) 3083, Table 3 (288.7 K, 101.325 kPa);
 that surrogate itself matches measured RP-1 within 0.4 % density, 2 % viscosity and 4 % thermal
 conductivity (same paper, Conclusions). The error is only known at that one state.
+
+Liquid hydrogen ("H2(L)") is CoolProp's para-hydrogen (Leachman et al., J. Phys. Chem. Ref. Data
+38 (2009) 721). LH2 stored for some time is near-equilibrium para at about 20 K; the sources
+used here (NASA TN D-7207) do not state the ortho/para form, so it is labelled an assumption.
 """
 
 from __future__ import annotations
@@ -97,10 +101,16 @@ def coolant_for(propellant: str) -> Coolant:
         fluid, note = "Methane", None
     elif propellant == "O2(L)":  # injector oxidizer (Phase 5), never a coolant here
         fluid, note = "Oxygen", None
+    elif propellant == "H2(L)":
+        fluid = "ParaHydrogen"
+        note = (
+            "para-hydrogen assumed for liquid hydrogen (ortho/para form not stated; CoolProp "
+            "Leachman et al. 2009 EOS)"
+        )
     elif propellant == "RP-1":
         fluid, note = "n-Dodecane", _rp1_stand_in_note()
     else:
         raise CoolantError(
-            f"no coolant model for propellant {propellant!r}; supported: CH4(L), RP-1, O2(L)"
+            f"no coolant model for propellant {propellant!r}; supported: CH4(L), RP-1, H2(L), O2(L)"
         )
     return Coolant(propellant, fluid, note, float(CP.PropsSI("Pcrit", fluid)))

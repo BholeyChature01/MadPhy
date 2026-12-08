@@ -205,13 +205,15 @@ roughly 20 GB, past this laptop's budget).
 
 The kerolox example was re-sized for the GRCop-42 structure checks: 121 channels × 0.5 mm, liner
 0.9 mm, coolant rings 4 × 12 mm (`docs/theory/structure.md`, `assembly.md`). Both bell examples
-now pass every ERROR check. The kerolox run was built by the CLI without
-`--allow-failed-checks` (exit 0, no CHECKS-FAILED stamp):
+now pass every ERROR check. Both runs were built by the CLI without `--allow-failed-checks`
+(exit 0, no CHECKS-FAILED stamp):
 
-| Kernel | Result | Time | Peak memory | Volume vs reference |
-|---|---|---|---|---|
-| CadQuery, cuts in batches of 10 | valid B-rep, STEP + STL, watertight, 1 component, genus 169 | 265 s | 5.0 GB | +0.31 % |
-| PicoGK, 0.2 mm voxels | watertight, 1 component, genus 169 | 59 s | 5.4 GB (predicted 5.2) | +0.72 % |
+| Engine | Kernel | Result | Time | Peak memory | Volume vs reference |
+|---|---|---|---|---|---|
+| kerolox (121 channels) | CadQuery, cuts in batches of 10 | valid B-rep, STEP + STL, watertight, 1 component, genus 169 | 265 s | 5.0 GB | +0.31 % |
+| kerolox | PicoGK, 0.2 mm voxels | watertight, 1 component, genus 169 | 59 s | 5.4 GB (predicted 5.2) | +0.72 % |
+| methalox (80 channels) | CadQuery, cuts in batches of 10 | valid B-rep, STEP + STL, watertight, 1 component, genus 128 | 132 s | 3.9 GB | +0.55 % |
+| methalox | PicoGK, 0.2 mm voxels | watertight, 1 component, genus 128 | 60 s | 5.3 GB (predicted 5.7) | +0.84 % |
 
 - **The throat channels are 0.277 mm wide**, so at 0.2 mm they span 1.4 voxels and the build
   log warns. The PicoGK genus matches CadQuery's, so none closed up, but their shape is coarse.
@@ -228,6 +230,6 @@ now pass every ERROR check. The kerolox run was built by the CLI without
     on those four.
   - The voxel-size exponent still comes from the benchmark section alone.
   - The benchmark section itself keeps its two measured points.
-  - The GUI shows the prediction for a spec after Design. On this engine it predicted 5.2 GB
-    against 5.4 GB measured. The watchdog remains the hard limit.
+  - The GUI shows the prediction for a spec after Design. On these engines it predicted 5.2
+    and 5.7 GB against 5.4 and 5.3 GB measured. The watchdog remains the hard limit.
 

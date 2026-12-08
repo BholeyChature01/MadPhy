@@ -27,6 +27,7 @@ from rocket_engine.references import (
     ELHIRTSI_ZEBBICHE_2023,
     INCROPERA_2007,
     NACA_1135,
+    ROARK_2002,
     RP_1311_P1,
     SP_125,
 )
@@ -412,6 +413,7 @@ THIN_WALL_RATIO = 0.1
 
 
 def _thin_wall(design: Design) -> Outcome:
+    """Jacket only: the liner uses rib-span beam bending, not a pR/t formula."""
     if skip := _no_structure(design):
         return skip
     keys = ("cooling_wall_radius", "liner_thickness", "channel_height", "wall_thickness")
@@ -423,14 +425,10 @@ def _thin_wall(design: Design) -> Outcome:
         hc.quantity.m_as("m"),
         wt.quantity.m_as("m"),
     )
-    liner = float((t / (rm + 0.5 * t)).max())
     jacket = float(((w - t - h) / (rm + t + h)).max())
     return Outcome(
-        passed=max(liner, jacket) <= THIN_WALL_RATIO,
-        message=(
-            f"max t/R: liner {liner:.3f}, jacket {jacket:.3f} "
-            f"(thin-wall screening bound {THIN_WALL_RATIO})"
-        ),
+        passed=jacket <= THIN_WALL_RATIO,
+        message=f"max jacket t/R {jacket:.3f} (thin-wall screening bound {THIN_WALL_RATIO})",
     )
 
 
@@ -631,11 +629,11 @@ def rocket_checks() -> CheckRegistry:
             ),
             Check(
                 "rocket_engine.liner_stress_margin",
-                "Liner combined stress (SP-125 eq. 4-31) x safety factor within the user's yield",
+                "Liner rib-span bending + thermal stress x safety factor within the user's yield",
                 CheckCategory.MARGIN,
                 Severity.ERROR,
-                _stress_margin("liner_stress_profile", "liner stress"),
-                (SP_125.model_copy(update={"locator": "eq. (4-31) p. 109"}),),
+                _stress_margin("liner_stress_profile", "liner rib-span + thermal stress"),
+                (ROARK_2002, SP_125.model_copy(update={"locator": "eq. (4-31) thermal term"})),
             ),
             Check(
                 "rocket_engine.jacket_stress_margin",
@@ -655,7 +653,7 @@ def rocket_checks() -> CheckRegistry:
             ),
             Check(
                 "rocket_engine.thin_wall_validity",
-                "Liner and jacket are thin enough for the pR/t stress formulas",
+                "Jacket is thin enough for the pR/t hoop stress formula",
                 CheckCategory.SANITY,
                 Severity.WARNING,
                 _thin_wall,

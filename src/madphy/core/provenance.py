@@ -543,8 +543,11 @@ class ProvenanceGraph(BaseModel):
     # -- constructors ------------------------------------------------------------------
 
     def spec_input(self, name: str, quantity: Quantity, *, defaulted: bool = False) -> Value:
-        """Record a quantity taken from the spec (flagged if it is a schema default)."""
-        quantity = QuantityAnnotation().validate(quantity)  # units required, finite
+        """Record a quantity taken from the spec (flagged if it is a schema default).
+
+        A list-valued quantity is allowed: a spec table column (for example cooling stations).
+        """
+        quantity = QuantityAnnotation(allow_array=True).validate(quantity)  # units, finite
         flags: tuple[Flag, ...] = ()
         if defaulted:
             flags = (

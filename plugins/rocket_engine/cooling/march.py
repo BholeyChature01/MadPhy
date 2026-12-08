@@ -44,6 +44,7 @@ __all__ = [
     "ChannelStation",
     "CoolingInputs",
     "CoolingResult",
+    "channel_layout",
     "march",
     "segment_geometry",
 ]
@@ -151,6 +152,36 @@ def _segments(x: FloatArray, r: FloatArray, step: float) -> tuple[FloatArray, Fl
     return np.concatenate(xs), np.concatenate(rs)
 
 
+@dataclass(frozen=True)
+class ChannelLayout:
+    """Wall segments and the channel geometry on them (no thermal solution)."""
+
+    x: FloatArray  # segment midpoints
+    r: FloatArray
+    ds: FloatArray  # segment wall length
+    count: IntArray
+    height: FloatArray
+    rib_width: FloatArray
+    liner_thickness: FloatArray
+    width: FloatArray  # 2 pi (r + t_w) / N - w_rib
+    held: int  # segments outside the station table's x range
+
+
+def channel_layout(
+    wall_x: tuple[float, ...],
+    wall_r: tuple[float, ...],
+    stations: tuple[ChannelStation, ...],
+    step: float = STEP_M,
+) -> ChannelLayout:
+    xs, rs = _segments(np.asarray(wall_x), np.asarray(wall_r), step)
+    xm, rm = 0.5 * (xs[1:] + xs[:-1]), 0.5 * (rs[1:] + rs[:-1])
+    n, h, rib, tw = segment_geometry(stations, xm)
+    sx = [s.x for s in stations]
+    held = int(np.sum((xm < min(sx)) | (xm > max(sx)))) if len(sx) > 1 else 0
+    width = 2.0 * math.pi * (rm + tw) / n - rib
+    return ChannelLayout(xm, rm, np.hypot(np.diff(xs), np.diff(rs)), n, h, rib, tw, width, held)
+
+
 def _mach(area_ratio: float, gamma: float, supersonic: bool) -> float:
     if area_ratio <= 1.0 + 1e-12:
         return 1.0
@@ -167,14 +198,10 @@ def march(c: CoolingInputs) -> CoolingResult:
         return float(np.interp(t, kt, kv))  # clamps outside the table; counted below
 
     cool = coolant_for(c.coolant)
-    xs, rs = _segments(np.asarray(c.wall_x), np.asarray(c.wall_r), c.step)
-    n_seg = len(xs) - 1
-    xm, rm = 0.5 * (xs[1:] + xs[:-1]), 0.5 * (rs[1:] + rs[:-1])
-    ds = np.hypot(np.diff(xs), np.diff(rs))
-    n, h_ch, w_rib, tw = segment_geometry(c.stations, xm)
-    sx = [s.x for s in c.stations]
-    held = int(np.sum((xm < min(sx)) | (xm > max(sx)))) if len(sx) > 1 else 0
-    width = 2.0 * math.pi * (rm + tw) / n - w_rib
+    lay = channel_layout(c.wall_x, c.wall_r, c.stations, c.step)
+    xm, rm, ds, width, held = lay.x, lay.r, lay.ds, lay.width, lay.held
+    n, h_ch, w_rib, tw = lay.count, lay.height, lay.rib_width, lay.liner_thickness
+    n_seg = len(xm)
     if np.any(width <= 0.0):
         raise ValueError("channel width <= 0 somewhere; see check channel_width_positive")
     dh = 2.0 * width * h_ch / (width + h_ch)

@@ -343,9 +343,11 @@ def design_structure(d: Design, spec: RocketEngineSpec) -> None:
         return value
 
     t_o: Quantity = (
-        v("wall_thickness").quantity - v("liner_thickness").quantity - v("channel_height").quantity
+        v("wall_thickness").quantity
+        - v("liner_thickness_profile").quantity
+        - v("channel_height_profile").quantity
     )
-    if t_o.m <= 0:
+    if t_o.m.min() <= 0:
         d.not_computed("structure", "no jacket left outside the channels (see channels_fit_wall)")
         return
     table_keys = {
@@ -369,26 +371,27 @@ def design_structure(d: Design, spec: RocketEngineSpec) -> None:
         "coolant_pressure_profile",
         "gas_static_pressure_profile",
         "channel_width_profile",
-        "liner_thickness",
         _HOT,
         _COLD,
         "elastic_modulus",
         "poisson_ratio",
     )
-    liner_args: dict[str, Any] = {k: v(k) for k in liner_keys} | {"thermal_expansion": v(alpha)}
+    liner_args: dict[str, Any] = {k: v(k) for k in liner_keys} | {
+        "thermal_expansion": v(alpha),
+        "liner_thickness": v("liner_thickness_profile"),  # per segment (cooling stations)
+    }
     d.put("liner_stress_profile", g.evaluate(liner_rib_span_stress, **liner_args))
     jacket_keys = (
         "coolant_pressure_profile",
         "gas_static_pressure_profile",
         "cooling_wall_radius",
-        "liner_thickness",
-        "channel_height",
         "wall_thickness",
     )
-    d.put(
-        "jacket_hoop_stress_profile",
-        g.evaluate(jacket_hoop_stress, **{k: v(k) for k in jacket_keys}),  # type: ignore[arg-type]
-    )
+    jacket_args: dict[str, Any] = {k: v(k) for k in jacket_keys} | {
+        "liner_thickness": v("liner_thickness_profile"),
+        "channel_height": v("channel_height_profile"),
+    }
+    d.put("jacket_hoop_stress_profile", g.evaluate(jacket_hoop_stress, **jacket_args))
     sourced = [
         name
         for name, given in (

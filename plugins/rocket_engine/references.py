@@ -6,6 +6,7 @@ from madphy.core.provenance import Citation
 
 __all__ = [
     "ALDO_ARGROW_1994",
+    "ANDERSON_2003",
     "BARTZ_1957",
     "COLEBROOK_1939",
     "COOLPROP_2014",
@@ -22,6 +23,7 @@ __all__ = [
     "SP_125",
     "SP_8120",
     "TAYLOR_1968",
+    "TN_D7207",
     "TP_2002_211556",
     "TP_2862",
     "VENTERS_2019",
@@ -178,6 +180,26 @@ WINTERTON_1998 = Citation(
     publisher="Int. J. Heat Mass Transfer 41(4-5), 809-810",
     locator="Nu = 0.023 Re^0.8 Pr^0.4 (heating) as the form in use",
     doi="10.1016/S0017-9310(97)00177-4",
+)
+
+ANDERSON_2003 = Citation(
+    key="anderson-2003",
+    authors="Anderson, J. D.",
+    title="Modern Compressible Flow: With Historical Perspective, 3rd edition",
+    year=2003,
+    publisher="McGraw-Hill",
+)
+
+TN_D7207 = Citation(
+    key="nasa-tn-d-7207",
+    authors="Schacht, R. L.; Quentmeyer, R. J.",
+    title=(
+        "Coolant-Side Heat-Transfer Rates for a Hydrogen-Oxygen Rocket and a New Technique for "
+        "Data Correlation"
+    ),
+    year=1973,
+    publisher="NASA TN D-7207 (NTRS 19730010241)",
+    url="https://ntrs.nasa.gov/citations/19730010241",
 )
 
 COLEBROOK_1939 = Citation(

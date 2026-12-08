@@ -107,10 +107,23 @@ All the fuel flows through the channels, counter to the gas. It enters at the no
 the spec's fuel temperature and the user's inlet pressure.
 
 - **Energy:** h_b += q · 2π r · ds / ṁ. The total heat load equals ṁ Δh (test, to 0.1 %).
-- **Pressure:** dp = f (ds / D_h) G² / (2ρ), the Darcy form.
-  - f comes from Colebrook (1939) for Re ≥ 2300. Below that, f = 64/Re, and the segment is
-    counted as laminar.
-  - The absolute roughness is a user input.
+- **Pressure:** friction plus momentum (added 2026-12-09).
+  - **Friction:** dp = f (ds / D_h) G² / (2ρ), the Darcy form. f comes from Colebrook (1939)
+    for Re ≥ 2300. Below that, f = 64/Re, and the segment is counted as laminar. The absolute
+    roughness is a user input.
+  - **Momentum:** dp = −G dv between segments, the steady quasi-one-dimensional momentum
+    equation (Anderson, *Modern Compressible Flow*, ch. 5; locator unchecked against a copy).
+    v = G/ρ, with G the local mass flux. Heating (falling density), narrowing channels and
+    bifurcations accelerate the coolant; widening channels recover pressure (ideally, with no
+    diffuser loss). TN D-7207 (p. 11) counts both terms.
+  - Why it was added: the TN D-7207 benchmark. Friction alone gave a quarter of the measured
+    LH2 pressure drop, because the coolant reaches about 250 m/s at the throat.
+  - Not modelled:
+    - manifold entry and exit losses (empirical loss coefficients; the owner's call); the inlet
+      pressure is the static pressure in the first segment;
+    - the coolant's kinetic energy in the energy balance (static enthalpy is marched).
+  - The examples' coolant inlet pressures were raised for it (`docs/theory/structure.md`).
+  - `momentum_pressure_drop` in the march result gives the momentum share.
 - **Properties:** CoolProp (Bell et al. 2014) at (p, h).
   - Methane: the reference EOS.
   - RP-1: pure n-dodecane, a stand-in. Against Huber et al. (2009, Table 3) at 288.7 K and
@@ -177,19 +190,23 @@ pressure, six runs.
 - The error table is in the benchmark README.
 
 **What it shows (no pass threshold set; the owner judges):**
-- **Pressure drop: about 4× too low** with friction alone.
+- **Pressure drop, friction only: about 4× too low.**
   - The tubes narrow to a third of their inlet area at the throat, so the LH2 reaches about
     250 m/s there.
-  - The measured static-pressure dip at the throat is mostly the momentum (acceleration)
-    term, which the march leaves out.
-  - Measured losses downstream of the throat (no pressure recovery, a 0.5 MPa outlet loss) are
-    larger again.
-- **Coolant temperature rise: 16–58 % too high with Gnielinski, −7 to +32 % with Taylor.**
+  - The measured static-pressure dip at the throat is mostly the momentum (acceleration) term.
+  - That term was then added to the march.
+- **Pressure drop with momentum (Gnielinski):**
+  - outlet drop 0.50–0.68 × measured;
+  - run 91 stations 0.31–1.19 ×.
+  - What is still missing: the manifold entry loss (station 2) and the outlet-manifold loss
+    (0.5 MPa measured between station 14 and the manifold); the measured flow also recovers
+    less pressure after the throat than the ideal momentum term gives.
+- **Coolant temperature rise: 8–53 % too high with Gnielinski, −8 to +29 % with Taylor.**
   - The gas side is Bartz with ideal CEA properties; the paper used calorimeter-measured h_g.
   - So the heat-load error is not the coolant correlation's alone.
 - **Hot-gas wall temperature (run 91, against the middle of the range bar):**
-  - Gnielinski: 0.67–1.15;
-  - Taylor: 1.20–1.99. Taylor's (T_w/T_b)^−0.57 penalty lowers h_c at the large wall-to-bulk
+  - Gnielinski: 0.68–1.15;
+  - Taylor: 1.22–1.99. Taylor's (T_w/T_b)^−0.57 penalty lowers h_c at the large wall-to-bulk
     ratios (about 10) here.
 
 **What the benchmark cannot show:**

@@ -108,12 +108,13 @@ ratios are stress × SF / yield(T):
 
 | Example | Change | Liner | Closeout |
 |---|---|---|---|
-| kerolox | 121 channels × 0.5 mm (was 90 × 0.4), liner 0.9 mm (was 1.0), coolant inlet 66 bar (was 60) | 0.83 | 0.56 |
-| methalox | 80 channels (was 60), liner 0.8 mm (was 1.0); wall stays 3 mm | 0.91 | 0.92 |
+| kerolox | 121 channels × 0.5 mm (was 90 × 0.4), liner 0.9 mm (was 1.0), coolant inlet 71 bar (was 60; 66, then 71 once the march gained its momentum term) | 0.83 | 0.56 |
+| methalox | 80 channels (was 60), liner 0.8 mm (was 1.0); wall stays 3 mm; coolant inlet 68 bar (was 60; momentum term) | 0.91 | 0.92 |
 
-- **Kerolox is close to its edges.** The hot wall peaks at 702 °C, 3 K inside the end of the
-  conductivity data. The pressure drop is 39 bar against the 66 bar inlet. With 120 channels the
-  wall passes 705 °C (a warning); with 125 the coolant runs out of pressure.
+- **Kerolox is close to its edges.** The hot wall peaks at 704 °C, 1 K inside the end of the
+  conductivity data. The pressure drop is 41 bar against the 71 bar inlet (the placeholder fuel
+  tank limit was raised from 70 to 75 bar for it). With the friction-only march, 120 channels
+  put the wall past 705 °C (a warning) and 125 ran the coolant out of pressure.
 - **What drives the liner stress.** It is mostly rib-span bending Δp w²/(2t²), so narrower
   channels (more of them) were the lever. A thinner liner lowered the ratio as well: the wall
   is cooler, so the yield is higher.

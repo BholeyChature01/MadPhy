@@ -51,7 +51,7 @@
     "AISI-347 tube conductivity: aisi304 table (stand-in, see docs/data_sources.md)",
     "tube roughness not given (the paper ignored roughness, p. 10): hydraulically smooth (relative roughness 0)",
     "para-hydrogen properties (CoolProp ParaHydrogen); the paper does not state the ortho/para form",
-    "no momentum (acceleration) pressure term in the march; the paper's own predictions include it (p. 11)"
+    "pressure: friction plus the momentum term (added 2026-12-09 after this benchmark showed friction alone gave about a quarter of the measured drop); no manifold entry or exit losses"
   ],
   "measured_run91": {
     "note": "run 91 only has fine-scale figures. Coolant thermocouples sit 1.27 cm either side of each station (p. 4), pressure taps 0.762 cm upstream (toward the injector, the figures' 'Upstream' arrow) of the station. Readings from 220-dpi renderings against the axis ticks; the inlet manifold reads 28.5 K (Table II 28.2 K) and 4.878 MPa (Table II 4.881 MPa)",
@@ -88,62 +88,62 @@
     "pressure_source": ["Fig. 17", "Fig. 18", "Fig. 19", "Fig. 9", "Fig. 20", "Fig. 21 (no outlet point)"]
   },
   "achieved": {
-    "note": "predicted/measured; regression values from the march without a momentum pressure term (friction only); re-derive if the model changes",
+    "note": "predicted/measured; regression values from the march with friction and momentum pressure terms (2026-12-09); re-derive if the model changes",
     "gnielinski": {
       "44": {
-        "outlet_temperature_rise": [1.4068232],
-        "outlet_pressure_drop": [0.25676602]
+        "outlet_temperature_rise": [1.3982644],
+        "outlet_pressure_drop": [0.67683003]
       },
       "79": {
-        "outlet_temperature_rise": [1.1764062],
-        "outlet_pressure_drop": [0.24811723]
+        "outlet_temperature_rise": [1.164089],
+        "outlet_pressure_drop": [0.60305234]
       },
       "83": {
-        "outlet_temperature_rise": [1.2582598],
-        "outlet_pressure_drop": [0.2425769]
+        "outlet_temperature_rise": [1.22854],
+        "outlet_pressure_drop": [0.5672999]
       },
       "91": {
-        "outlet_temperature_rise": [1.3702357],
-        "outlet_pressure_drop": [0.24367191],
-        "coolant_temperature_rise": [1.2394975, 1.1622703, 1.2771153, 1.2907064, 1.525199, 1.3622782, 1.2437698, 1.2260115, 1.5022005, 1.5088251],
-        "coolant_pressure_drop": [0.070726768, 0.17870774, 0.17597176, 0.28189343, 0.32297626],
-        "hot_wall_temperature": [1.1482708, 1.1189666, 0.96450237, 1.03092, 0.67014994]
+        "outlet_temperature_rise": [1.3304635],
+        "outlet_pressure_drop": [0.59868616],
+        "coolant_temperature_rise": [1.2412562, 1.1647683, 1.1396914, 1.2251573, 1.2315035, 1.1860858, 1.1419034, 1.0812283, 1.4414021, 1.4432747],
+        "coolant_pressure_drop": [0.31000294, 1.1921529, 1.100427, 0.84715712, 0.79501629],
+        "hot_wall_temperature": [1.1476079, 1.1042771, 0.94782277, 1.0266218, 0.67688492]
       },
       "92": {
-        "outlet_temperature_rise": [1.4339096],
-        "outlet_pressure_drop": [0.2500043]
+        "outlet_temperature_rise": [1.3787714],
+        "outlet_pressure_drop": [0.50087872]
       },
       "94": {
-        "outlet_temperature_rise": [1.5829097],
+        "outlet_temperature_rise": [1.5317847],
         "outlet_pressure_drop": [null]
       }
     },
     "taylor": {
       "44": {
-        "outlet_temperature_rise": [1.0597396],
-        "outlet_pressure_drop": [0.21092755]
+        "outlet_temperature_rise": [1.0483791],
+        "outlet_pressure_drop": [0.49757897]
       },
       "79": {
-        "outlet_temperature_rise": [0.9313741],
-        "outlet_pressure_drop": [0.2186679]
+        "outlet_temperature_rise": [0.91811449],
+        "outlet_pressure_drop": [0.47464254]
       },
       "83": {
-        "outlet_temperature_rise": [1.0286068],
-        "outlet_pressure_drop": [0.22204599]
+        "outlet_temperature_rise": [1.0048523],
+        "outlet_pressure_drop": [0.45245286]
       },
       "91": {
-        "outlet_temperature_rise": [1.1198254],
-        "outlet_pressure_drop": [0.22343881],
-        "coolant_temperature_rise": [1.1203376, 1.0798093, 1.1349686, 1.145056, 1.3557106, 1.2109914, 1.090567, 1.0844429, 1.2516365, 1.2642579],
-        "coolant_pressure_drop": [0.070547302, 0.16987339, 0.1647159, 0.26057171, 0.29695334],
-        "hot_wall_temperature": [1.9899144, 1.5355941, 1.2589415, 1.5573392, 1.1987004]
+        "outlet_temperature_rise": [1.0870885],
+        "outlet_pressure_drop": [0.47657176],
+        "coolant_temperature_rise": [1.1225656, 1.0824389, 1.0421597, 1.1017214, 1.1614726, 1.0920179, 1.0249153, 0.99032012, 1.2067217, 1.2169692],
+        "coolant_pressure_drop": [0.29953579, 1.0526897, 0.9301707, 0.684301, 0.63378408],
+        "hot_wall_temperature": [1.9882432, 1.5069291, 1.2260689, 1.5521221, 1.2177511]
       },
       "92": {
-        "outlet_temperature_rise": [1.2594488],
-        "outlet_pressure_drop": [0.24066199]
+        "outlet_temperature_rise": [1.2182541],
+        "outlet_pressure_drop": [0.43819691]
       },
       "94": {
-        "outlet_temperature_rise": [1.3242302],
+        "outlet_temperature_rise": [1.2850382],
         "outlet_pressure_drop": [null]
       }
     }

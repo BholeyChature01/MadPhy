@@ -11,16 +11,18 @@ import numpy as np
 import pytest
 
 from rocket_engine.cooling import _INPUTS, _inputs
+from rocket_engine.cooling.coolant import coolant_for
 from rocket_engine.cooling.march import ChannelStation, CoolingInputs, march, segment_geometry
 from rocket_engine.plugin import PLUGIN
 from rocket_engine.spec import RocketEngineSpec
 
 EXAMPLES = Path(__file__).resolve().parents[3] / "examples"
 
-# Today's constant-channel march (commit 8c22b88) on the methalox example with the CuCrZr table:
-SNAPSHOT_TWG_MAX = 954.2240297792803
-SNAPSHOT_P_OUT = 4734729.87994975
-SNAPSHOT_HEAT_LOAD = 927784.9779673285
+# Constant-channel march on the methalox example (68 bar inlet) with the CuCrZr table, momentum
+# term included (2026-12-09; before: friction only, 60 bar inlet):
+SNAPSHOT_TWG_MAX = 953.9656597001369
+SNAPSHOT_P_OUT = 5176397.687722063
+SNAPSHOT_HEAT_LOAD = 926752.2403778826
 H, RIB, TW, N = 1.0e-3, 1.0e-3, 0.8e-3, 80
 
 
@@ -92,7 +94,7 @@ def test_taylor_option_runs_and_counts_out_of_range(base: CoolingInputs) -> None
 def _hydrogen_steel(base: CoolingInputs, step: float) -> CoolingInputs:
     """LH2 in thin steel tubes (TN D-7207-like): low wall k, so the solver's lower bracket
     (T_wg = T_bulk) puts the coolant-side wall below 0 K."""
-    st = (ChannelStation(0.0, N, H, 0.6e-3, 0.3e-3),)
+    st = (ChannelStation(0.0, N, 3.0e-3, 0.6e-3, 0.3e-3),)
     return dataclasses.replace(
         base, stations=st, coolant="H2(L)", material="aisi304", inlet_temperature=28.0,
         inlet_pressure=5.0e6, mass_flow=0.5, coolant_correlation="taylor", step=step,
@@ -113,3 +115,25 @@ def test_taylor_entrance_term_bounded_below_its_x_over_d_range(base: CoolingInpu
     rise = (ty.coolant_wall_temperature - ty.coolant_temperature)[-1]
     rise_gn = (gn.coolant_wall_temperature - gn.coolant_temperature)[-1]
     assert rise > 0.3 * rise_gn
+
+
+def test_momentum_term_constant_area_is_g2_times_specific_volume_change(
+    base: CoolingInputs,
+) -> None:
+    # quasi-1D momentum, dp = -G dv: with constant G it sums to G^2 (1/rho_out - 1/rho_in)
+    h2 = _hydrogen_steel(base, 1.0e-3)
+    r_c = 2.0 * h2.throat_radius  # straight cylinder upstream of the throat: constant G
+    c = dataclasses.replace(
+        h2, wall_x=(-0.3, -0.05), wall_r=(r_c, r_c), coolant_correlation="gnielinski"
+    )
+    r = march(c)
+    cool = coolant_for(c.coolant)
+    rho = [
+        cool.state(p, cool.enthalpy(t, p)).density
+        for p, t in ((r.coolant_pressure[-1], r.coolant_temperature[-1]),
+                     (r.coolant_pressure[0], r.coolant_temperature[0]))
+    ]  # fmt: skip
+    g = c.mass_flow / (N * r.channel_width[0] * r.channel_height[0])
+    expected = g * g * (1.0 / rho[1] - 1.0 / rho[0])
+    assert expected > 1.0e4  # hydrogen heats and expands: a real acceleration
+    assert r.momentum_pressure_drop == pytest.approx(expected, rel=2e-2)

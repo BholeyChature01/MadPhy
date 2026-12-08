@@ -19,7 +19,12 @@ channel pitch,
 
 with s_h = 2 pi r / N (gas-side arc), s_m = 2 pi (r + t_w/2) / N, eta = tanh(mL)/(mL),
 m = sqrt(2 h_c / (k w_rib)), L = h. Then the coolant takes the heat (enthalpy balance) and loses
-pressure dp = f (ds / D_h) rho v^2 / 2 (Darcy, Colebrook). Coolant properties from CoolProp at
+pressure dp = f (ds / D_h) rho v^2 / 2 (Darcy, Colebrook) plus the momentum (acceleration) term
+dp = -G dv of steady quasi-1D flow between segments (v = G / rho, G the local mass flux; heating,
+area change and bifurcations all accelerate the coolant; NASA TN D-7207 p. 11 counts both
+terms). Inlet pressure is the static pressure in the first segment: no manifold entry or exit
+losses. The energy balance uses static enthalpy (kinetic energy left out). Coolant properties
+from CoolProp at
 (p, h). Wall conductivity from the sourced material table; outside its range the end value is
 used and the segment is counted in ``conductivity_clamped`` (reported by a check).
 """
@@ -138,6 +143,7 @@ class CoolingResult:
     coolant_enthalpy_rise: float  # m_dot * (h_out - h_in) [W]
     outlet_temperature: float
     outlet_pressure: float
+    momentum_pressure_drop: float  # part of inlet - outlet pressure from acceleration [Pa]
     boiling: int  # segments with T_wc >= T_sat (subcritical coolant)
     correlation_out_of_range: int  # segments outside the selected correlation's range
     laminar: int
@@ -214,11 +220,20 @@ def march(c: CoolingInputs) -> CoolingResult:
     out = {key: np.zeros(n_seg) for key in ("twg", "twc", "q", "tb", "p", "re", "pr", "pg")}
     p, h = c.inlet_pressure, cool.enthalpy(c.inlet_temperature, c.inlet_pressure)
     h_in = h
-    q_total = wetted = 0.0
+    q_total = wetted = dp_momentum = 0.0
     boiling = db_bad = laminar = clamped = 0
+    g_prev = v_prev = None
     for i in reversed(range(n_seg)):  # counter-flow: exit -> injector face
         s = cool.state(p, h)
         g = c.mass_flow / (n[i] * width[i] * h_ch[i])  # coolant mass flux per channel
+        if g_prev is not None and v_prev is not None:  # momentum from the previous segment
+            dpm = 0.5 * (g + g_prev) * (g / s.density - v_prev)
+            p -= dpm
+            dp_momentum += dpm
+            if p <= 0.0:
+                raise ValueError(f"coolant pressure exhausted at x = {xm[i] * 1e3:.1f} mm")
+            s = cool.state(p, h)
+        g_prev, v_prev = g, g / s.density
         re = g * dh[i] / s.viscosity
         x_d = (wetted + 0.5 * ds[i]) / dh[i]  # from the coolant inlet (Taylor's x/D)
 
@@ -314,6 +329,7 @@ def march(c: CoolingInputs) -> CoolingResult:
         coolant_enthalpy_rise=c.mass_flow * (h - h_in),
         outlet_temperature=cool.state(p, h).temperature,
         outlet_pressure=p,
+        momentum_pressure_drop=dp_momentum,
         boiling=boiling,
         correlation_out_of_range=db_bad,
         laminar=laminar,

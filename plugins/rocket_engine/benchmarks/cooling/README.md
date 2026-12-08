@@ -30,21 +30,30 @@ data rise. This agrees with the paper's own finding that measured throat heat fl
 **Error achieved:** predicted/measured. Temperature rise and pressure drop are counted from the
 Table II inlet state. There is no pass threshold; the owner judges the gate.
 
+With friction and momentum pressure terms (current model, the stored regression values):
+
 | Quantity | Gnielinski | Taylor |
 |---|---|---|
-| Outlet coolant temperature rise, 6 runs | 1.18–1.58 | 0.93–1.32 |
-| Outlet pressure drop, 5 runs | 0.24–0.26 | 0.21–0.24 |
-| Run 91 coolant temperature rise, 10 thermocouple positions | 1.16–1.53 | 1.08–1.36 |
-| Run 91 pressure drop at stations 2, 4, 7, 10, 14 | 0.07, 0.18, 0.18, 0.28, 0.32 | 0.07, 0.17, 0.17, 0.26, 0.30 |
-| Run 91 hot-gas wall temperature / range-bar middle, stations 2, 4, 7, 10, 14 | 1.15, 1.12, 0.97, 1.03, 0.67 | 1.99, 1.54, 1.26, 1.56, 1.20 |
+| Outlet coolant temperature rise, 6 runs | 1.16–1.53 | 0.92–1.29 |
+| Outlet pressure drop, 5 runs | 0.50–0.68 | 0.44–0.50 |
+| Run 91 coolant temperature rise, 10 thermocouple positions | 1.08–1.44 | 0.99–1.22 |
+| Run 91 pressure drop at stations 2, 4, 7, 10, 14 | 0.31, 1.19, 1.10, 0.85, 0.80 | 0.30, 1.05, 0.93, 0.68, 0.63 |
+| Run 91 hot-gas wall temperature / range-bar middle, stations 2, 4, 7, 10, 14 | 1.15, 1.10, 0.95, 1.03, 0.68 | 1.99, 1.51, 1.23, 1.55, 1.22 |
 
-**Model state for these values:** friction-only pressure drop (no momentum term), Bartz gas side
-with ideal CEA properties, smooth tubes.
-- Pressure drop is far too low. The tubes are narrowest at the throat, where the LH2 reaches
-  about 250 m/s, and the measured dip there is mostly acceleration.
-- The heat load is too high with Gnielinski. Part of that error is Bartz's, since the paper
-  used calorimeter-measured h_g.
-- Taylor brings the heat load closer, but its wall temperatures are much too high.
+Before the momentum term (friction only, 2026-12-09), with Gnielinski:
+- outlet pressure drop 0.24–0.26;
+- run 91 station drops 0.07–0.32;
+- outlet temperature rise 1.18–1.58.
+
+**Model state:** Bartz gas side with ideal CEA properties, smooth tubes, no manifold entry or
+exit losses.
+- **Pressure drop.** The momentum term moved the station drops to within about 20 % from the
+  throat on. Two losses are still not modelled:
+  - the inlet-manifold entry loss: station 2 is 0.31;
+  - the 0.5 MPa outlet-manifold loss: the outlet ratios are 0.5–0.7.
+- **Heat load.** It is too high with Gnielinski. Part of that error is Bartz's: the paper used
+  calorimeter-measured h_g.
+- **Taylor** brings the heat load closer, but its wall temperatures are much too high.
 
 The assumptions are listed in the case file and in `docs/theory/cooling.md`.
 

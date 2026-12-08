@@ -28,6 +28,7 @@ from rocket_engine.cooling.march import (
     segment_geometry,
 )
 from rocket_engine.references import (
+    ANDERSON_2003,
     BARTZ_1957,
     COLEBROOK_1939,
     COOLPROP_2014,
@@ -36,6 +37,7 @@ from rocket_engine.references import (
     KAYS_CRAWFORD_1993,
     NACA_1135,
     SP_125,
+    TN_D7207,
     TP_2862,
 )
 from rocket_engine.spec import Cooling
@@ -68,6 +70,10 @@ _CITES = (
         }
     ),
     COLEBROOK_1939,
+    ANDERSON_2003.model_copy(
+        update={"locator": f"ch. 5, quasi-one-dimensional momentum dp = -rho u du; {_UNCHECKED}"}
+    ),
+    TN_D7207.model_copy(update={"locator": "p. 11 (pressure loss = momentum + friction)"}),
     COOLPROP_2014,
     NACA_1135.model_copy(update={"locator": "eq. (44) (local static gas pressure)"}),
 )
@@ -79,6 +85,9 @@ _ASSUMPTIONS = (
     "ribs as adiabatic-tip fins; straight axial channels whose height, rib width and liner "
     "thickness interpolate linearly between stations and whose count steps at a station",
     "all fuel flows through the channels, counter-flow from the nozzle exit to the injector face",
+    "coolant pressure: Darcy friction (Colebrook) plus the quasi-1D momentum term -G dv; the "
+    "inlet pressure is the static pressure in the first segment, no manifold entry or exit "
+    "losses; energy balance on static enthalpy (coolant kinetic energy left out)",
     "wall conductivity from the material table; outside its range the end value is used "
     "(counted in cooling_conductivity_clamped_segments)",
 )

@@ -200,3 +200,34 @@ Findings:
 
 Not run: PicoGK at 0.1 mm on the full engine (about 4x the surface voxels of 0.2 mm, so
 roughly 20 GB, past this laptop's budget).
+
+## Addendum (2026-12-09): GRCop-42 examples, PicoGK retry and memory prediction
+
+The kerolox example was re-sized for the GRCop-42 structure checks: 121 channels × 0.5 mm, liner
+0.9 mm, coolant rings 4 × 12 mm (`docs/theory/structure.md`, `assembly.md`). Both bell examples
+now pass every ERROR check. The kerolox run was built by the CLI without
+`--allow-failed-checks` (exit 0, no CHECKS-FAILED stamp):
+
+| Kernel | Result | Time | Peak memory | Volume vs reference |
+|---|---|---|---|---|
+| CadQuery, cuts in batches of 10 | valid B-rep, STEP + STL, watertight, 1 component, genus 169 | 265 s | 5.0 GB | +0.31 % |
+| PicoGK, 0.2 mm voxels | watertight, 1 component, genus 169 | 59 s | 5.4 GB (predicted 5.2) | +0.72 % |
+
+- **The throat channels are 0.277 mm wide**, so at 0.2 mm they span 1.4 voxels and the build
+  log warns. The PicoGK genus matches CadQuery's, so none closed up, but their shape is coarse.
+  This width is also close to the 0.2 mm L-PBF minimum feature (it passes `am_min_feature`).
+- **One retry after a native crash.** If the PicoGK helper exits with 0xC0000005 (access
+  violation, finding 4 of the 2026-12-08 addendum), the build logs it, runs the same job once
+  more, and records `picogk_retried` in `geometry.json`. A second crash fails, or falls back to
+  CadQuery if fallback is on. The cause is still unknown. This build did not crash.
+- **Memory prediction from surface area** (finding 5 of the 2026-12-08 addendum). The
+  prediction for a parts build now uses the geometry's surface area, from
+  `Solids.surface_area()`. That estimate is within 5 % of the mesh area on three builds.
+  - The law is a log-log fit to four 0.2 mm builds: the benchmark section, the plain kerolox
+    bell, the plain aerospike and the 90-channel featured engine. It is off by −17 % to +40 %
+    on those four.
+  - The voxel-size exponent still comes from the benchmark section alone.
+  - The benchmark section itself keeps its two measured points.
+  - The GUI shows the prediction for a spec after Design. On this engine it predicted 5.2 GB
+    against 5.4 GB measured. The watchdog remains the hard limit.
+

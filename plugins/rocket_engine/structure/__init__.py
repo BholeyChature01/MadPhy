@@ -12,12 +12,17 @@ SP-125 eq. (4-31), p. 109, the coaxial inner shell (no ribs), is kept as ``liner
 the Sample Calc 4-4 benchmark:
     S_c = (p_co - p_g) R / t  +  E alpha q t / (2 (1 - nu) k)
 with q t / k = T_wg - T_wc (SP-125 eq. 4-19, the same 1D conduction the march solves).
-Jacket (outer closeout): "subjected only to the hoop stress induced by the coolant pressure"
-(SP-125 p. 109), p_co R_o / t_o with R_o = r + t_liner + h_channel and t_o the wall left
-outside the channels.
+Jacket (outer closeout): hoop equilibrium of a half ring cut through a channel, per unit length
+(the free body behind the thin-cylinder sigma = q R / t, Roark Table 13.1): gas pressure on the
+liner gives 2 p_g r, and the coolant on the two cut faces adds 2 p_co h, so the solid layers carry
+p_g r + p_co h. All of it is given to the closeout:
+    sigma_o = (p_g r + p_co h) / t_o,   t_o = wall_thickness - t_liner - h_channel.
+The coolant pressure is internal to the wall; SP-125's coaxial outer shell (p_co R_o / t_o,
+p. 109) assumes a liner free to move inward, which bonded ribs prevent.
 
-Elastic only. Not modelled: low-cycle fatigue, creep, buckling, rib stresses, stress
-concentration at the rib fillet. Material values and the allowable are user-supplied spec inputs.
+Elastic only. Not modelled: liner-closeout thermal mismatch, low-cycle fatigue, creep,
+buckling, rib stresses, stress concentration at the rib fillet. Material values and the
+allowable are user-supplied spec inputs.
 """
 
 from __future__ import annotations
@@ -155,33 +160,48 @@ def liner_rib_span_stress(
 @model(
     source=Source(
         kind=SourceKind.EQUATION,
-        name="jacket_hoop_stress",
-        citations=(SP_125.model_copy(update={"locator": "p. 109 (coaxial shell, outer shell)"}),),
+        name="closeout_hoop_equilibrium",
+        citations=(
+            ROARK_2002.model_copy(
+                update={
+                    "locator": "Table 13.1 case 1a, thin cylinder sigma_2 = q R / t from half-ring "
+                    "equilibrium; applied to a section through a channel (unchecked)"
+                }
+            ),
+        ),
     ),
     fidelity=Fidelity.L0,
     inputs={
         "coolant_pressure_profile": "[pressure]",
+        "gas_static_pressure_profile": "[pressure]",
         "cooling_wall_radius": "[length]",
         "liner_thickness": "[length]",
         "channel_height": "[length]",
         "wall_thickness": "[length]",
     },
     output="[pressure]",
-    assumptions=(_ELASTIC, "jacket carries the full coolant pressure in hoop tension"),
+    assumptions=(
+        _ELASTIC,
+        "hoop force p_g r + p_co h at a section through a channel, all given to the closeout "
+        "(the liner's tensile share with bonded ribs is not credited); ambient pressure ignored",
+        "liner-closeout thermal mismatch hoop stress not computed",
+    ),
 )
 def jacket_hoop_stress(
     coolant_pressure_profile: Quantity,
+    gas_static_pressure_profile: Quantity,
     cooling_wall_radius: Quantity,
     liner_thickness: Quantity,
     channel_height: Quantity,
     wall_thickness: Quantity,
 ) -> Quantity:
-    """p_co R_o / t_o per segment."""
+    """(p_g r + p_co h) / t_o per segment."""
     t, h = liner_thickness.m_as("m"), channel_height.m_as("m")
-    r_o = Q_(cooling_wall_radius.m_as("m") + t + h, "m")
-    t_o = Q_(wall_thickness.m_as("m") - t - h, "m")
-    s: Quantity = coolant_pressure_profile * r_o / t_o
-    return s.to("MPa")
+    force = (
+        gas_static_pressure_profile.m_as("Pa") * cooling_wall_radius.m_as("m")
+        + coolant_pressure_profile.m_as("Pa") * h
+    )
+    return Q_(force / (wall_thickness.m_as("m") - t - h), "Pa").to("MPa")
 
 
 @model(
@@ -255,6 +275,7 @@ def design_structure(d: Design, spec: RocketEngineSpec) -> None:
     )
     jacket_keys = (
         "coolant_pressure_profile",
+        "gas_static_pressure_profile",
         "cooling_wall_radius",
         "liner_thickness",
         "channel_height",
@@ -269,6 +290,6 @@ def design_structure(d: Design, spec: RocketEngineSpec) -> None:
         "the temperature it applies up to) and the safety factor are user-supplied; MadPhy has "
         "no cited temperature-dependent allowables for the wall material yet",
         f"structure: {_ELASTIC}; liner = rib-span bending (fixed-fixed beam) plus the SP-125 "
-        "thermal term, no rib hoop support credited to the liner; the closeout carries the full "
-        "coolant pressure in hoop tension",
+        "thermal term; closeout carries the whole hoop force p_g r + p_co h of a section "
+        "through a channel; liner-closeout thermal mismatch not computed",
     ]

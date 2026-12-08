@@ -375,11 +375,21 @@ def _stress_margin(profile: str, what: str) -> Callable[[Design], Outcome]:
         x = _value(design, "cooling_station_x")
         at = f" at x = {x.quantity.m_as('mm')[i]:.1f} mm" if x is not None else ""
         peak = float(s[i])
+        hint = ""
+        if profile == "jacket_hoop_stress_profile" and peak * sf > sy:
+            # sigma = force / t_o with t_o constant, so the closeout that just passes scales by it.
+            t, h, w = (
+                _value(design, k) for k in ("liner_thickness", "channel_height", "wall_thickness")
+            )
+            assert t is not None and h is not None and w is not None
+            lh = t.quantity.m_as("mm") + h.quantity.m_as("mm")
+            need = (w.quantity.m_as("mm") - lh) * peak * sf / sy
+            hint = f"; needs a closeout >= {need:.2f} mm (wall_thickness >= {lh + need:.2f} mm)"
         return Outcome(
             passed=peak * sf <= sy,
             message=(
                 f"max {what} {peak:.1f} MPa{at} x safety factor {sf:g} = {peak * sf:.1f} MPa vs "
-                f"user yield strength {sy:.1f} MPa"
+                f"user yield strength {sy:.1f} MPa{hint}"
             ),
             measured=Q_(peak * sf, "MPa"),
             limit=f"<= {sy:.1f} MPa",

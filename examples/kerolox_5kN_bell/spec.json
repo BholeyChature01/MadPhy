@@ -29,7 +29,7 @@
       "contraction_ratio": 4.0,
       "convergent_half_angle": "30 deg"
     },
-    "wall_thickness": "2 mm",
+    "wall_thickness": "3 mm",
     "cooling": {
       "material": "cucrzr_lpbf_aged",
       "channel_count": 90,

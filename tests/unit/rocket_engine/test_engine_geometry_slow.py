@@ -16,11 +16,20 @@ EXAMPLES = Path(__file__).resolve().parents[3] / "examples"
 
 
 @pytest.mark.parametrize(
-    ("example", "genus"), [("kerolox_5kN_bell", [1]), ("kerolox_5kN_aerospike", [0, 1])]
+    ("example", "genus", "truncation"),
+    [
+        ("kerolox_5kN_bell", [1], None),
+        ("kerolox_5kN_aerospike", [0, 1], None),
+        ("kerolox_5kN_aerospike", [0, 1], 0.2),  # flat-base truncated plug
+    ],
 )
-def test_cadquery_engine_solid(tmp_path: Path, example: str, genus: list[int]) -> None:
+def test_cadquery_engine_solid(
+    tmp_path: Path, example: str, genus: list[int], truncation: float | None
+) -> None:
     pytest.importorskip("cadquery")
     data = json.loads((EXAMPLES / example / "spec.json").read_text(encoding="utf-8"))
+    if truncation is not None:
+        data["nozzle"]["truncation_fraction"] = truncation
     # Geometry is built only for passing designs; drop the honestly failing structure section.
     data["nozzle"].get("cooling", {}).pop("structure", None)
     spec = tmp_path / "spec.json"

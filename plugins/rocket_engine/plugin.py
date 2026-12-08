@@ -26,7 +26,10 @@ from rocket_engine.geometry import engine_parts
 from rocket_engine.injector import MODELS as INJECTOR_MODELS
 from rocket_engine.injector import design_injector
 from rocket_engine.nozzle import DESIGNERS, NozzleInputs
+from rocket_engine.nozzle.aerospike import AEROSPIKE_MODELS, TRUNCATION_MODELS
+from rocket_engine.nozzle.bell import BELL_MODELS
 from rocket_engine.spec import BellNozzle, ExitPressure, RocketEngineSpec
+from rocket_engine.structure import MODELS as STRUCTURE_MODELS
 from rocket_engine.structure import design_structure
 from rocket_engine.thermochem import cea_rocket as cr
 from rocket_engine.verify.checks import rocket_checks
@@ -199,8 +202,12 @@ class RocketEnginePlugin:
         extra = [
             *TRANSPORT_MODELS.values(),
             *COOLING_MODELS.values(),
+            *BELL_MODELS.values(),
+            *AEROSPIKE_MODELS.values(),
+            *TRUNCATION_MODELS.values(),
             *INJECTOR_MODELS,
             *FEED_MODELS,
+            *STRUCTURE_MODELS,
         ]
         return [*cea_models, *(get_model_info(m) for m in (*_L0_MODELS, *extra))]
 

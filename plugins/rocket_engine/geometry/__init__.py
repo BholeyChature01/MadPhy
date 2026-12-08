@@ -10,9 +10,9 @@ Outer profile r_out = r_in + t / cos(slope), i.e. normal thickness t on straight
 slope is averaged at the two corners, so the thickness there is approximate).
 
 Annular aerospike: the plug (solid of revolution under the contour, flat base at B, tip on
-the axis) and a cowl ring of thickness t and length L_cowl ending at the lip (r_lip, x_lip).
-The two parts are disjoint (r_lip > r_B); supports and the subsonic feed passage are not
-designed.
+the axis, or a flat base at the cut when the spec truncates the plug) and a cowl ring of
+thickness t and length L_cowl ending at the lip (r_lip, x_lip). The two parts are disjoint
+(r_lip > r_B); supports and the subsonic feed passage are not designed.
 """
 
 from __future__ import annotations
@@ -75,7 +75,9 @@ def _bell(d: Design) -> list[RevolvedPart]:
 
 
 def _aerospike(d: Design) -> list[RevolvedPart]:
-    xp, rp = _mm(d, "nozzle_contour_x"), _mm(d, "nozzle_contour_r")
+    cut = isinstance(d.card.get("truncated_contour_x"), Value)
+    prefix = "truncated_contour" if cut else "nozzle_contour"
+    xp, rp = _mm(d, f"{prefix}_x"), _mm(d, f"{prefix}_r")
     assert isinstance(xp, np.ndarray) and isinstance(rp, np.ndarray)
     x, r = _densify(xp, rp)
     plug = RevolvedPart("plug", x, np.zeros_like(r), r)

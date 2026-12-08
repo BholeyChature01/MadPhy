@@ -16,7 +16,7 @@ from madphy.core.provenance import Value
 from madphy.core.units import Q_
 from rocket_engine.gasdyn.nozzle_ideal import thrust_coefficient_at_ambient
 from rocket_engine.nozzle import chamber as ch
-from rocket_engine.nozzle.aerospike import AEROSPIKE_MODELS
+from rocket_engine.nozzle.aerospike import AEROSPIKE_MODELS, TRUNCATION_MODELS
 from rocket_engine.nozzle.bell import (
     BELL_MODELS,
     bell_length_fraction,
@@ -149,6 +149,20 @@ def design_annular_aerospike(d: Design, v: NozzleInputs, spec: Any) -> None:
     )
     d.put("cowl_length", g.spec_input("cowl_length", spec.cowl_length))
     d.put("wall_thickness", g.spec_input("wall_thickness", spec.wall_thickness))
+    f = d.put(
+        "truncation_fraction", g.spec_input("truncation_fraction", Q_(spec.truncation_fraction, ""))
+    )
+    if spec.truncation_fraction > 0.0:
+        x, r = d.card["nozzle_contour_x"], d.card["nozzle_contour_r"]
+        for key, fn in TRUNCATION_MODELS.items():
+            d.put(
+                key, g.evaluate(fn, nozzle_contour_x=x, nozzle_contour_r=r, truncation_fraction=f)
+            )
+        d.not_computed(
+            "base_pressure",
+            "not estimated: the base pressure of a truncated plug needs CFD or experiment "
+            "(CLAUDE.md 7.3); no truncated-thrust value is claimed",
+        )
     d.assumptions += [
         "aerospike geometry: plug from the throat point to the tip plus a cowl ring ending at "
         "the lip; the subsonic feed passage upstream of the throat is not designed",

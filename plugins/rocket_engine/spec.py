@@ -215,6 +215,15 @@ class AnnularAerospikeNozzle(BaseModel):
     contour: Literal["ideal_full_length"] = "ideal_full_length"
     cowl_length: Length = Field(description="Axial length of the cowl ring, ending at the lip")
     wall_thickness: Length = Field(description="Cowl wall thickness; not structurally checked")
+    truncation_fraction: float = Field(
+        default=0.0,
+        ge=0.0,
+        lt=1.0,
+        description=(
+            "Fraction of the full plug length removed from the tip, leaving a flat base "
+            "(0 = full length). Base pressure is not estimated."
+        ),
+    )
 
     @field_validator("cowl_length", "wall_thickness")
     @classmethod

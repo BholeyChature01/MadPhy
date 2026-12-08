@@ -12,20 +12,24 @@ Code: `src/madphy/manufacturing/` (domain-agnostic). Rules files:
 | Build volume | not specified | no cited value |
 | Minimum hole diameter for powder removal | not specified | no cited value |
 
-**Material basis: Inconel 718.** The engine walls are CuCrZr (C-18150), so this value is not
-CuCrZr data. A machine- and material-specific value from the printer vendor should replace it.
-The same review says parameter changes may reach 0.1 mm; that figure is not used.
+**Material basis: Inconel 718.** The example walls are GRCop-42, so this value is not
+copper-alloy data. A machine- and material-specific value from the printer vendor should
+replace it. The same review says parameter changes may reach 0.1 mm; that figure is not used.
 
-The rocket plugin applies this file to every design with an `assembly` section (the owner's
-decision, 2026-12-08); there is no spec field for the process yet.
+## Choosing the rules
+
+`assembly.manufacturing_rules` is required. It names a rules file, and the spec refuses
+unknown names, listing the known ones. The plugin registers the checks of every rules file as
+`rocket_engine.<rules>.am_*`; only the file the spec names applies, and the others report "not
+applicable". A new process or material is a new JSON file in `rules/`, with its citation.
 
 ## Checks
 
 | Check | Severity | Passes when |
 |---|---|---|
-| `am_min_feature` | ERROR | every feature size and clearance the plugin reports is at least the minimum feature |
-| `am_powder_removal` | ERROR | every internal passage reaches the outside through the links the plugin declares |
-| `am_<rule>` for each unspecified rule | WARNING | never: it reports "not checked" with the reason |
+| `<rules>.am_min_feature` | ERROR | every feature size and clearance the plugin reports is at least the minimum feature |
+| `<rules>.am_powder_removal` | ERROR | every internal passage reaches the outside through the links the plugin declares |
+| `<rules>.am_<rule>` for each unspecified rule | WARNING | never: it reports "not checked" with the reason |
 
 The rocket plugin reports the liner, rib, smallest channel width (at the throat), channel
 height, face plate, fuel groove width, every hole and port diameter, and every assembly

@@ -59,6 +59,7 @@ class BackendRun:
     killed_for_memory: bool
     cancelled: bool
     wall_s: float
+    returncode: int | None = None
 
 
 @dataclass(frozen=True)
@@ -79,6 +80,11 @@ def _python_cmd() -> tuple[list[str], dict[str, str]]:
     return [getattr(sys, "_base_executable", sys.executable)], env
 
 
+# Windows STATUS_ACCESS_VIOLATION (0xC0000005) as an unsigned exit code. PicoGK's native code
+# crashed this way once in three featured-engine builds (2026-12-08); rerunning the same job passed.
+ACCESS_VIOLATION = 0xC0000005
+
+
 def _run_backend(
     backend: Kernel,
     job_data: dict[str, Any],
@@ -94,6 +100,7 @@ def _run_backend(
     env: dict[str, str] | None = None
     job_path = out_dir / "job.json"
     job_path.write_text(json.dumps(job_data), encoding="utf-8")
+    (out_dir / "metrics.json").unlink(missing_ok=True)  # a retry must not read the last run's
     if backend == "picogk":
         exe = ensure_helper(log)
         cmd = [str(exe), str(job_path), str(out_dir), f"{voxel_mm:g}"]
@@ -115,7 +122,17 @@ def _run_backend(
     stl = Path(m["stl_path"]) if ok and m.get("stl_path") else None
     step = Path(m["step_path"]) if ok and m.get("step_path") else None
     return BackendRun(
-        backend, ok, error, stl, step, m, w.peak_gb, w.killed_for_memory, w.cancelled, w.wall_s
+        backend,
+        ok,
+        error,
+        stl,
+        step,
+        m,
+        w.peak_gb,
+        w.killed_for_memory,
+        w.cancelled,
+        w.wall_s,
+        w.returncode,
     )
 
 
@@ -153,11 +170,12 @@ def _build(
     log: Log,
     cancel: threading.Event | None,
     cadquery_input: Callable[[Path], Path] | None = None,
+    area_mm2: float | None = None,
 ) -> BuildResult:
     """Kernel choice, PicoGK-then-CadQuery fallback, mesh check and ``geometry.json``."""
     g = settings
     budget = g.memory_budget_gb or default_budget_gb()
-    choice = choose_backend(g, budget)
+    choice = choose_backend(g, budget, area_mm2)
     log(f"kernel: {choice.backend} ({choice.reason})")
     voxel = magnitude_in(g.voxel_size, "mm")
 
@@ -168,7 +186,11 @@ def _build(
         return _run_backend(backend, job_data, cq_in, voxel, out, budget, log, cancel)
 
     attempts = [attempt(choice.backend)]
-    first = attempts[0]
+    retried = attempts[0].backend == "picogk" and attempts[0].returncode == ACCESS_VIOLATION
+    if retried:
+        log("PicoGK crashed (native access violation); retrying once")
+        attempts.append(attempt("picogk"))
+    first = attempts[-1]
     if first.backend == "picogk" and not (first.ok or first.cancelled) and g.fallback_to_cadquery:
         log(f"PicoGK failed ({first.error}); falling back to CadQuery")
         attempts.append(attempt("cadquery"))
@@ -182,6 +204,7 @@ def _build(
         "choice": asdict(choice),
         "backend_used": final.backend if final.ok else None,
         "fallback": final.ok and final.backend != g.kernel,
+        "picogk_retried": retried,
         "built": final.ok,
         "stl": str(final.stl) if final.stl else None,
         "step": str(final.step) if final.step else None,
@@ -303,6 +326,7 @@ def build_parts(
         label=label,
         log=log,
         cancel=cancel,
+        area_mm2=solids.surface_area(),
     )
 
 

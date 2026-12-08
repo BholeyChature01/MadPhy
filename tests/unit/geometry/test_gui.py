@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 import tkinter as tk
 from collections.abc import Iterator
 from pathlib import Path
@@ -78,21 +77,21 @@ def test_domain_spec_routes_to_design_then_build(win: GeometryWindow, tmp_path: 
     from madphy.core.run import run_design
 
     win.runs_dir = tmp_path
-    # Build is enabled only for a passing design: drop the example's (honestly failing)
-    # structure section.
-    data = json.loads(BELL.read_text(encoding="utf-8"))
-    del data["nozzle"]["cooling"]["structure"]
-    bell = tmp_path / "spec.json"
-    bell.write_text(json.dumps(data), encoding="utf-8")
-    win.load_from(bell)
+    win.load_from(BELL)
+    win.kernel.set("picogk")
+    win.voxel.set("0.2")
     assert str(win.design_button.cget("state")) == "normal"
     assert str(win.build_button.cget("state")) == "disabled"  # nothing designed yet
     assert str(win.name_entry.cget("state")) == "disabled"
     assert win.build_button.cget("text") == "Build geometry"
-    win._show_design(run_design(bell, tmp_path))
+    assert "after Design" in win.prediction.cget("text")
+    win._show_design(run_design(BELL, tmp_path))
     win._mode()
     assert win.design_run is not None and "PASSED" in win.result.cget("text")
     assert str(win.build_button.cget("state")) == "normal"
+    # the featured engine's own surface area, not the benchmark section's
+    assert win.picogk_area_mm2 is not None and win.picogk_area_mm2 > 400e3
+    assert "Predicted PicoGK peak: 5." in win.prediction.cget("text")
     win.kernel.set("cadquery")
     assert win.settings().kernel == "cadquery"
     assert str(win.stations_entry.cget("state")) == "disabled"  # benchmark-only field

@@ -100,3 +100,16 @@ def test_annular_plug_is_a_streamline_and_converges() -> None:
     p = ideal_plug(3.0, 1.4, axisymmetric=True, n_char=40)
     assert 0 < p.y[0] < 1.0 and p.y[-1] == 0.0
     assert np.all(np.diff(p.x) > 0) and np.all(np.diff(p.y) < 0)
+
+
+def test_low_exit_mach_plug_fails_loudly() -> None:
+    # Near M = 1 the C+ and C- are almost antiparallel: at M_e 1.5 the net goes subsonic. The
+    # designer must say so, not raise a bare math domain error.
+    with pytest.raises(ValueError, match="ill-conditioned"):
+        ideal_plug(1.5, 1.402, axisymmetric=True)
+
+
+def test_m2_plug_wall_is_caught_by_the_tangency_check() -> None:
+    # At M_e 2 the near-sonic wall points are wrong; the streamline check (ERROR at 0.5 deg in
+    # verify/checks.py) is what flags it.
+    assert math.degrees(ideal_plug(2.0, 1.402, axisymmetric=True).tangency_error) > 0.5

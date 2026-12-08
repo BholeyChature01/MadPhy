@@ -319,7 +319,16 @@ def ideal_plug(
     for i in range(n - 1, 0, -1):  # from next to the sonic line toward AE; the tip E is added below
         total, prev = 0.0, pt(i, 0)
         for k in range(1, n_ae + 1):
-            cur = pt(i, k)
+            try:
+                cur = pt(i, k)
+            except ValueError as exc:  # math domain error: a net point went subsonic
+                # shortcut: no transonic start line; near M = 1 the C+ and C- are almost
+                # antiparallel and the crossings fail at low M_e. Add one (e.g. Sauer) if needed.
+                raise ValueError(
+                    f"ideal_plug: the characteristic net next to the sonic line is ill-conditioned "
+                    f"at M_e = {mach_exit:g} (a net point went subsonic); this designer needs a "
+                    "higher exit Mach number"
+                ) from exc
             if cur.y <= 0.0:  # crossed the axis next to the tip: stop the segment on the axis
                 f = prev.y / (prev.y - cur.y)
                 cur = Point(

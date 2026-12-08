@@ -36,7 +36,7 @@ def _design(cooled: bool = True, **feed: Any) -> Any:
     data = json.loads((EXAMPLES / "methalox_5kN_bell" / "spec.json").read_text(encoding="utf-8"))
     data |= {"injector": INJ, "feed": {**FEED, **feed}}
     if not cooled:
-        del data["nozzle"]["cooling"]
+        del data["nozzle"]["cooling"], data["assembly"]
     return PLUGIN.design(RocketEngineSpec.model_validate(data))
 
 
@@ -74,7 +74,7 @@ def test_tank_limit_check_trips() -> None:
 def test_feed_without_injector_is_not_computed() -> None:
     data = json.loads((EXAMPLES / "methalox_5kN_bell" / "spec.json").read_text(encoding="utf-8"))
     data["feed"] = FEED
-    del data["injector"]
+    del data["injector"], data["assembly"]
     d = PLUGIN.design(RocketEngineSpec.model_validate(data))
     assert isinstance(d.card["feed"], NotComputed)
     assert _status(d) == CheckStatus.NOT_APPLICABLE

@@ -22,6 +22,7 @@ EXAMPLES = Path(__file__).resolve().parents[3] / "examples"
 def _spec(name: str, **nozzle: Any) -> RocketEngineSpec:
     data = json.loads((EXAMPLES / name / "spec.json").read_text(encoding="utf-8"))
     data["nozzle"] |= nozzle
+    data.pop("assembly", None)  # the plain wall; the featured engine is in test_assembly.py
     return RocketEngineSpec.model_validate(data)
 
 

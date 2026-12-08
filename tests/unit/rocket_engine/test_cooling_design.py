@@ -73,7 +73,7 @@ def test_examples_design_with_cooling_and_pass(methalox: Any) -> None:
 
 def test_spec_without_cooling_still_designs() -> None:
     data = _data()
-    del data["nozzle"]["cooling"]
+    del data["nozzle"]["cooling"], data["assembly"]
     d = PLUGIN.design(RocketEngineSpec.model_validate(data))
     assert isinstance(d.card["cooling"], NotComputed)
     report = run_checks(d, PLUGIN.checks())

@@ -64,5 +64,37 @@
     "oxidizer_line_pressure_drop": "2 bar",
     "fuel_tank_pressure_limit": "70 bar",
     "oxidizer_tank_pressure_limit": "35 bar"
+  },
+  "assembly": {
+    "coolant_manifold": {
+      "height": "3 mm",
+      "length": "8 mm",
+      "port_diameter": "4 mm"
+    },
+    "injector": {
+      "face_thickness": "5 mm",
+      "element_ring_radius": "24 mm",
+      "impingement_half_angle": "30 deg",
+      "impingement_distance": "6 mm",
+      "fuel_manifold_width": "6 mm",
+      "fuel_manifold_height": "10 mm",
+      "manifold_separation": "3 mm",
+      "oxidizer_dome_height": "8 mm",
+      "oxidizer_dome_radius": "45 mm",
+      "back_wall_thickness": "5 mm",
+      "fuel_port_diameter": "8 mm",
+      "oxidizer_port_diameter": "8 mm"
+    },
+    "chamber_pressure_port": {
+      "diameter": "1.5 mm",
+      "radius": "40 mm"
+    },
+    "flange": {
+      "outer_radius": "68 mm",
+      "thickness": "6 mm",
+      "bolt_count": 8,
+      "bolt_circle_radius": "61 mm",
+      "bolt_hole_diameter": "5.5 mm"
+    }
   }
 }

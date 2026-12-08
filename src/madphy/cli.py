@@ -129,6 +129,13 @@ def geometry_build(
     runs_dir: Annotated[
         Path, typer.Option("--runs-dir", help="Benchmark only: directory for the run folder.")
     ] = Path("runs"),
+    allow_failed_checks: Annotated[
+        bool,
+        typer.Option(
+            help="Run only: build even if the design failed its checks, to look at; the output "
+            "is marked CHECKS-FAILED, not for manufacture, and the exit code stays 1."
+        ),
+    ] = False,
 ) -> None:
     """Build a design run's solids (or the benchmark section) and check the mesh."""
     from madphy.geometry.build import build_geometry, build_run_geometry
@@ -139,7 +146,9 @@ def geometry_build(
     try:
         if target.is_dir():
             settings = GeometrySettings.model_validate(overrides)
-            result = build_run_geometry(target, settings, log=typer.echo)
+            result = build_run_geometry(
+                target, settings, log=typer.echo, allow_failed_checks=allow_failed_checks
+            )
         else:
             data = load_project(target).model_dump(mode="json")
             data["geometry"] |= overrides
@@ -153,5 +162,5 @@ def geometry_build(
             f"components {mc['components']}, genus {mc['genus']}, "
             f"volume error {mc['volume_error_pct']:+.3f} %"
         )
-    if not result.ok:
+    if not result.ok or (result.run_dir / "NOT_FOR_MANUFACTURE.txt").exists():
         raise typer.Exit(code=EXIT_CHECKS_FAILED)

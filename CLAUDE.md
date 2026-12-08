@@ -303,6 +303,7 @@ uv run madphy design examples/kerolox_5kN_bell/spec.json --runs-dir runs      # 
 uv run madphy design examples/methalox_5kN_bell/spec.json --runs-dir runs     # LOX/CH4, methane-cooled
 uv run madphy design examples/kerolox_5kN_aerospike/spec.json --runs-dir runs   # same engine, plug nozzle
 uv run --extra geometry madphy geometry build runs/<run_dir> --kernel cadquery   # solids + STEP/STL into <run_dir>/geometry/
+uv run --extra geometry madphy geometry build runs/<run_dir> --kernel cadquery --allow-failed-checks  # look-only build of a failing design: <stamp>-CHECKS-FAILED/ + NOT_FOR_MANUFACTURE.txt, exit 1 (GUI: tick the box)
 uv run madphy gui examples/kerolox_5kN_bell/spec.json   # Design, then Build geometry
 uv run pytest tests/benchmarks -rs                      # CEA, RP-1104 bell, TP-2862 cooling, SP-125 Phase 5 (-s prints ratios)
 # Phase 5: optional "injector" (triplet_ofo) and "feed" sections, "nozzle.cooling.structure" (user-supplied allowables).

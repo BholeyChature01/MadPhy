@@ -130,3 +130,37 @@ def test_cli_geometry_build_from_a_run_dir(tmp_path: Path, monkeypatch: pytest.M
     res = runner.invoke(app, ["geometry", "build", str(run_dir)])
     assert res.exit_code != 0 and "does not reproduce" in res.output
     plugin_mod.clear_plugins()
+
+
+def test_failing_design_builds_only_on_request_and_is_stamped(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from typer.testing import CliRunner
+
+    from madphy.cli import EXIT_CHECKS_FAILED, EXIT_INPUT_ERROR, app
+    from madphy.core import plugin as plugin_mod
+    from madphy.geometry import build as build_mod
+    from tests.unit.geometry.test_build import _fake
+
+    monkeypatch.delenv(plugin_mod.EXTRA_PLUGINS_ENV, raising=False)
+    plugin_mod.clear_plugins()
+    monkeypatch.setattr(build_mod, "_run_backend", _fake(True, []))
+    runner = CliRunner()
+    runs = tmp_path / "runs"
+    spec = EXAMPLES / "kerolox_5kN_bell" / "spec.json"  # fails structural_allowable_temperature
+    assert runner.invoke(app, ["design", str(spec), "--runs-dir", str(runs)]).exit_code == 1
+    (run_dir,) = [p for p in runs.iterdir() if p.is_dir()]
+    cmd = ["geometry", "build", str(run_dir), "--kernel", "cadquery"]
+    res = runner.invoke(app, cmd)
+    assert res.exit_code == EXIT_INPUT_ERROR and "design checks failed" in res.output
+    assert not (run_dir / "geometry").exists()
+    res = runner.invoke(app, [*cmd, "--allow-failed-checks"])
+    assert res.exit_code == EXIT_CHECKS_FAILED, res.output  # built, but the design still fails
+    assert "NOT FOR MANUFACTURE" in res.output
+    (out,) = (run_dir / "geometry").iterdir()
+    assert out.name.endswith("-CHECKS-FAILED")
+    label = json.loads((out / "geometry.json").read_text(encoding="utf-8"))["label"]
+    assert label.startswith("CHECKS FAILED") and "structural_allowable_temperature" in label
+    note = (out / "NOT_FOR_MANUFACTURE.txt").read_text(encoding="utf-8")
+    assert "structural_allowable_temperature" in note
+    plugin_mod.clear_plugins()

@@ -22,6 +22,7 @@ __all__ = [
     "SP_8120",
     "TP_2002_211556",
     "TP_2862",
+    "VENTERS_2019",
     "WINTERTON_1998",
 ]
 
@@ -215,4 +216,20 @@ ROARK_2002 = Citation(
     year=2002,
     publisher="McGraw-Hill",
     locator="Table 8.1, both ends fixed, uniformly distributed load: M = w l^2 / 12 (unchecked)",
+)
+
+VENTERS_2019 = Citation(
+    key="venters-2019",
+    authors=(
+        "Venters, J. P.; Costa, M.; Unruh, E. C.; Lineberry, D. M.; Frederick, R. A.; Wood, J.; "
+        "Hulka, J."
+    ),
+    title=(
+        "Uncertainty Analysis of Experimental Discharge Coefficients in Additively Manufactured "
+        "Liquid Injector Elements"
+    ),
+    year=2019,
+    publisher="UAH Propulsion Research Center / NASA MSFC (NTRS 20190030431)",
+    locator="Table 4: flow geometry 2, machined baseline Cd 0.941, ten SLM vendors 0.661-0.962",
+    url="https://ntrs.nasa.gov/citations/20190030431",
 )

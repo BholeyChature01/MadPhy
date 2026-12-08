@@ -30,6 +30,7 @@ from rocket_engine.references import (
     ROARK_2002,
     RP_1311_P1,
     SP_125,
+    VENTERS_2019,
 )
 
 __all__ = [
@@ -297,7 +298,9 @@ def _cd_range(design: Design) -> Outcome:
     return Outcome(
         passed=all(lo <= c <= hi for c in cd.values()),
         message="; ".join(f"{s} Cd {cd[s]:.3g}" for s in _SIDES)
-        + f" (SP-125 range {lo}-{hi}; measure by water-flow test)",
+        + f" (SP-125 range {lo}-{hi}; printed elements of one design measured 0.661-0.962 "
+        "across vendors against a machined 0.941, Venters et al. 2019 Table 4: water-flow "
+        "the printed part)",
     )
 
 
@@ -601,7 +604,7 @@ def rocket_checks() -> CheckRegistry:
                 CheckCategory.SANITY,
                 Severity.WARNING,
                 _cd_range,
-                (sp_inj,),
+                (sp_inj, VENTERS_2019),
             ),
             Check(
                 "rocket_engine.injector_choked",

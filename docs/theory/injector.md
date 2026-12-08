@@ -62,7 +62,7 @@ C_d from 0.5 to 0.92, "determined accurately by experiment (water flow tests)".
 |---|---|---|
 | `injector_computed` | ERROR | fails if sizing raised (flashing, unsupported propellant) |
 | `injector_pressure_drop_fraction` | WARNING | Δp/(p_c)_ns outside 15–20 % (SP-125 rule of thumb, p. 128) |
-| `injector_discharge_coefficient_range` | WARNING | C_d outside 0.5–0.92 (SP-125 p. 128) |
+| `injector_discharge_coefficient_range` | WARNING | C_d outside 0.5–0.92 (SP-125 p. 128). The message adds that printed elements of one design measured 0.661–0.962 across ten vendors against a machined 0.941 (Venters et al. 2019, Table 4) |
 | `injector_choked` | WARNING | either side choked |
 | `fuel_injection_pressure_available` | ERROR | jacket outlet ≥ fuel manifold pressure |
 

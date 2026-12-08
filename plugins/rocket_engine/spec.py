@@ -11,6 +11,7 @@ not computed.
 
 from __future__ import annotations
 
+from itertools import pairwise
 from typing import Annotated, Any, ClassVar, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
@@ -160,12 +161,35 @@ class Structure(BaseModel):
         return self
 
 
+_CHANNEL_CONSTANTS = ("channel_count", "channel_height", "rib_width", "liner_thickness")
+
+
+class CoolingStation(BaseModel):
+    """Channel geometry at one axial station (``Cooling.stations``)."""
+
+    model_config = _FROZEN
+
+    x: Length = Field(description="Axial position, 0 at the throat, positive downstream")
+    channel_count: int = Field(ge=1, description="Number of channels from this station on")
+    channel_height: Length = Field(description="Radial channel height")
+    rib_width: Length = Field(description="Land (rib) width between channels")
+    liner_thickness: Length = Field(description="Hot-wall thickness between gas and channel")
+
+    @field_validator("channel_height", "rib_width", "liner_thickness")
+    @classmethod
+    def _positive(cls, v: Quantity) -> Quantity:
+        return _positive(v)
+
+
 class Cooling(BaseModel):
     """Regenerative cooling inputs (Phase 4). All user-supplied, no defaults (CLAUDE.md §4).
 
-    The fuel is the coolant. Channels are straight, axial and of constant height, rib width and
-    liner thickness along the engine. The two temperature limits are the user's allowables:
-    MadPhy has no cited allowable for them yet.
+    The fuel is the coolant. Channels are straight and axial. Give either the four constant
+    channel fields (``channel_count``, ``channel_height``, ``rib_width``, ``liner_thickness``)
+    or ``stations``: height, rib width and liner thickness then interpolate linearly in x
+    between stations, the count steps at each station's x (a bifurcation), and the wall outside
+    the table holds the end station's values. The two temperature limits are the user's
+    allowables: MadPhy has no cited allowable for them yet.
     """
 
     model_config = _FROZEN
@@ -173,10 +197,17 @@ class Cooling(BaseModel):
     material: str = Field(
         min_length=1, description="Wall material table in madphy.materials, e.g. cucrzr_lpbf_aged"
     )
-    channel_count: int = Field(ge=1, description="Number of cooling channels around the engine")
-    channel_height: Length = Field(description="Radial channel height")
-    rib_width: Length = Field(description="Land (rib) width between channels")
-    liner_thickness: Length = Field(description="Hot-wall thickness between gas and channel")
+    channel_count: int | None = Field(
+        default=None, ge=1, description="Number of cooling channels around the engine"
+    )
+    channel_height: Length | None = Field(default=None, description="Radial channel height")
+    rib_width: Length | None = Field(default=None, description="Land (rib) width between channels")
+    liner_thickness: Length | None = Field(
+        default=None, description="Hot-wall thickness between gas and channel"
+    )
+    stations: list[CoolingStation] | None = Field(
+        default=None, description="Channel geometry by axial station (instead of the constants)"
+    )
     channel_roughness: Length = Field(description="Absolute channel wall roughness (Colebrook)")
     throat_curvature_ratio: float = Field(
         gt=0.0, description="Throat radius of curvature / throat radius (Bartz)"
@@ -193,8 +224,30 @@ class Cooling(BaseModel):
         "hot_wall_temperature_limit", "coolant_wall_temperature_limit",
     )  # fmt: skip
     @classmethod
-    def _positive(cls, v: Quantity) -> Quantity:
-        return _positive(v)
+    def _positive(cls, v: Quantity | None) -> Quantity | None:
+        return None if v is None else _positive(v)
+
+    @model_validator(mode="after")
+    def _geometry_source(self) -> Cooling:
+        given = [getattr(self, k) is not None for k in _CHANNEL_CONSTANTS]
+        if self.stations is None:
+            if not all(given):
+                raise ValueError(
+                    "give either all of channel_count, channel_height, rib_width, "
+                    "liner_thickness or stations"
+                )
+            return self
+        if any(given):
+            found = ", ".join(k for k, g in zip(_CHANNEL_CONSTANTS, given, strict=True) if g)
+            raise ValueError(
+                f"give either the constant channel fields or stations, not both (found {found})"
+            )
+        if len(self.stations) < 2:
+            raise ValueError("stations needs >= 2 stations (use the constant fields for one)")
+        xs = [st.x.m_as("m") for st in self.stations]
+        if any(b <= a for a, b in pairwise(xs)):
+            raise ValueError("stations must have strictly increasing x")
+        return self
 
     @field_validator("channel_roughness")
     @classmethod

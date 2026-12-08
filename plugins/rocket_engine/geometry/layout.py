@@ -96,6 +96,10 @@ def _densify(x: FArr, r: FArr) -> tuple[FArr, FArr]:
     return np.concatenate(xs), np.concatenate(rs)
 
 
+VARYING_STATIONS = "varying cooling stations are not built yet"
+"""Message prefix when the layout refuses a station table that varies (a failing check)."""
+
+
 def bell_wall(d: Design) -> tuple[FArr, FArr, FArr]:
     """Gas-side wall (x, r) resampled at ``PROFILE_STEP_MM`` and sec = sqrt(1 + slope^2)."""
     lcyl, lconv = _f(d, "cylinder_length"), _f(d, "convergent_length")
@@ -154,6 +158,15 @@ class Layout:
                 raise GeometryError(f"cannot lay out the engine: {key!r} is not computed")
             return round(float(v.quantity.m_as("")))
 
+        # shortcut: geometry builds constant channels only; add tapered and bifurcated channel
+        # arrays when a varying-station design must be printed
+        for key in ("channel_station_count", "channel_station_height",
+                    "channel_station_rib_width", "channel_station_liner_thickness"):  # fmt: skip
+            col = d.card.get(key)
+            if isinstance(col, Value) and np.ptp(np.atleast_1d(col.quantity.m)) > 0:
+                raise GeometryError(
+                    f"{VARYING_STATIONS} (geometry uses constant channels; {key} varies)"
+                )
         self.xw, self.rw, self.sec = bell_wall(d)
         xf, xe = float(self.xw[0]), float(self.xw[-1])
         rc = _f(d, "chamber_radius")

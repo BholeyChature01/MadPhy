@@ -22,8 +22,8 @@ from madphy.core.verification import (
 )
 from madphy.manufacturing import Features, list_rules, load_rules, manufacturing_checks
 from madphy.materials import MaterialError, load_material
-from rocket_engine.cooling import MARCH_FAILED, throat_channel_width
-from rocket_engine.geometry.layout import has_assembly, layout
+from rocket_engine.cooling import MARCH_FAILED, channel_widths
+from rocket_engine.geometry.layout import VARYING_STATIONS, has_assembly, layout
 from rocket_engine.injector import INJECTOR_FAILED
 from rocket_engine.references import (
     ALDO_ARGROW_1994,
@@ -203,10 +203,12 @@ def _outlet_pressure(design: Design) -> Outcome:
 def _channel_width(design: Design) -> Outcome:
     if "channel_count" not in design.card:
         return Outcome(passed=None, message="no cooling section on this design")
-    w = throat_channel_width(design) * 1e3
+    layout = channel_widths(design)
+    i = int(np.argmin(layout.width))
+    w, x = layout.width[i] * 1e3, layout.x[i] * 1e3
     return Outcome(
         passed=w > 0.0,
-        message=f"channel width at the throat {w:.3g} mm (2 pi (r_t + t_w) / N - rib width)",
+        message=f"narrowest channel {w:.3g} mm at x = {x:.1f} mm (2 pi (r + t_w) / N - rib width)",
         measured=Q_(w, "mm"),
     )
 
@@ -214,13 +216,16 @@ def _channel_width(design: Design) -> Outcome:
 def _channels_fit(design: Design) -> Outcome:
     if "channel_count" not in design.card:
         return Outcome(passed=None, message="no cooling section on this design")
-    t = {k: _value(design, k) for k in ("liner_thickness", "channel_height", "wall_thickness")}
-    mm = {k: float(v.quantity.m_as("mm")) for k, v in t.items() if v is not None}
-    need = mm["liner_thickness"] + mm["channel_height"]
+    keys = ("channel_station_liner_thickness", "channel_station_height", "wall_thickness")
+    tl, h, wt = (_value(design, k) for k in keys)
+    assert tl is not None and h is not None and wt is not None
+    # liner + height is linear between stations, so its maximum is at a station
+    need = float((tl.quantity.m_as("mm") + h.quantity.m_as("mm")).max())
+    wall = float(wt.quantity.m_as("mm"))
     return Outcome(
-        passed=need < mm["wall_thickness"],
+        passed=need < wall,
         message=(
-            f"liner + channel height {need:.3g} mm vs wall thickness {mm['wall_thickness']:.3g} mm "
+            f"max liner + channel height {need:.3g} mm vs wall thickness {wall:.3g} mm "
             "(the rest is the outer closeout)"
         ),
         measured=Q_(need, "mm"),
@@ -233,7 +238,8 @@ def _assembly_fit(design: Design) -> Outcome:
     try:
         lay = layout(design)
     except GeometryError as e:  # an upstream model failed; that failure is its own check
-        return Outcome(passed=None, message=str(e))
+        # ...except varying stations: then no AM check can run, so the assembly fails here
+        return Outcome(passed=False if VARYING_STATIONS in str(e) else None, message=str(e))
     name, worst = min(lay.clearances.items(), key=lambda kv: kv[1])
     bad = [k for k, v in lay.clearances.items() if v < 0]
     return Outcome(
@@ -438,10 +444,11 @@ def _stress_margin(
         if profile == "jacket_hoop_stress_profile" and worst > 1.0:
             # sigma = force / t_o, T_wc independent of t_o: the passing closeout scales by it.
             t_l, h, w = (
-                _value(design, k) for k in ("liner_thickness", "channel_height", "wall_thickness")
+                _value(design, k)
+                for k in ("liner_thickness_profile", "channel_height_profile", "wall_thickness")
             )
             assert t_l is not None and h is not None and w is not None
-            lh = t_l.quantity.m_as("mm") + h.quantity.m_as("mm")
+            lh = float(t_l.quantity.m_as("mm")[i] + h.quantity.m_as("mm")[i])
             need = (w.quantity.m_as("mm") - lh) * worst
             hint = f"; needs a closeout >= {need:.2f} mm (wall_thickness >= {lh + need:.2f} mm)"
         return Outcome(
@@ -530,7 +537,12 @@ def _thin_wall(design: Design) -> Outcome:
     """Jacket only: the liner uses rib-span beam bending, not a pR/t formula."""
     if skip := _no_structure(design):
         return skip
-    keys = ("cooling_wall_radius", "liner_thickness", "channel_height", "wall_thickness")
+    keys = (
+        "cooling_wall_radius",
+        "liner_thickness_profile",
+        "channel_height_profile",
+        "wall_thickness",
+    )
     r, tw, hc, wt = (_value(design, k) for k in keys)
     assert r is not None and tw is not None and hc is not None and wt is not None
     rm, t, h, w = (

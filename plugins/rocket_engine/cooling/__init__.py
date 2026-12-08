@@ -18,7 +18,15 @@ from madphy.core.design import Design
 from madphy.core.provenance import Fidelity, ModelFunction, Source, SourceKind, Value, model
 from madphy.core.units import Q_, Quantity
 from rocket_engine.cooling.coolant import CoolantError, coolant_for
-from rocket_engine.cooling.march import ChannelStation, CoolingInputs, CoolingResult, march
+from rocket_engine.cooling.march import (
+    ChannelLayout,
+    ChannelStation,
+    CoolingInputs,
+    CoolingResult,
+    channel_layout,
+    march,
+    segment_geometry,
+)
 from rocket_engine.references import (
     BARTZ_1957,
     COLEBROOK_1939,
@@ -37,8 +45,8 @@ __all__ = [
     "COOLING_MODELS",
     "MARCH_FAILED",
     "TRANSPORT_MODELS",
+    "channel_widths",
     "design_cooling",
-    "throat_channel_width",
 ]
 
 MARCH_FAILED = "cooling march failed"
@@ -68,8 +76,8 @@ _ASSUMPTIONS = (
     "gas side: Bartz with chamber (stagnation) CEA properties, isentropic local Mach from A/A_t "
     "at the CEA throat gamma; no film cooling, soot, or radiation",
     "coolant side: Gnielinski (smooth-tube f, roughness not credited) with bulk properties; "
-    "ribs as adiabatic-tip fins; straight axial channels of constant height, rib width and "
-    "liner thickness",
+    "ribs as adiabatic-tip fins; straight axial channels whose height, rib width and liner "
+    "thickness interpolate linearly between stations and whose count steps at a station",
     "all fuel flows through the channels, counter-flow from the nozzle exit to the injector face",
     "wall conductivity from the material table; outside its range the end value is used "
     "(counted in cooling_conductivity_clamped_segments)",
@@ -88,10 +96,11 @@ _INPUTS = {
     "chamber_viscosity": "[mass] / [length] / [time]",
     "chamber_cp_frozen": "[energy] / [mass] / [temperature]",
     "chamber_prandtl_frozen": "[]",
-    "channel_count": "[]",
-    "channel_height": "[length]",
-    "rib_width": "[length]",
-    "liner_thickness": "[length]",
+    "channel_station_x": "[length]",
+    "channel_station_count": "[]",
+    "channel_station_height": "[length]",
+    "channel_station_rib_width": "[length]",
+    "channel_station_liner_thickness": "[length]",
     "channel_roughness": "[length]",
     "throat_curvature_ratio": "[]",
     "fuel_mass_flow": "[mass] / [time]",
@@ -104,17 +113,56 @@ _SIGNATURE = inspect.Signature(
 )
 
 
+_STATION_KEYS = {  # card key -> ChannelStation field
+    "channel_station_x": "x",
+    "channel_station_count": "count",
+    "channel_station_height": "height",
+    "channel_station_rib_width": "rib_width",
+    "channel_station_liner_thickness": "liner_thickness",
+}
+_THROAT_KEYS = {  # throat scalar card key -> index in segment_geometry's result
+    "channel_count": 0,
+    "channel_height": 1,
+    "rib_width": 2,
+    "liner_thickness": 3,
+}
+
+
+def _wall(q: dict[str, Any]) -> tuple[tuple[float, ...], tuple[float, ...]]:
+    """Inner wall, injector face to exit: chamber cylinder, straight convergent, MOC contour."""
+    lcyl, lconv = (float(q[k].m_as("m")) for k in ("cylinder_length", "convergent_length"))
+    rc, rt = (float(q[k].m_as("m")) for k in ("chamber_radius", "throat_radius"))
+    xn, rn = q["nozzle_contour_x"].m_as("m"), q["nozzle_contour_r"].m_as("m")
+    x = np.concatenate([[-(lcyl + lconv), -lconv, 0.0], xn[1:]])
+    r = np.concatenate([[rc, rc, rt], rn[1:]])
+    return tuple(float(v) for v in x), tuple(float(v) for v in r)
+
+
+def _stations(q: dict[str, Any]) -> tuple[ChannelStation, ...]:
+    cols = {
+        field: np.atleast_1d(q[key].m_as("" if field == "count" else "m"))
+        for key, field in _STATION_KEYS.items()
+    }
+    return tuple(
+        ChannelStation(
+            float(cols["x"][i]),
+            round(float(cols["count"][i])),
+            float(cols["height"][i]),
+            float(cols["rib_width"][i]),
+            float(cols["liner_thickness"][i]),
+        )
+        for i in range(len(cols["x"]))
+    )
+
+
 def _inputs(q: dict[str, Any]) -> CoolingInputs:
     def m(key: str, unit: str = "m") -> float:
         return float(q[key].m_as(unit))
 
-    lcyl, lconv = m("cylinder_length"), m("convergent_length")
-    xn, rn = q["nozzle_contour_x"].m_as("m"), q["nozzle_contour_r"].m_as("m")
-    x = np.concatenate([[-(lcyl + lconv), -lconv, 0.0], xn[1:]])
-    r = np.concatenate([[m("chamber_radius"), m("chamber_radius"), m("throat_radius")], rn[1:]])
+    wall_x, wall_r = _wall(q)
     return CoolingInputs(
-        wall_x=tuple(float(v) for v in x),
-        wall_r=tuple(float(v) for v in r),
+        wall_x=wall_x,
+        wall_r=wall_r,
         throat_radius=m("throat_radius"),
         chamber_temperature=m("chamber_temperature", "K"),
         gamma=m("throat_gamma", ""),
@@ -123,15 +171,7 @@ def _inputs(q: dict[str, Any]) -> CoolingInputs:
         viscosity=m("chamber_viscosity", "Pa*s"),
         cp=m("chamber_cp_frozen", "J/(kg*K)"),
         prandtl=m("chamber_prandtl_frozen", ""),
-        stations=(
-            ChannelStation(
-                0.0,
-                round(m("channel_count", "")),
-                m("channel_height"),
-                m("rib_width"),
-                m("liner_thickness"),
-            ),
-        ),
+        stations=_stations(q),
         roughness=m("channel_roughness"),
         curvature_ratio=m("throat_curvature_ratio", ""),
         mass_flow=m("fuel_mass_flow", "kg/s"),
@@ -203,6 +243,18 @@ COOLING_MODELS: dict[str, ModelFunction[...]] = {
     ),
     "channel_width_profile": _cooling_model(
         "width", "[length]", "channel width", lambda r, c: Q_(r.channel_width, "m")
+    ),
+    "channel_count_profile": _cooling_model(
+        "count", "[]", "channel count", lambda r, c: Q_(r.channel_count.astype(float), "")
+    ),
+    "channel_height_profile": _cooling_model(
+        "height", "[length]", "channel height", lambda r, c: Q_(r.channel_height, "m")
+    ),
+    "rib_width_profile": _cooling_model(
+        "rib", "[length]", "rib width", lambda r, c: Q_(r.rib_width, "m")
+    ),
+    "liner_thickness_profile": _cooling_model(
+        "liner", "[length]", "liner thickness", lambda r, c: Q_(r.liner_thickness, "m")
     ),
     "max_hot_wall_temperature": _cooling_model(
         "twg_max",
@@ -276,16 +328,15 @@ TRANSPORT_MODELS = {
 }
 
 
-def throat_channel_width(d: Design) -> float:
-    """Narrowest channel width [m], at the throat: 2 pi (r_t + t_w) / N - w_rib."""
-
-    def m(key: str, unit: str = "m") -> float:
+def channel_widths(d: Design) -> ChannelLayout:
+    """Channel layout on the wall segments, from the card (before or without the march)."""
+    q: dict[str, Any] = {}
+    for key in (*_STATION_KEYS, "cylinder_length", "convergent_length", "chamber_radius",
+                "throat_radius", "nozzle_contour_x", "nozzle_contour_r"):  # fmt: skip
         v = d.card[key]
-        assert isinstance(v, Value)
-        return float(v.quantity.m_as(unit))
-
-    n = m("channel_count", "")
-    return 2.0 * np.pi * (m("throat_radius") + m("liner_thickness")) / n - m("rib_width")
+        assert isinstance(v, Value), key
+        q[key] = v.quantity
+    return channel_layout(*_wall(q), _stations(q))
 
 
 def design_cooling(d: Design, cooling: Cooling | None, cea_args: dict[str, Any]) -> None:
@@ -299,11 +350,52 @@ def design_cooling(d: Design, cooling: Cooling | None, cea_args: dict[str, Any])
     for key, fn in TRANSPORT_MODELS.items():
         d.put(key, g.evaluate(fn, **chamber))
 
+    if cooling.stations is None:
+        assert cooling.channel_count is not None and cooling.channel_height is not None
+        assert cooling.rib_width is not None and cooling.liner_thickness is not None
+        throat: dict[str, Quantity] = {
+            "channel_count": Q_(cooling.channel_count, ""),
+            "channel_height": cooling.channel_height,
+            "rib_width": cooling.rib_width,
+            "liner_thickness": cooling.liner_thickness,
+        }
+        for key, q in throat.items():
+            d.put(key, g.spec_input(key, q))
+        station_cols: dict[str, Quantity] = {
+            "channel_station_x": Q_(np.zeros(1), "m"),
+            **{
+                f"channel_station_{f}": Q_(np.atleast_1d(throat[k].m), throat[k].units)
+                for f, k in (
+                    ("count", "channel_count"),
+                    ("height", "channel_height"),
+                    ("rib_width", "rib_width"),
+                    ("liner_thickness", "liner_thickness"),
+                )
+            },
+        }
+        for key, q in station_cols.items():
+            d.put(key, g.spec_input(key, q))
+    else:
+        sts = cooling.stations
+        station_cols = {
+            "channel_station_x": Q_(np.array([st.x.m_as("m") for st in sts]), "m"),
+            "channel_station_count": Q_(np.array([float(st.channel_count) for st in sts]), ""),
+            "channel_station_height": Q_(
+                np.array([st.channel_height.m_as("m") for st in sts]), "m"
+            ),
+            "channel_station_rib_width": Q_(np.array([st.rib_width.m_as("m") for st in sts]), "m"),
+            "channel_station_liner_thickness": Q_(
+                np.array([st.liner_thickness.m_as("m") for st in sts]), "m"
+            ),
+        }
+        for key, q in station_cols.items():
+            d.put(key, g.spec_input(key, q))
+        # the user's own table read at the throat (x = 0), for throat-based users
+        at_throat = segment_geometry(_stations(station_cols), np.zeros(1))
+        for key, i in _THROAT_KEYS.items():
+            unit = "" if key == "channel_count" else "m"
+            d.put(key, g.spec_input(key, Q_(float(at_throat[i][0]), unit)))
     spec_inputs: dict[str, Quantity] = {
-        "channel_count": Q_(cooling.channel_count, ""),
-        "channel_height": cooling.channel_height,
-        "rib_width": cooling.rib_width,
-        "liner_thickness": cooling.liner_thickness,
         "channel_roughness": cooling.channel_roughness,
         "throat_curvature_ratio": Q_(cooling.throat_curvature_ratio, ""),
         "coolant_inlet_pressure": cooling.coolant_inlet_pressure,
@@ -317,8 +409,12 @@ def design_cooling(d: Design, cooling: Cooling | None, cea_args: dict[str, Any])
     if isinstance(lcyl, Value) and lcyl.quantity.m <= 0:
         d.not_computed("cooling", "chamber cylinder length <= 0 (see chamber_cylinder_positive)")
         return
-    if throat_channel_width(d) <= 0.0:
-        d.not_computed("cooling", "channel width <= 0 at the throat (see channel_width_positive)")
+    layout = channel_widths(d)
+    if layout.width.min() <= 0.0:
+        x = layout.x[int(np.argmin(layout.width))] * 1e3
+        d.not_computed(
+            "cooling", f"channel width <= 0 at x = {x:.1f} mm (see channel_width_positive)"
+        )
         return
     args: dict[str, Any] = {key: d.card[key] for key in _INPUTS}
     assert all(isinstance(v, Value) for v in args.values())
@@ -332,6 +428,12 @@ def design_cooling(d: Design, cooling: Cooling | None, cea_args: dict[str, Any])
         d.put(key, g.evaluate(fn, **args))
 
     coolant = coolant_for(cea_args["fuel"])
+    if cooling.stations is not None:
+        d.assumptions.append(
+            "cooling: channel geometry from the station table, interpolated linearly in x; the "
+            f"count steps at each station's x; {layout.held} wall segment(s) outside the table "
+            "hold the end station's values"
+        )
     d.assumptions += [
         f"cooling: wall material table {cooling.material!r}; channel dimensions, roughness, "
         "throat curvature ratio, coolant inlet pressure and both wall temperature limits are "

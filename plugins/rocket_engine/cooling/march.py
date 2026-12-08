@@ -13,7 +13,7 @@ channel pitch,
 
     gas:        q s_h = h_g(T_wg) (T_aw - T_wg) s_h                 Bartz, SP-125 (4-13)/(4-14)
     liner:      q s_h = k (T_wg - T_wc) s_m / t_w                   1D conduction, no axial
-    coolant:    q s_h = h_c (T_wc - T_b) (w + 2 eta h)              Dittus-Boelter + fin (rib)
+    coolant:    q s_h = h_c (T_wc - T_b) (w + 2 eta h)              Gnielinski + fin (rib)
 
 with s_h = 2 pi r / N (gas-side arc), s_m = 2 pi (r + t_w/2) / N, eta = tanh(mL)/(mL),
 m = sqrt(2 h_c / (k w_rib)), L = h. Then the coolant takes the heat (enthalpy balance) and loses
@@ -42,7 +42,7 @@ __all__ = ["STEP_M", "CoolingInputs", "CoolingResult", "march"]
 STEP_M = 1.0e-3
 """Wall-length step of the march (discretization, not physics; refinement test in tests)."""
 
-DB_RE_MIN, DB_PR_RANGE = 1.0e4, (0.6, 160.0)  # Dittus-Boelter stated range (Incropera eq. 8.60)
+GN_RE_RANGE, GN_PR_RANGE = (3.0e3, 5.0e6), (0.5, 2000.0)  # Gnielinski range (Incropera eq. 8.62)
 
 FloatArray = NDArray[np.float64]
 
@@ -145,7 +145,7 @@ def march(c: CoolingInputs) -> CoolingResult:
         s = cool.state(p, h)
         g = c.mass_flow / (n * width[i] * h_ch)  # coolant mass flux per channel
         re = g * dh[i] / s.viscosity
-        hc = k.dittus_boelter(re, s.prandtl) * s.conductivity / dh[i]
+        hc = k.gnielinski(re, s.prandtl) * s.conductivity / dh[i]
         mach = _mach((rm[i] / c.throat_radius) ** 2, c.gamma, supersonic=xm[i] > 0.0)
         taw = k.adiabatic_wall_temperature(c.chamber_temperature, mach, c.gamma, recovery)
         s_h = 2.0 * math.pi * rm[i] / n
@@ -189,7 +189,10 @@ def march(c: CoolingInputs) -> CoolingResult:
 
         tsat = cool.saturation_temperature(p)
         boiling += int(tsat is not None and twc >= tsat)
-        db_bad += int(re < DB_RE_MIN or not DB_PR_RANGE[0] < s.prandtl < DB_PR_RANGE[1])
+        db_bad += int(
+            not GN_RE_RANGE[0] <= re <= GN_RE_RANGE[1]
+            or not GN_PR_RANGE[0] <= s.prandtl <= GN_PR_RANGE[1]
+        )
         laminar += int(re < k.LAMINAR_LIMIT_RE)
         clamped += int(not (kt[0] <= twc and twg <= kt[-1]))
 

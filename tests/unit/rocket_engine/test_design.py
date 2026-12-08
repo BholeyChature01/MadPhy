@@ -129,9 +129,8 @@ def test_example_design_card_is_consistent() -> None:
     # Only the structure checks fail: the example's yield strength is NASA's room-temperature
     # value (no cited allowable at the ~900 K liner temperature), so failing is the honest result.
     assert sorted(r.check_id.split(".")[-1] for r in report.failures()) == STRUCTURE_FAILS
-    # Viscous RP-1 stand-in near the channel inlet is below Dittus-Boelter's Re range: flagged.
-    warned = [r.check_id for r in report.warnings()]
-    assert warned == ["rocket_engine.cooling_correlation_validity"]
+    # The viscous RP-1 stand-in near the channel inlet is inside Gnielinski's range (min ~3.4e3).
+    assert [r.check_id for r in report.warnings()] == []
 
 
 def test_inconsistent_chamber_inputs_fail_the_cylinder_check() -> None:

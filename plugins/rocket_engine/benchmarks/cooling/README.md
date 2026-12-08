@@ -22,3 +22,17 @@ temperatures and channel pressure drop is still needed. Candidates (not yet read
   Methane coolant; the scan's text layer is garbled.
 - Labotz, Rousar & Valler, *High-Density Fuel Combustion and Cooling Investigation*,
   NASA CR-165177 (1980). RP-1 cooling data; TP-2862's reference 9.
+
+Checked 2026-12-08 and not usable with the current march (constant channel count and size):
+- Wadel & Meyer, *Validation of High Aspect Ratio Cooling in a 89 kN (20,000 lbf) Thrust
+  Combustion Chamber*, NASA TM-107270 / AIAA-96-2584 (1996), NTRS 19960035853. GH2/LOX at
+  5.6–10.9 MPa, LH2-cooled: 100 channels of aspect ratio 2.5 bifurcate into 200 channels of
+  aspect ratio 5–8 near the throat (p. 2, Fig. 3); channel dimensions are not tabulated.
+  Table 3 gives chamber pressure, mixture ratio and coolant flow for four readings, and the
+  paper reports its own codes (RTE/TDK) within about 20 % of the measured channel pressure
+  drops. Usable once the march supports axially varying channels (a spec schema change).
+- NASA NTRS 19810012596 (LO2/H2 and LO2/CH4 cooling): a parametric analysis study, not test
+  data (contents pages read).
+- Labotz, Rousar & Valler, NASA CR-165177 (1980): water-cooled calorimeter chamber (heat flux
+  per circuit, Tables VII–X, printed pp. 46–74), not a regenerative circuit; a gas-side case
+  like TP-2862 rather than a coolant-side one.

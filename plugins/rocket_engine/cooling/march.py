@@ -2,10 +2,12 @@
 
 Geometry: the Phase 3 inner wall (chamber cylinder, straight convergent, MOC divergent), split
 into segments of about ``STEP_M`` of wall length; each segment is one control volume with its
-properties at the segment midpoint. N straight axial channels of constant height h and rib
-(land) width w_rib sit behind a liner of thickness t_w; channel width
-w = 2 pi (r + t_w) / N - w_rib (shortcut: constant h, w_rib, t_w along the axis; vary them with
-x when a design needs it).
+properties at the segment midpoint. N straight axial channels of height h and rib (land) width
+w_rib sit behind a liner of thickness t_w; channel width w = 2 pi (r + t_w) / N - w_rib. The
+channel geometry comes from a station table (``ChannelStation``): h, w_rib and t_w interpolate
+linearly in x between stations, N steps at each station's x (a bifurcation), and segments
+outside the table hold the end station's values (counted in ``stations_held``). One station is
+the constant-channel case.
 
 Per segment, with the coolant bulk state known (counter-flow: coolant enters at the nozzle exit
 and leaves at the injector face), solve for the gas-side wall temperature T_wg so that, per
@@ -37,7 +39,14 @@ from rocket_engine.cooling import correlations as k
 from rocket_engine.cooling.coolant import coolant_for
 from rocket_engine.gasdyn.isentropic import _area_ratio
 
-__all__ = ["STEP_M", "CoolingInputs", "CoolingResult", "march"]
+__all__ = [
+    "STEP_M",
+    "ChannelStation",
+    "CoolingInputs",
+    "CoolingResult",
+    "march",
+    "segment_geometry",
+]
 
 STEP_M = 1.0e-3
 """Wall-length step of the march (discretization, not physics; refinement test in tests)."""
@@ -45,6 +54,38 @@ STEP_M = 1.0e-3
 GN_RE_RANGE, GN_PR_RANGE = (3.0e3, 5.0e6), (0.5, 2000.0)  # Gnielinski range (Incropera eq. 8.62)
 
 FloatArray = NDArray[np.float64]
+IntArray = NDArray[np.int64]
+
+
+@dataclass(frozen=True)
+class ChannelStation:
+    """Channel geometry at one axial station (SI; x = 0 at the throat, positive downstream)."""
+
+    x: float
+    count: int
+    height: float
+    rib_width: float
+    liner_thickness: float
+
+
+def segment_geometry(
+    stations: tuple[ChannelStation, ...], xm: FloatArray
+) -> tuple[IntArray, FloatArray, FloatArray, FloatArray]:
+    """Per-segment (count, height, rib width, liner thickness) at the midpoints ``xm``.
+
+    Lengths interpolate linearly between stations and hold the end values outside the table;
+    the count is the count of the last station at or upstream of x (the first station's count
+    upstream of the table).
+    """
+    st = sorted(stations, key=lambda s: s.x)
+    sx = np.array([s.x for s in st])
+    idx = np.clip(np.searchsorted(sx, xm, side="right") - 1, 0, len(st) - 1)
+    count = np.array([s.count for s in st], dtype=np.int64)[idx]
+
+    def lin(attr: str) -> FloatArray:
+        return np.asarray(np.interp(xm, sx, [getattr(s, attr) for s in st]), dtype=np.float64)
+
+    return count, lin("height"), lin("rib_width"), lin("liner_thickness")
 
 
 @dataclass(frozen=True)
@@ -61,10 +102,7 @@ class CoolingInputs:
     viscosity: float
     cp: float
     prandtl: float
-    channel_count: int
-    channel_height: float
-    rib_width: float
-    liner_thickness: float
+    stations: tuple[ChannelStation, ...]
     roughness: float
     curvature_ratio: float
     mass_flow: float
@@ -84,6 +122,10 @@ class CoolingResult:
     coolant_temperature: FloatArray  # bulk, per segment
     coolant_pressure: FloatArray
     channel_width: FloatArray
+    channel_count: IntArray
+    channel_height: FloatArray
+    rib_width: FloatArray
+    liner_thickness: FloatArray
     reynolds: FloatArray
     coolant_prandtl: FloatArray
     wall_radius: FloatArray  # gas-side wall radius at the segment midpoint [m]
@@ -96,6 +138,7 @@ class CoolingResult:
     db_out_of_range: int
     laminar: int
     conductivity_clamped: int
+    stations_held: int  # segments outside the station table's x range (end values held)
 
 
 def _segments(x: FloatArray, r: FloatArray, step: float) -> tuple[FloatArray, FloatArray]:
@@ -128,7 +171,9 @@ def march(c: CoolingInputs) -> CoolingResult:
     n_seg = len(xs) - 1
     xm, rm = 0.5 * (xs[1:] + xs[:-1]), 0.5 * (rs[1:] + rs[:-1])
     ds = np.hypot(np.diff(xs), np.diff(rs))
-    n, h_ch, w_rib, tw = c.channel_count, c.channel_height, c.rib_width, c.liner_thickness
+    n, h_ch, w_rib, tw = segment_geometry(c.stations, xm)
+    sx = [s.x for s in c.stations]
+    held = int(np.sum((xm < min(sx)) | (xm > max(sx)))) if len(sx) > 1 else 0
     width = 2.0 * math.pi * (rm + tw) / n - w_rib
     if np.any(width <= 0.0):
         raise ValueError("channel width <= 0 somewhere; see check channel_width_positive")
@@ -143,13 +188,13 @@ def march(c: CoolingInputs) -> CoolingResult:
     boiling = db_bad = laminar = clamped = 0
     for i in reversed(range(n_seg)):  # counter-flow: exit -> injector face
         s = cool.state(p, h)
-        g = c.mass_flow / (n * width[i] * h_ch)  # coolant mass flux per channel
+        g = c.mass_flow / (n[i] * width[i] * h_ch[i])  # coolant mass flux per channel
         re = g * dh[i] / s.viscosity
         hc = k.gnielinski(re, s.prandtl) * s.conductivity / dh[i]
         mach = _mach((rm[i] / c.throat_radius) ** 2, c.gamma, supersonic=xm[i] > 0.0)
         taw = k.adiabatic_wall_temperature(c.chamber_temperature, mach, c.gamma, recovery)
-        s_h = 2.0 * math.pi * rm[i] / n
-        s_m = 2.0 * math.pi * (rm[i] + 0.5 * tw) / n
+        s_h = 2.0 * math.pi * rm[i] / n[i]
+        s_m = 2.0 * math.pi * (rm[i] + 0.5 * tw[i]) / n[i]
 
         def q_gas(twg: float, i: int = i, mach: float = mach, taw: float = taw) -> float:
             sigma = k.bartz_sigma(
@@ -162,10 +207,10 @@ def march(c: CoolingInputs) -> CoolingResult:
             )  # fmt: skip
             return hg * (taw - twg)
 
-        def coolant_side_wall(twg: float, q: float, s_m: float = s_m) -> float:
+        def coolant_side_wall(twg: float, q: float, s_m: float = s_m, t: float = tw[i]) -> float:
             twc = twg
             for _ in range(20):  # fixed point on k(T_mean); converges in a few steps
-                new = twg - q * tw / (kwall(0.5 * (twg + twc)) * s_m)
+                new = twg - q * t / (kwall(0.5 * (twg + twc)) * s_m)
                 if abs(new - twc) < 1e-9:
                     break
                 twc = new
@@ -176,8 +221,8 @@ def march(c: CoolingInputs) -> CoolingResult:
         ) -> float:
             q = q_gas(twg) * s_h
             twc = coolant_side_wall(twg, q)
-            ml = math.sqrt(2.0 * hc / (kwall(twc) * w_rib)) * h_ch
-            return float(q - hc * (twc - tb) * (width[i] + 2.0 * k.fin_efficiency(ml) * h_ch))
+            ml = math.sqrt(2.0 * hc / (kwall(twc) * w_rib[i])) * h_ch[i]
+            return float(q - hc * (twc - tb) * (width[i] + 2.0 * k.fin_efficiency(ml) * h_ch[i]))
 
         twg = float(brentq(residual, s.temperature, taw, xtol=1e-6))
         qf = q_gas(twg)
@@ -212,6 +257,10 @@ def march(c: CoolingInputs) -> CoolingResult:
         coolant_temperature=out["tb"],
         coolant_pressure=out["p"],
         channel_width=width,
+        channel_count=n,
+        channel_height=h_ch,
+        rib_width=w_rib,
+        liner_thickness=tw,
         reynolds=out["re"],
         coolant_prandtl=out["pr"],
         wall_radius=rm,
@@ -224,4 +273,5 @@ def march(c: CoolingInputs) -> CoolingResult:
         db_out_of_range=db_bad,
         laminar=laminar,
         conductivity_clamped=clamped,
+        stations_held=held,
     )

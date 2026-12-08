@@ -21,6 +21,7 @@ __all__ = [
     "RP_1311_P2",
     "SP_125",
     "SP_8120",
+    "TAYLOR_1968",
     "TP_2002_211556",
     "TP_2862",
     "VENTERS_2019",
@@ -155,6 +156,18 @@ GNIELINSKI_1975 = Citation(
     publisher="Forschung im Ingenieurwesen 41(1), 8-16",
     locator="Nu = (f/8)(Re - 1000) Pr / (1 + 12.7 (f/8)^0.5 (Pr^(2/3) - 1))",
     doi="10.1007/BF02559682",
+)
+
+TAYLOR_1968 = Citation(
+    key="taylor-1968",
+    authors="Taylor, M. F.",
+    title=(
+        "A Method of Predicting Heat Transfer Coefficients in the Cooling Passages of NERVA and "
+        "Phoebus-2 Rocket Nozzles"
+    ),
+    year=1968,
+    publisher="NASA TM X-52437 (NTRS 19680014393)",
+    locator="eq. (1), p. 1; Table I (range of experimental conditions), p. 4",
 )
 
 WINTERTON_1998 = Citation(

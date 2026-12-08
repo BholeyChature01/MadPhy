@@ -88,3 +88,26 @@ def test_fin_efficiency() -> None:
     assert k.fin_efficiency(1e-9) == pytest.approx(1.0)
     assert k.fin_efficiency(1.0) == pytest.approx(math.tanh(1.0))
     assert k.fin_efficiency(10.0) == pytest.approx(0.1, rel=1e-6)
+
+
+def test_taylor_known_answer_by_hand() -> None:
+    """NASA TM X-52437 eq. (1) at Re 1e5, Pr 0.7, T_w/T_b 2, x/D 10, by hand:
+    exponent -(0.57 - 1.59/10) = -0.411; 1e5^0.8 = 1e4; 0.7^0.4 = 0.867040; 2^-0.411 = 0.752095;
+    Nu = 0.023 * 1e4 * 0.867040 * 0.752095 = 149.98."""
+    assert k.taylor(1.0e5, 0.7, 2.0, 10.0) == pytest.approx(149.98, rel=1e-4)
+
+
+def test_taylor_reduces_to_constant_property_form() -> None:
+    # T_w/T_b = 1: the property-ratio factor is 1 at any x/D (Dittus-Boelter form, eq. (1)).
+    assert k.taylor(2.0e5, 1.2, 1.0, 50.0) == pytest.approx(k.dittus_boelter(2.0e5, 1.2))
+
+
+def test_taylor_range_is_table_i() -> None:
+    assert k.TAYLOR_RANGE == {
+        "reynolds": (7.5e3, 1.38e7),
+        "wall_to_bulk": (1.1, 27.6),
+        "x_over_d": (2.0, 252.0),
+    }
+    assert k.taylor_in_range(1.0e5, 2.0, 10.0)
+    assert not k.taylor_in_range(1.0e5, 1.05, 10.0)
+    assert not k.taylor_in_range(1.0e5, 2.0, 300.0)

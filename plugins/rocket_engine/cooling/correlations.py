@@ -13,6 +13,13 @@ are checked by the march and reported, not enforced here.
                     locator unchecked). Replaced Dittus-Boelter (Re > 1e4 only), which stays for
                     comparison.
 - Dittus-Boelter:   Nu = 0.023 Re^0.8 Pr^0.4 (Dittus & Boelter 1930; form per Winterton 1998).
+- Taylor:           Nu_b = 0.023 Re_b^0.8 Pr_b^0.4 (T_w/T_b)^-(0.57 - 1.59/(x/D)), bulk
+                    properties, for hydrogen including supercritical pressure; NASA TM X-52437
+                    (Taylor 1968) eq. (1), p. 1, restating TN D-4332; fitted to 4622 straight
+                    heated-tube points; range Table I, p. 4 (x/D 2-252, T_w/T_b 1.1-27.6,
+                    Re_b 7500-1.38e7). Stated accuracy: 87 % of points within +/-25 % away from
+                    the critical region, 40 % within +/-25 % near it (inlet 45 R < T_i < T* and
+                    p_c < p_i < 530 psia), p. 1. Opt-in (``coolant_correlation="taylor"``).
 - Colebrook:        1/sqrt(f) = -2 log10(e/(3.7 D) + 2.51/(Re sqrt(f))) (Colebrook 1939);
                     laminar f = 64/Re below Re = 2300 (Incropera ch. 8, locator unchecked).
 - Fin efficiency:   eta = tanh(mL)/(mL), adiabatic-tip straight fin (Incropera Table 3.4,
@@ -27,6 +34,7 @@ from scipy.optimize import brentq
 
 __all__ = [
     "LAMINAR_LIMIT_RE",
+    "TAYLOR_RANGE",
     "adiabatic_wall_temperature",
     "bartz",
     "bartz_sigma",
@@ -36,6 +44,8 @@ __all__ = [
     "fin_efficiency",
     "gnielinski",
     "petukhov_smooth_friction",
+    "taylor",
+    "taylor_in_range",
     "turbulent_recovery_factor",
 ]
 
@@ -90,6 +100,21 @@ def adiabatic_wall_temperature(t0: float, mach: float, gamma: float, recovery: f
 def dittus_boelter(reynolds: float, prandtl: float) -> float:
     """Nusselt number, heating form."""
     return float(0.023 * reynolds**0.8 * prandtl**0.4)
+
+
+TAYLOR_RANGE = {"reynolds": (7.5e3, 1.38e7), "wall_to_bulk": (1.1, 27.6), "x_over_d": (2.0, 252.0)}
+"""Range of the data behind Taylor's eq. (1): NASA TM X-52437 Table I, p. 4."""
+
+
+def taylor(reynolds: float, prandtl: float, wall_to_bulk: float, x_over_d: float) -> float:
+    """Nusselt number at bulk properties, NASA TM X-52437 eq. (1) (hydrogen)."""
+    exponent = -(0.57 - 1.59 / x_over_d)
+    return float(0.023 * reynolds**0.8 * prandtl**0.4 * wall_to_bulk**exponent)
+
+
+def taylor_in_range(reynolds: float, wall_to_bulk: float, x_over_d: float) -> bool:
+    values = {"reynolds": reynolds, "wall_to_bulk": wall_to_bulk, "x_over_d": x_over_d}
+    return all(lo <= values[key] <= hi for key, (lo, hi) in TAYLOR_RANGE.items())
 
 
 def petukhov_smooth_friction(reynolds: float) -> float:

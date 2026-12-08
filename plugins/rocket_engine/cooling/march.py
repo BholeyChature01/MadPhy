@@ -227,7 +227,10 @@ def march(c: CoolingInputs) -> CoolingResult:
             tb: float = s.temperature, x_d: float = x_d, d: float = dh[i],
         ) -> float:  # fmt: skip
             if c.coolant_correlation == "taylor":
-                return k.taylor(re, pr, twc / tb, x_d) * kc / d
+                # T_wc < T_b only at the solver's lower bracket (heat flows into the coolant);
+                # below x/D = 2 (range end) the entrance term grows without bound: hold x/D there
+                x_min = k.TAYLOR_RANGE["x_over_d"][0]
+                return k.taylor(re, pr, max(twc / tb, 1.0), max(x_d, x_min)) * kc / d
             return k.gnielinski(re, pr) * kc / d
 
         mach = _mach((rm[i] / c.throat_radius) ** 2, c.gamma, supersonic=xm[i] > 0.0)

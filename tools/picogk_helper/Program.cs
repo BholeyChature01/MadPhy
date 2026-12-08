@@ -1,6 +1,7 @@
 // PicoGK build helper for madphy.geometry.picogk_backend (ADR-0003). Builds a job headless and exports STL.
 // Usage: KernelEval <job.json> <out_dir> <voxel_size_mm> [smoke|nostl]
-// Jobs: {"mode": "parts"} from madphy.geometry.parts.parts_job() (union of revolved profiles),
+// Jobs: {"mode": "parts"} from madphy.geometry.parts.parts_job() (union of revolved profiles,
+// minus its "cuts": revolved rings, channel arrays and holes),
 // otherwise the benchmark section from madphy.geometry.benchmark.job().
 
 using System.Diagnostics;
@@ -50,6 +51,20 @@ static class Prog
                     n++;
                 }
                 metrics["n_parts"] = n;
+                int nc = 0;
+                if (job.TryGetProperty("cuts", out var cuts))
+                {
+                    foreach (var cj in cuts.EnumerateArray())
+                    {
+                        string kind = cj.GetProperty("kind").GetString() ?? "";
+                        Stage($"cut {cj.GetProperty("name").GetString()} ({kind})");
+                        (IImplicit imp, BBox3 cbox) = CutImplicit(cj, 2f * voxel + 1f);
+                        using Voxels cv = new(lib, imp, cbox);
+                        all?.BoolSubtract(cv);
+                        nc++;
+                    }
+                }
+                metrics["n_cuts"] = nc;
                 metrics["build_s"] = swp.Elapsed.TotalSeconds;
                 metrics["voxels_mem_mb"] = lib.nVoxelsMemUsage() / 1048576.0;
                 Export(all ?? throw new InvalidDataException("no parts in job"), metrics, outDir, noStl);
@@ -97,6 +112,38 @@ static class Prog
             metrics["traceback"] = ex.ToString();
         }
         return Finish(metrics, outDir);
+    }
+
+    // Signed-distance function and padded bounding box of one cut from parts_job().
+    static (IImplicit, BBox3) CutImplicit(JsonElement cj, float pad)
+    {
+        switch (cj.GetProperty("kind").GetString())
+        {
+            case "revolved":
+            {
+                var p = new Profile(cj);
+                return (new PartImplicit(p), new BBox3(new Vector3(p.XMin - pad, -p.RMax - pad, -p.RMax - pad),
+                                                       new Vector3(p.XMax + pad, p.RMax + pad, p.RMax + pad)));
+            }
+            case "channels":
+            {
+                var p = new Profile(cj);
+                var imp = new ChannelArrayImplicit(p, cj.GetProperty("count").GetInt32(),
+                    cj.GetProperty("rib_width").GetSingle(), cj.GetProperty("theta0").GetSingle());
+                return (imp, new BBox3(new Vector3(p.XMin - pad, -p.RMax - pad, -p.RMax - pad),
+                                       new Vector3(p.XMax + pad, p.RMax + pad, p.RMax + pad)));
+            }
+            case "hole":
+            {
+                Vector3 V(string k) { var a = cj.GetProperty(k); return new Vector3(a[0].GetSingle(), a[1].GetSingle(), a[2].GetSingle()); }
+                Vector3 a0 = V("start"), b0 = V("end");
+                float rad = 0.5f * cj.GetProperty("diameter").GetSingle();
+                var r = new Vector3(rad + pad);
+                return (new HoleImplicit(a0, b0, rad), new BBox3(Vector3.Min(a0, b0) - r, Vector3.Max(a0, b0) + r));
+            }
+            default:
+                throw new InvalidDataException($"unknown cut kind {cj.GetProperty("kind")}");
+        }
     }
 
     // Mesh ``body`` (disposed here) and write part.stl unless noStl.
@@ -295,5 +342,41 @@ sealed class PartImplicit(Profile g) : IImplicit
         float dr = MathF.Max((rin - r) * cin, (r - rout) * cout);
         float dx = MathF.Max(g.XMin - p.X, p.X - g.XMax);
         return MathF.Max(dr, dx);
+    }
+}
+
+/// N annular-sector channels between r_in(x) and r_out(x) (madphy.geometry.parts.ChannelArray):
+/// angular width phi(x) = 2 pi / N - rib / r_in(x), the first centred at theta0
+/// (approximate signed distance).
+sealed class ChannelArrayImplicit(Profile g, int count, float rib, float theta0) : IImplicit
+{
+    public float fSignedDistance(in Vector3 p)
+    {
+        float r = MathF.Sqrt(p.Y * p.Y + p.Z * p.Z);
+        g.At(p.X, out float rin, out float rout, out float cin, out float cout);
+        float dr = MathF.Max((rin - r) * cin, (r - rout) * cout);
+        float pitch = 2f * MathF.PI / count;
+        float phi = pitch - rib / rin;
+        float u = MathF.Atan2(p.Z, p.Y) - theta0;
+        u -= pitch * MathF.Round(u / pitch);
+        float dang = (MathF.Abs(u) - 0.5f * phi) * r;
+        float dx = MathF.Max(g.XMin - p.X, p.X - g.XMax);
+        return MathF.Max(dr, MathF.Max(dang, dx));
+    }
+}
+
+/// Straight cylinder from a to b with radius rad (madphy.geometry.parts.Hole).
+sealed class HoleImplicit(Vector3 a, Vector3 b, float rad) : IImplicit
+{
+    readonly Vector3 n = Vector3.Normalize(b - a);
+    readonly float len = Vector3.Distance(a, b);
+
+    public float fSignedDistance(in Vector3 p)
+    {
+        Vector3 d = p - a;
+        float t = Vector3.Dot(d, n);
+        float radial = (d - t * n).Length() - rad;
+        float axial = MathF.Max(-t, t - len);
+        return MathF.Max(radial, axial);
     }
 }

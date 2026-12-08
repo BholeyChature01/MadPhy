@@ -248,6 +248,22 @@ class Solids:
                 vol += _integrate(f, xs)
         return vol
 
+    def smallest_feature(self) -> tuple[str, float]:
+        """Thinnest part wall, channel width or height, ring thickness or hole diameter [mm]."""
+        sizes: list[tuple[str, float]] = []
+        for p in [*self.parts, *(c for c in self.cuts if isinstance(c, RevolvedPart))]:
+            inner = p.r_in[1:-1] if p.r_in[0] == 0 else p.r_in  # skip closed ends of a plug
+            wall = (p.r_out[1:-1] if p.r_in[0] == 0 else p.r_out) - inner
+            if wall.size:
+                sizes.append((f"{p.name} thickness", float(wall.min())))
+        for c in self.cuts:
+            if isinstance(c, ChannelArray):
+                sizes.append((f"{c.name} width", float((c.phi() * c.r_in).min())))
+                sizes.append((f"{c.name} height", float((c.r_out - c.r_in).min())))
+            elif isinstance(c, Hole):
+                sizes.append((f"{c.name} diameter", c.diameter))
+        return min(sizes, key=lambda t: t[1], default=("no thin feature", math.inf))
+
     reference_note = (
         "parts minus cuts; channel/ring overlaps counted once; hole overlaps with other cuts "
         "and part/part overlaps not corrected"

@@ -236,6 +236,10 @@ def build_geometry(
     return res
 
 
+# Fewest voxels across a feature before the build log warns. A discretization setting, not physics.
+MIN_VOXELS_PER_FEATURE = 4
+
+
 def _parts_mesh_summary(stl: Path, solids: Solids) -> dict[str, Any]:
     rep = check_stl_full(stl)
     clean: dict[str, Any] = rep["degenerates_dropped"] or rep["raw"]
@@ -275,6 +279,14 @@ def build_parts(
     plain parts must not touch, and an enclosed cavity shows up as an extra component.
     """
     solids = parts if isinstance(parts, Solids) else Solids(list(parts))
+    if settings.kernel == "picogk":
+        name, size = solids.smallest_feature()
+        n = size / magnitude_in(settings.voxel_size, "mm")
+        if n < MIN_VOXELS_PER_FEATURE:
+            log(
+                f"WARNING: smallest feature ({name}, {size:.3g} mm) spans {n:.1f} PicoGK voxels, "
+                f"under {MIN_VOXELS_PER_FEATURE}: it will be coarse or may close up"
+            )
     run_dir = Path(out_dir)
     run_dir.mkdir(parents=True, exist_ok=False)
     tol = magnitude_in(settings.stl_tolerance, "mm")

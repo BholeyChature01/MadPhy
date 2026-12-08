@@ -304,10 +304,12 @@ uv run madphy design examples/methalox_5kN_bell/spec.json --runs-dir runs     # 
 uv run madphy design examples/kerolox_5kN_aerospike/spec.json --runs-dir runs   # same engine, plug nozzle
 uv run --extra geometry madphy geometry build runs/<run_dir> --kernel cadquery   # solids + STEP/STL into <run_dir>/geometry/
 uv run madphy gui examples/kerolox_5kN_bell/spec.json   # Design, then Build geometry
-uv run pytest tests/benchmarks -rs                      # CEA, nozzle cases, TP-2862 cooling, SP-125 Phase 5 (-s prints ratios)
+uv run pytest tests/benchmarks -rs                      # CEA, RP-1104 bell, TP-2862 cooling, SP-125 Phase 5 (-s prints ratios)
 # Phase 5: optional "injector" (triplet_ofo) and "feed" sections, "nozzle.cooling.structure" (user-supplied allowables).
-# The bell examples fail their structure checks on purpose (room-temperature yield only): exit 1, run still written.
-# add a published nozzle case: one JSON in plugins/rocket_engine/benchmarks/<bell|annular_aerospike>/
+# The bell examples fail jacket_stress_margin and structural_allowable_temperature (room-temperature yield only): exit 1, run still written.
+# Aerospike: optional "nozzle.truncation_fraction" (0 <= f < 1, flat base, base pressure not estimated).
+# add a published nozzle case: one JSON in plugins/rocket_engine/benchmarks/<bell|annular_aerospike>/ (design path)
+# or benchmarks/nozzle_moc/ (direct MOC, perfect gas; run by tests/benchmarks/test_nozzle_moc_published.py)
 
 # end-to-end smoke test with the toy test plugin (not physics):
 MADPHY_EXTRA_PLUGINS=tests.fixtures.toy_plugin:PLUGIN uv run python -m madphy design tests/fixtures/toy_spec.json --runs-dir runs

@@ -37,15 +37,20 @@ def test_liner_stress_reproduces_sp125_sample_calc_4_4() -> None:
     assert s.m_as("psi")[0] == pytest.approx(20_000 + 32_500, rel=5e-3)
 
 
-def test_jacket_hoop_stress_is_p_r_over_t() -> None:
+def test_jacket_hoop_stress_is_half_ring_equilibrium_through_a_channel() -> None:
+    # Closeout carries p_g r + p_co h over t_o = 3 - 1 - 1 = 1 mm:
+    # (1 MPa x 10 mm + 5 MPa x 1 mm) / 1 mm = 15 MPa; (0.1 x 20 + 4 x 1) / 1 = 6 MPa.
     s = jacket_hoop_stress(
         coolant_pressure_profile=Q_(np.array([50.0, 40.0]), "bar"),
+        gas_static_pressure_profile=Q_(np.array([10.0, 1.0]), "bar"),
         cooling_wall_radius=Q_(np.array([10.0, 20.0]), "mm"),
         liner_thickness=Q_(1.0, "mm"),
         channel_height=Q_(1.0, "mm"),
         wall_thickness=Q_(3.0, "mm"),
     )
-    assert s.m_as("MPa") == pytest.approx([5.0 * 12.0, 4.0 * 22.0])
+    assert s.m_as("MPa") == pytest.approx([15.0, 6.0])
+    # Below SP-125's free coaxial outer shell p_co R_o / t_o (5 x 12, 4 x 22 MPa).
+    assert np.all(s.m_as("MPa") < [5.0 * 12.0, 4.0 * 22.0])
 
 
 def test_rib_span_stress_is_fixed_beam_bending_plus_thermal() -> None:

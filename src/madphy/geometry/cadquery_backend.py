@@ -1,7 +1,9 @@
 """CadQuery (OpenCASCADE B-rep) backend: builds a geometry job, exports STEP and STL.
 
 Two inputs: a parts job (``{"mode": "parts"}``, see :mod:`madphy.geometry.parts`), whose
-polygon profiles are revolved and united; or a benchmark-section project file (below).
+polygon profiles are revolved and united, minus its cuts (revolved rings, channel arrays as
+ruled lofts of sector wires at the profile stations, one lofted and rotated N times, and
+cylinders for holes); or a benchmark-section project file (below).
 
 Run as a subprocess (``python -m madphy.geometry.cadquery_backend <job-or-project.json> <out_dir>``)
 under the memory watchdog, mirroring the PicoGK helper: progress goes to stderr as
@@ -27,7 +29,7 @@ import numpy as np
 
 from madphy.core.units import magnitude_in
 from madphy.geometry.benchmark import Case, load_case, tables
-from madphy.geometry.parts import RevolvedPart
+from madphy.geometry.parts import ChannelArray, Hole, RevolvedPart, cut_from_json
 from madphy.geometry.project import load_project
 
 try:
@@ -124,13 +126,46 @@ def _profile(part: RevolvedPart) -> list[tuple[float, float]]:
     return [p for i, p in enumerate(pts) if not (p[1] == 0 == pts[i - 1][1] == pts[(i + 1) % n][1])]
 
 
-def build_parts(parts: list[RevolvedPart]) -> cq.Shape:
-    """Union of the revolved parts (disjoint parts stay separate solids in one compound)."""
-    solids = []
-    for part in parts:
-        wire = cq.Wire.makePolygon([cq.Vector(x, r, 0) for x, r in _profile(part)], close=True)
-        solids.append(cq.Solid.revolve(wire, [], 360.0, AXIS0, AXIS1))
-    return solids[0].fuse(*solids[1:]) if len(solids) > 1 else solids[0]
+def _revolve(part: RevolvedPart) -> cq.Solid:
+    wire = cq.Wire.makePolygon([cq.Vector(x, r, 0) for x, r in _profile(part)], close=True)
+    return cq.Solid.revolve(wire, [], 360.0, AXIS0, AXIS1)
+
+
+def _channels(c: ChannelArray) -> list[cq.Shape]:
+    """One ruled loft through sector wires at the profile stations, rotated to all N places."""
+    half = c.phi() / 2.0
+    wires = [
+        _sector_wire(float(x), float(a), float(b), c.theta0 - float(h), c.theta0 + float(h))
+        for x, a, b, h in zip(c.x, c.r_in, c.r_out, half, strict=True)
+    ]
+    one = cq.Solid.makeLoft(wires, ruled=True)
+    step = 360.0 / c.count
+    return [one, *(one.rotate(AXIS0, AXIS1, k * step) for k in range(1, c.count))]
+
+
+def _hole(h: Hole) -> cq.Solid:
+    start, end = cq.Vector(*h.start), cq.Vector(*h.end)
+    return cq.Solid.makeCylinder(h.diameter / 2.0, (end - start).Length, start, end - start)
+
+
+def build_parts(parts: list[RevolvedPart], cuts: list[Any] | None = None) -> cq.Shape:
+    """Union of the revolved parts minus the cuts (disjoint parts stay separate solids)."""
+    solids = [_revolve(p) for p in parts]
+    body = solids[0].fuse(*solids[1:]) if len(solids) > 1 else solids[0]
+    # One multi-tool cut per kind: OCC's multi-tool cut fails (invalid shape) when tools of
+    # different kinds share faces, e.g. a channel floor on a manifold ring's inner cylinder.
+    groups: dict[type, list[cq.Shape]] = {ChannelArray: [], RevolvedPart: [], Hole: []}
+    for c in cuts or []:
+        if isinstance(c, ChannelArray):
+            groups[ChannelArray] += _channels(c)
+        elif isinstance(c, Hole):
+            groups[Hole].append(_hole(c))
+        else:
+            groups[RevolvedPart].append(_revolve(c))
+    for tools in groups.values():
+        if tools:
+            body = body.cut(*tools)
+    return body  # no clean(): merging faces after these cuts leaves an invalid shape
 
 
 def _export(shape: cq.Shape, out: Path, tol: float, m: dict[str, Any]) -> None:
@@ -156,7 +191,10 @@ def main(argv: list[str] | None = None) -> int:
         _stage("build")
         t0 = time.perf_counter()
         if data.get("mode") == "parts":
-            shape = build_parts([RevolvedPart.from_json(p) for p in data["parts"]])
+            shape = build_parts(
+                [RevolvedPart.from_json(p) for p in data["parts"]],
+                [cut_from_json(c) for c in data.get("cuts", [])],
+            )
             tol = float(data["stl_tolerance_mm"])
         else:
             proj = load_project(project_path)

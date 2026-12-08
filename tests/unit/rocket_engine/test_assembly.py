@@ -21,6 +21,7 @@ from rocket_engine.spec import RocketEngineSpec
 EXAMPLES = Path(__file__).resolve().parents[3] / "examples"
 
 ASSEMBLY: dict[str, Any] = {
+    "manufacturing_rules": "lpbf_gradl2022",
     "coolant_manifold": {"height": "3 mm", "length": "8 mm", "port_diameter": "4 mm"},
     "injector": {
         "face_thickness": "5 mm",
@@ -156,6 +157,17 @@ def test_am_checks_on_the_kerolox_layout(kerolox: Any) -> None:
     assert _status(kerolox, "am_min_feature").status == CheckStatus.PASS
     assert _status(kerolox, "am_powder_removal").status == CheckStatus.PASS
     assert _status(kerolox, "am_overhang_angle").status == CheckStatus.WARN
+    assert _status(kerolox, "lpbf_gradl2022.am_min_feature").status == CheckStatus.PASS
+
+
+def test_manufacturing_rules_must_name_a_rules_file() -> None:
+    data = _data()
+    data["assembly"]["manufacturing_rules"] = "unobtainium_printing"
+    with pytest.raises(ValidationError, match="lpbf_gradl2022"):
+        RocketEngineSpec.model_validate(data)
+    del data["assembly"]["manufacturing_rules"]
+    with pytest.raises(ValidationError, match="manufacturing_rules"):
+        RocketEngineSpec.model_validate(data)
 
 
 def test_thin_clearance_fails_the_am_minimum_feature() -> None:

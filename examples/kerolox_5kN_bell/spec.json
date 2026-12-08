@@ -63,6 +63,7 @@
     "oxidizer_tank_pressure_limit": "35 bar"
   },
   "assembly": {
+    "manufacturing_rules": "lpbf_gradl2022",
     "coolant_manifold": {
       "height": "4 mm",
       "length": "12 mm",

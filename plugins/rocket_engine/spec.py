@@ -26,6 +26,7 @@ from madphy.core.units import (
     QuantityAnnotation,
     Temperature,
 )
+from madphy.manufacturing import load_rules
 
 __all__ = [
     "AnnularAerospikeNozzle",
@@ -367,10 +368,19 @@ class Assembly(BaseModel):
 
     model_config = _FROZEN
 
+    manufacturing_rules: str = Field(
+        description="Rules file in madphy.manufacturing the AM checks apply, e.g. lpbf_gradl2022"
+    )
     coolant_manifold: CoolantManifold
     injector: InjectorBody
     chamber_pressure_port: PressurePort
     flange: Flange | None = None
+
+    @field_validator("manufacturing_rules")
+    @classmethod
+    def _known_rules(cls, v: str) -> str:
+        load_rules(v)  # ManufacturingError (a ValueError) lists the known names
+        return v
 
 
 # One model per nozzle type, discriminated on "type".

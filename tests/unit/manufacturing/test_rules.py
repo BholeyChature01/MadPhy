@@ -10,6 +10,7 @@ from madphy.core.verification import Severity
 from madphy.manufacturing import (
     Features,
     ManufacturingError,
+    list_rules,
     load_rules,
     manufacturing_checks,
 )
@@ -57,3 +58,7 @@ def test_unspecified_rules_warn_and_nothing_applies_without_features() -> None:
     sev, out = res["p.am_overhang_angle"]
     assert sev == Severity.WARNING and out.passed is False and "not checked" in out.message
     assert all(o.passed is None for _, o in _run(None).values())
+
+
+def test_rules_files_are_listed() -> None:
+    assert "lpbf_gradl2022" in list_rules()

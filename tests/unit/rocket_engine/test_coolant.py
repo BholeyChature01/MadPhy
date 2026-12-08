@@ -35,9 +35,28 @@ def test_rp1_is_a_labelled_stand_in_with_quantified_error() -> None:
 
 def test_unsupported_coolant_fails_loudly() -> None:
     with pytest.raises(MadPhyError, match="no coolant model"):
-        coolant_for("H2(L)")
+        coolant_for("N2H4")
 
 
 def test_lox_maps_to_coolprop_oxygen_without_stand_in() -> None:
     lox = coolant_for("O2(L)")
     assert (lox.fluid, lox.stand_in) == ("Oxygen", None)
+
+
+def test_hydrogen_coolant_supercritical_state() -> None:
+    h2 = coolant_for("H2(L)")
+    assert h2.fluid == "ParaHydrogen"
+    assert h2.stand_in is not None and "para-hydrogen assumed" in h2.stand_in
+    s = h2.state(5.0e6, h2.enthalpy(40.0, 5.0e6))
+    assert s.temperature == pytest.approx(40.0, abs=1e-6) and s.density > 0
+    assert h2.saturation_temperature(5.0e6) is None  # above p_crit (about 1.29 MPa)
+
+
+def test_hydrogen_subcritical_inlet_reports_saturation() -> None:
+    # Leachman et al. (2009) para-hydrogen EOS via CoolProp: normal boiling point 20.27 K.
+    assert coolant_for("H2(L)").saturation_temperature(101325.0) == pytest.approx(20.27, abs=0.01)
+
+
+def test_unknown_coolant_lists_hydrogen() -> None:
+    with pytest.raises(MadPhyError, match=r"H2\(L\)"):
+        coolant_for("N2H4")

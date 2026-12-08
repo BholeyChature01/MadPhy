@@ -1,0 +1,149 @@
+"""Phase 6 assembly: spec section, layout (positions and clearances) and the fit check."""
+
+from __future__ import annotations
+
+import copy
+import json
+import math
+from pathlib import Path
+from typing import Any
+
+import pytest
+from pydantic import ValidationError
+
+from madphy.core.provenance import NotComputed
+from madphy.core.verification import CheckStatus, run_checks
+from madphy.geometry.parts import ChannelArray, Hole, RevolvedPart
+from rocket_engine.geometry.layout import layout
+from rocket_engine.plugin import PLUGIN
+from rocket_engine.spec import RocketEngineSpec
+
+EXAMPLES = Path(__file__).resolve().parents[3] / "examples"
+
+ASSEMBLY: dict[str, Any] = {
+    "coolant_manifold": {"height": "3 mm", "length": "8 mm", "port_diameter": "4 mm"},
+    "injector": {
+        "face_thickness": "5 mm",
+        "element_ring_radius": "24 mm",
+        "impingement_half_angle": "30 deg",
+        "impingement_distance": "6 mm",
+        "fuel_manifold_width": "6 mm",
+        "fuel_manifold_height": "10 mm",
+        "manifold_separation": "3 mm",
+        "oxidizer_dome_height": "8 mm",
+        "oxidizer_dome_radius": "45 mm",
+        "back_wall_thickness": "5 mm",
+        "fuel_port_diameter": "8 mm",
+        "oxidizer_port_diameter": "8 mm",
+    },
+    "chamber_pressure_port": {"diameter": "1.5 mm", "radius": "40 mm"},
+    "flange": {
+        "outer_radius": "68 mm",
+        "thickness": "6 mm",
+        "bolt_count": 8,
+        "bolt_circle_radius": "61 mm",
+        "bolt_hole_diameter": "5.5 mm",
+    },
+}
+
+
+def _data(**injector: Any) -> dict[str, Any]:
+    data = json.loads((EXAMPLES / "kerolox_5kN_bell" / "spec.json").read_text(encoding="utf-8"))
+    asm = copy.deepcopy(ASSEMBLY)
+    asm["injector"] |= injector
+    data["assembly"] = asm
+    return data
+
+
+def _design(**injector: Any) -> Any:
+    return PLUGIN.design(RocketEngineSpec.model_validate(_data(**injector)))
+
+
+def _status(d: Any, check: str) -> Any:
+    (r,) = [r for r in run_checks(d, PLUGIN.checks()).results if r.check_id.endswith(check)]
+    return r
+
+
+@pytest.fixture(scope="module")
+def kerolox() -> Any:
+    return _design()
+
+
+def test_assembly_needs_cooling_and_injector() -> None:
+    for drop in ("injector", "cooling"):
+        data = _data()
+        if drop == "injector":
+            del data["injector"]
+        else:
+            del data["nozzle"]["cooling"]
+        with pytest.raises(ValidationError, match="assembly needs"):
+            RocketEngineSpec.model_validate(data)
+
+
+@pytest.mark.parametrize(
+    ("group", "key", "value"),
+    [
+        ("injector", "face_thickness", "0 mm"),
+        ("injector", "impingement_half_angle", "90 deg"),
+        ("coolant_manifold", "height", "-1 mm"),
+    ],
+)
+def test_assembly_inputs_validated(group: str, key: str, value: str) -> None:
+    data = _data()
+    data["assembly"][group][key] = value
+    with pytest.raises(ValidationError):
+        RocketEngineSpec.model_validate(data)
+
+
+def test_layout_clearances_by_hand(kerolox: Any) -> None:
+    c = kerolox.card
+    d_f = c["fuel_hole_diameter"].quantity.m_as("mm")
+    d_o = c["oxidizer_hole_diameter"].quantity.m_as("mm")
+    lay = layout(kerolox)
+    s = 6.0 * math.tan(math.radians(30))
+    assert lay.oxidizer_offset == pytest.approx(s)
+    cl = lay.clearances
+    assert cl["fuel and oxidizer holes at the face"] == pytest.approx(s - (d_f + d_o) / 2)
+    # nearest groove corner to the outer oxidizer hole is at the face side of the groove
+    off = s + 5.0 * math.tan(math.radians(30))
+    expect = (off - 3.0) * math.cos(math.radians(30)) - d_o / 2
+    assert cl["oxidizer hole to fuel manifold"] == pytest.approx(expect)
+    n = 12
+    adjacent = min(
+        2 * 24 * math.sin(math.pi / n) - d_f,
+        2 * (24 - s) * math.sin(math.pi / n) - d_o,
+        2 * (24 + s) * math.sin(math.pi / n) - d_o,
+    )
+    assert cl["adjacent injector elements"] == pytest.approx(adjacent)
+    assert min(cl.values()) >= 0, cl
+    assert _status(kerolox, "assembly_features_fit").status == CheckStatus.PASS
+
+
+def test_layout_solids_are_one_body_with_every_feature(kerolox: Any) -> None:
+    sol = layout(kerolox).solids
+    assert [p.name for p in sol.parts] == ["thrust_chamber", "injector_body", "flange"]
+    assert sol.components() == 1
+    kinds = [type(c) for c in sol.cuts]
+    assert kinds.count(ChannelArray) == 1 and kinds.count(RevolvedPart) == 4  # 2 coolant + 2 inj
+    holes = [c.name for c in sol.cuts if isinstance(c, Hole)]
+    assert sum(h.startswith("fuel_hole") for h in holes) == 12
+    assert sum(h.startswith("oxidizer_hole") for h in holes) == 24
+    assert sum(h.startswith("bolt") for h in holes) == 8
+    for name in ("coolant_inlet_port", "coolant_outlet_port", "fuel_port", "oxidizer_port"):
+        assert name in holes
+    (ch,) = [c for c in sol.cuts if isinstance(c, ChannelArray)]
+    assert ch.count == 90 and ch.rib_width == pytest.approx(1.0)
+
+
+def test_crowded_injector_fails_the_fit_check() -> None:
+    d = _design(impingement_distance="1 mm")  # oxidizer holes overlap the fuel hole
+    r = _status(d, "assembly_features_fit")
+    assert r.status == CheckStatus.FAIL and "fuel and oxidizer holes at the face" in r.message
+
+
+def test_no_assembly_section_is_not_computed() -> None:
+    data = _data()
+    del data["assembly"]
+    d = PLUGIN.design(RocketEngineSpec.model_validate(data))
+    assert isinstance(d.card["assembly"], NotComputed)
+    assert _status(d, "assembly_features_fit").status == CheckStatus.NOT_APPLICABLE

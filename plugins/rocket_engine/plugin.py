@@ -23,6 +23,7 @@ from rocket_engine.feed import MODELS as FEED_MODELS
 from rocket_engine.feed import design_feed
 from rocket_engine.gasdyn import nozzle_ideal as nz
 from rocket_engine.geometry import engine_parts
+from rocket_engine.geometry.layout import design_assembly
 from rocket_engine.injector import MODELS as INJECTOR_MODELS
 from rocket_engine.injector import design_injector
 from rocket_engine.nozzle import DESIGNERS, NozzleInputs
@@ -189,6 +190,7 @@ class RocketEnginePlugin:
         design_injector(d, spec, cea_args)
         design_feed(d, spec)
         design_structure(d, spec)
+        design_assembly(d, spec)
         d.assumptions += [
             "ideal performance: no combustion, divergence or boundary-layer losses (L0/L1)",
             "infinite-area combustor; thrust and Isp at the design ambient pressure",

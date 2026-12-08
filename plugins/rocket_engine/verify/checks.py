@@ -20,6 +20,7 @@ from madphy.core.verification import (
     margin_check,
 )
 from rocket_engine.cooling import MARCH_FAILED, throat_channel_width
+from rocket_engine.geometry.layout import has_assembly, layout
 from rocket_engine.injector import INJECTOR_FAILED
 from rocket_engine.references import (
     ALDO_ARGROW_1994,
@@ -219,6 +220,23 @@ def _channels_fit(design: Design) -> Outcome:
             "(the rest is the outer closeout)"
         ),
         measured=Q_(need, "mm"),
+    )
+
+
+def _assembly_fit(design: Design) -> Outcome:
+    if not has_assembly(design):
+        return Outcome(passed=None, message="no assembly section on this design")
+    lay = layout(design)
+    name, worst = min(lay.clearances.items(), key=lambda kv: kv[1])
+    bad = [k for k, v in lay.clearances.items() if v < 0]
+    return Outcome(
+        passed=not bad,
+        message=(
+            f"smallest clearance {worst:.3g} mm ({name})"
+            + (f"; overlapping: {', '.join(bad)}" if bad else "")
+            + f"; coolant ring / channel flow area {lay.ring_area_ratio:.3g} (no cited criterion)"
+        ),
+        measured=Q_(worst, "mm"),
     )
 
 
@@ -585,6 +603,14 @@ def rocket_checks() -> CheckRegistry:
                 (),
             ),
             Check(
+                "rocket_engine.assembly_features_fit",
+                "Engine features (manifolds, injector holes, ports, bolts) do not overlap",
+                CheckCategory.CONSISTENCY,
+                Severity.ERROR,
+                _assembly_fit,
+                (),
+            ),
+            Check(
                 "rocket_engine.cooling_correlation_validity",
                 "Every cooling segment is inside the correlation and material-table ranges",
                 CheckCategory.SANITY,
@@ -650,11 +676,11 @@ def rocket_checks() -> CheckRegistry:
             ),
             Check(
                 "rocket_engine.jacket_stress_margin",
-                "Jacket hoop stress x safety factor within the user's yield",
+                "Closeout hoop stress x safety factor within the user's yield",
                 CheckCategory.MARGIN,
                 Severity.ERROR,
                 _stress_margin("jacket_hoop_stress_profile", "jacket hoop stress"),
-                (SP_125.model_copy(update={"locator": "p. 109 (outer shell)"}),),
+                (ROARK_2002.model_copy(update={"locator": "Table 13.1 case 1a"}),),
             ),
             Check(
                 "rocket_engine.structural_allowable_temperature",

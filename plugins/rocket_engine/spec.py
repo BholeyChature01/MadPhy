@@ -4,8 +4,9 @@ Propellants, mixture ratio, chamber pressure, thrust, nozzle expansion, design a
 nozzle section, whose ``type`` picks the nozzle designer (``rocket_engine.nozzle.DESIGNERS``).
 Schema "1" had ``nozzle_type`` instead of ``nozzle``; schema "2" had no chamber, wall or cowl
 inputs (added for Phase 3 geometry). The optional bell ``cooling`` section (Phase 4), its
-``structure`` subsection and the ``injector`` and ``feed`` sections (Phase 5) keep schema "3":
-specs without them are unchanged and report those results as not computed.
+``structure`` subsection, the ``injector`` and ``feed`` sections (Phase 5) and the ``assembly``
+section (Phase 6) keep schema "3": specs without them are unchanged and report those results as
+not computed.
 """
 
 from __future__ import annotations
@@ -29,6 +30,7 @@ from madphy.core.units import (
 __all__ = [
     "AnnularAerospikeNozzle",
     "AreaRatio",
+    "Assembly",
     "BellNozzle",
     "Chamber",
     "Cooling",
@@ -278,6 +280,85 @@ class Feed(BaseModel):
         return v
 
 
+class _PositiveLengths(BaseModel):
+    """Every quantity field must be > 0 (lengths here; the angle is checked separately)."""
+
+    model_config = _FROZEN
+
+    @model_validator(mode="after")
+    def _all_positive(self) -> Any:
+        for name in type(self).model_fields:
+            v = getattr(self, name)
+            if hasattr(v, "magnitude") and v.magnitude <= 0:
+                raise ValueError(f"{name} must be > 0, got {v}")
+        return self
+
+
+class CoolantManifold(_PositiveLengths):
+    """Inlet (nozzle exit end) and outlet (injector end) coolant rings, each in a raised boss
+    with one radial port. The ring spans the channel floor to ``height`` above the channels."""
+
+    height: Length = Field(description="Ring height above the channel tops (radial)")
+    length: Length = Field(description="Axial length of each ring")
+    port_diameter: Length = Field(description="Radial port into each ring")
+
+
+class InjectorBody(_PositiveLengths):
+    """Injector body closing the chamber (one print with it). From the chamber side: face plate,
+    fuel manifold groove, separating wall, oxidizer dome, back wall. O-F-O triplets on one ring:
+    fuel holes axial, oxidizer holes in the element's meridional plane aimed at the fuel jet
+    ``impingement_distance`` downstream of the face."""
+
+    face_thickness: Length
+    element_ring_radius: Length = Field(description="Radius of the fuel holes' circle")
+    impingement_half_angle: Dimensionless = Field(description="Oxidizer jet angle to the axis")
+    impingement_distance: Length = Field(description="Face to the impingement point")
+    fuel_manifold_width: Length = Field(description="Radial width of the fuel groove")
+    fuel_manifold_height: Length = Field(description="Axial height of the fuel groove")
+    manifold_separation: Length = Field(description="Wall between fuel groove and oxidizer dome")
+    oxidizer_dome_height: Length
+    oxidizer_dome_radius: Length
+    back_wall_thickness: Length
+    fuel_port_diameter: Length = Field(description="Radial fuel inlet into the groove")
+    oxidizer_port_diameter: Length = Field(description="Axial oxidizer inlet into the dome")
+
+    @field_validator("impingement_half_angle")
+    @classmethod
+    def _angle_range(cls, v: Quantity) -> Quantity:
+        if not 0.0 < v.m_as("degree") < 90.0:
+            raise ValueError(f"must be between 0 and 90 deg, got {v}")
+        return v
+
+
+class PressurePort(_PositiveLengths):
+    """Chamber-pressure tap: axial from the face at ``radius``, then radially out."""
+
+    diameter: Length
+    radius: Length
+
+
+class Flange(_PositiveLengths):
+    """Mounting flange at the back of the injector body, 45-degree chamfer into the body."""
+
+    outer_radius: Length
+    thickness: Length
+    bolt_count: int = Field(ge=1)
+    bolt_circle_radius: Length
+    bolt_hole_diameter: Length
+
+
+class Assembly(BaseModel):
+    """Phase 6 engine features (bell with ``cooling`` and ``injector``). All user-supplied
+    design choices, no defaults (CLAUDE.md §4); the fit check verifies they fit together."""
+
+    model_config = _FROZEN
+
+    coolant_manifold: CoolantManifold
+    injector: InjectorBody
+    chamber_pressure_port: PressurePort
+    flange: Flange | None = None
+
+
 # One model per nozzle type, discriminated on "type".
 Nozzle = Annotated[BellNozzle | AnnularAerospikeNozzle, Field(discriminator="type")]
 
@@ -306,6 +387,18 @@ class RocketEngineSpec(SpecBase):
     nozzle: Nozzle
     injector: Injector | None = Field(default=None, description="Injector sizing (Phase 5)")
     feed: Feed | None = Field(default=None, description="Pressure-fed budget (Phase 5)")
+    assembly: Assembly | None = Field(default=None, description="Engine features (Phase 6)")
+
+    @model_validator(mode="after")
+    def _assembly_needs(self) -> Any:
+        nz = self.nozzle
+        if self.assembly and not (
+            isinstance(nz, BellNozzle) and nz.cooling is not None and self.injector is not None
+        ):
+            raise ValueError(
+                "assembly needs a bell nozzle with a cooling section and an injector section"
+            )
+        return self
 
     @model_validator(mode="before")
     @classmethod

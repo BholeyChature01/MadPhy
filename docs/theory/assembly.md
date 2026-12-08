@@ -48,8 +48,20 @@ each clearance to be at least the minimum feature. Examples:
 
 The full list is in `Layout.clearances`. The check message also reports the coolant ring's
 cross-section divided by the total channel flow area there (the smaller of the two rings).
-No cited criterion is applied to that ratio: the kerolox example gives 0.32 and the methalox
-example 0.13.
+
+**Ring sizing (design choice, not a cited criterion).** The examples size each ring so that
+this ratio is at least ½. The single port feeds the ring at θ = π and the flow splits both ways,
+so each half carries half the coolant: with ring area ≥ ½ the channel area, the ring velocity is
+no higher than the channel velocity. Manifold flow distribution is not modelled, and the ratio
+has no pass/fail check.
+
+| Example | Ring height × length | Ratio |
+|---|---|---|
+| kerolox | 4 mm × 12 mm (was 3 × 8) | 0.59 |
+| methalox | 6 mm × 18 mm (was 3 × 8) | 0.57 |
+
+The flange, dome and other assembly values did not need changing: every clearance still
+passes.
 
 ## Discretization (settings, not physics)
 

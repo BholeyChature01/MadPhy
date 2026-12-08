@@ -67,30 +67,59 @@ without the bending term M_A):
 
 | Check | Severity | Rule |
 |---|---|---|
-| `liner_stress_margin` | ERROR | max S (rib-span + thermal) × safety factor ≤ yield strength |
-| `jacket_stress_margin` | ERROR | max closeout hoop stress (p_g r + p_co h)/t_o × safety factor ≤ yield strength; on failure, reports the wall thickness that would pass |
-| `structural_allowable_temperature` | ERROR | max liner mean temperature ≤ the temperature the yield strength applies to |
+| `liner_stress_margin` | ERROR | in every segment, S (rib-span + thermal) × safety factor ≤ yield at the liner mean temperature (T_wg + T_wc)/2; reports the worst ratio, its x and temperature |
+| `jacket_stress_margin` | ERROR | in every segment, closeout hoop stress (p_g r + p_co h)/t_o × safety factor ≤ yield at the coolant-side wall temperature; on failure, reports the wall thickness that would pass |
+| `structural_allowable_temperature` | ERROR | every temperature a property is read at lies inside that property's sourced range (or below the override yield temperature); fails if the material has no yield data and no override is given |
 | `thin_wall_validity` | WARNING | jacket t/R > 0.1. This is a screening threshold, not a cited limit. |
 
 ## Material data
 
-Modulus, expansion, Poisson's ratio, yield strength (and its temperature) and the safety factor
-are all **user-supplied**. MadPhy has no cited temperature-dependent allowables for printed
-CuCrZr. The only cited value found is NASA AIAA-2019-4390 Table 2: vendor L-PBF C-18150 after
-HIP, solution and aging has a 26 ksi (179 MPa) yield at room temperature, with "a lot of
-scatter". The paper also notes reduced strength at elevated temperature.
+Yield strength and thermal expansion come from the cooling material's table in
+`src/madphy/materials/` (`docs/data_sources.md`), at each segment's own temperature:
 
-The examples use that value, valid to 293 K, so `structural_allowable_temperature` fails:
-no data shows the liner holds at about 950 K. Both closeouts pass. Kerolox had a 2 mm wall,
-which left only 2 − 1 − 0.6 = 0.4 mm outside the channels: 242 MPa at x = −41.5 mm against
-179 MPa. Its wall is now 3 mm (1.4 mm closeout).
+- **Liner yield** at the liner mean temperature (T_wg + T_wc)/2. SP-125 Sample Calc 4-4
+  (p. 111) takes F_ty at 1000 °R, the coolant-side wall temperature, while T_wg is 1188 °R;
+  the liner mean is hotter, so MadPhy is the more conservative of the two.
+- **Closeout yield** at the coolant-side wall temperature. The closeout is cooler than that
+  (the march has no outer-wall model), so this is conservative.
+- **Thermal term** with the mean coefficient over the liner,
+  α = (ε(T_wg) − ε(T_wc)) / (T_wg − T_wc), from the table's thermal strain ε(T). Then
+  E α (T_wg − T_wc) = E (ε(T_wg) − ε(T_wc)) exactly. Where T_wg − T_wc < 1 K the slope of the
+  table segment is used.
+- No extrapolation: a temperature outside a table's range fails
+  `structural_allowable_temperature`, and the stress checks report "not computed".
+
+A spec may override yield (`yield_strength` with `yield_strength_temperature`, given together)
+and α (`thermal_expansion`) with single values. The modulus E, Poisson's ratio and the safety
+factor stay **user-supplied**: no public GRCop-42 modulus was found. The examples use 120 GPa
+and 0.33, uncited.
+
+Both bell examples use **GRCop-42** (`grcop42_lpbf`), NASA's printed chamber alloy. Its sources
+are public NASA papers with temperature-dependent data:
+- yield of SLM GRCop-42, 20–800 °C (Gradl et al., IAC-19, Fig. 9);
+- conductivity of SLM GRCop-42, 25–705 °C (same paper, Fig. 12);
+- thermal expansion of wrought GRCop-42, 25–1000 °C (AIAA-2019-4228, Fig. 5).
+
+No elevated-temperature yield for printed C-18150 (CuCrZr) was reachable. Its table has
+conductivity only, so a CuCrZr spec needs the yield override.
+
+With GRCop-42 the example walls were changed (2026-12-09) until every check passed. The worst
+ratios are stress × SF / yield(T):
+
+| Example | Change | Liner | Closeout |
+|---|---|---|---|
+| kerolox | 121 channels × 0.5 mm (was 90 × 0.4), liner 0.9 mm (was 1.0), coolant inlet 66 bar (was 60) | 0.83 | 0.56 |
+| methalox | 80 channels (was 60), liner 0.8 mm (was 1.0); wall stays 3 mm | 0.91 | 0.92 |
+
+- **Kerolox is close to its edges.** The hot wall peaks at 702 °C, 3 K inside the end of the
+  conductivity data. The pressure drop is 39 bar against the 66 bar inlet. With 120 channels the
+  wall passes 705 °C (a warning); with 125 the coolant runs out of pressure.
+- **What drives the liner stress.** It is mostly rib-span bending Δp w²/(2t²), so narrower
+  channels (more of them) were the lever. A thinner liner lowered the ratio as well: the wall
+  is cooler, so the yield is higher.
 
 When `jacket_stress_margin` fails, its message gives the closeout and `wall_thickness` that just
-pass: σ ∝ 1/t_o with t_o constant, so t_o,needed = t_o · σ_max · SF / σ_y.
-
-The Gradl et al. 2022 review (NASA, J. Mater. Eng. Perform.) was read from a local copy. It
-cites the C-18150 tensile paper (Zeng et al. 2021, its ref. 63) but gives no
-elevated-temperature values itself.
+pass. σ ∝ 1/t_o and T_wc does not depend on t_o, so t_o,needed = t_o · max(σ · SF / σ_y(T)).
 
 ## Limits
 

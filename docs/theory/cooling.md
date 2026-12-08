@@ -74,9 +74,11 @@ adiabatic-tip fin (Incropera, Table 3.4; locator not checked).
   kerolox example's channel height went from 0.6 to 0.4 mm (977 K, Δp 27 bar)
   as a result. Methalox (Re ≥ 2.5·10⁴) moved by little: liner mean 947 → 972 K.
 
-**Wall conductivity:** k(T) comes from `src/madphy/materials/cucrzr_lpbf_aged.json` (Zeng et al.
-2021, Fig. 1c, read from plot). Outside 25–800 °C the end value is used, and the segment is
-counted and flagged.
+**Wall conductivity:** k(T) comes from the `cooling.material` table in `src/madphy/materials/`:
+- `grcop42_lpbf`, used by the examples: SLM GRCop-42, Gradl et al. IAC-19 Fig. 12, 25–705 °C;
+- `cucrzr_lpbf_aged`: Zeng et al. 2021 Fig. 1c, 25–800 °C.
+
+Outside a table's range the end value is used, and the segment is counted and flagged.
 
 **Solution:** each segment is solved for T_wg with Brent's method. k(T_mean) is a fixed-point
 inner loop.
@@ -119,8 +121,9 @@ are counted. `coolant_wall_temperature_margin` then fails.
 | `channels_fit_wall` | ERROR | t_w + h < wall thickness |
 | `cooling_correlation_validity` | WARNING | no segment is outside the Gnielinski or material-table ranges, or laminar |
 
-The two temperature limits are user inputs. MadPhy has no cited allowable yet for printed
-CuCrZr, RP-1 coking or methane decomposition.
+The two temperature limits are user inputs. MadPhy has no cited wall temperature limit, and no
+cited limit for RP-1 coking or methane decomposition. The wall's strength at temperature is
+checked separately (`docs/theory/structure.md`).
 
 ## Benchmark (gas side)
 

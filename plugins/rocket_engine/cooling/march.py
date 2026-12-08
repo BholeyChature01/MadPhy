@@ -117,8 +117,8 @@ def _mach(area_ratio: float, gamma: float, supersonic: bool) -> float:
 
 @lru_cache(maxsize=16)
 def march(c: CoolingInputs) -> CoolingResult:
-    mat = load_material(c.material)
-    kt, kv = np.asarray(mat.temperature_k), np.asarray(mat.conductivity_w_mk)
+    k_table = load_material(c.material).table("conductivity")
+    kt, kv = np.asarray(k_table.temperature_k), np.asarray(k_table.values)
 
     def kwall(t: float) -> float:
         return float(np.interp(t, kt, kv))  # clamps outside the table; counted below

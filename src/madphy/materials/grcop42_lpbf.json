@@ -1,0 +1,66 @@
+{
+  "title": "GRCop-42 (Cu-4Cr-2Nb at.%), laser powder-bed fusion (SLM)",
+  "condition": "See each property: conductivity and yield are measured on SLM GRCop-42; thermal strain is wrought GRCop-42.",
+  "note": "All values digitized from the vector paths of the published PDF figures (pymupdf get_drawings), axes calibrated on the tick-label text centres (linear fit residual below 0.03 W/(m K), 0.13 MPa or 0.002 % respectively). The figures are plots, not tables: treat values as plot readings of the published curves. Both NASA papers are U.S. Government works, not subject to copyright in the United States.",
+  "conductivity": {
+    "temperature_unit": "degC",
+    "unit": "W/(m*K)",
+    "condition": "SLM GRCop-42, MSFC process. The paper's process flow (Fig. 4) includes HIP; the heat treatment of the Fig. 12 samples is not stated.",
+    "note": "Curve 'MSFC GRCop42' of Fig. 12, read at the listed temperatures; the curve ends at 704.7 degC. The wrought curve of Fig. 2 is about 25 % higher (about 347 W/(m K)); the SLM curve is used because the part is printed and lower k gives a hotter wall.",
+    "citation": {
+      "key": "gradl-2019-iac-grcop",
+      "authors": "Gradl, P. R.; Protz, C. S.; Ellis, D. L.; Greene, S. E.",
+      "title": "Progress in Additively Manufactured Copper-Alloy GRCop-84, GRCop-42, and Bimetallic Combustion Chambers for Liquid Rocket Engines",
+      "year": 2019,
+      "publisher": "70th International Astronautical Congress, Washington D.C., IAC-19-C4.3.5x52514",
+      "locator": "Fig. 12 (curve MSFC GRCop42), page 8",
+      "url": "https://ntrs.nasa.gov/citations/20190033311"
+    },
+    "points": [
+      [25, 276.0], [50, 276.3], [100, 277.0], [150, 277.9], [200, 279.0], [250, 280.0],
+      [300, 281.0], [350, 281.7], [400, 282.0], [450, 281.5], [500, 280.0], [550, 277.2],
+      [600, 272.9], [650, 266.7], [700, 259.6], [704.7, 259.0]
+    ]
+  },
+  "yield_strength": {
+    "temperature_unit": "degC",
+    "unit": "MPa",
+    "condition": "SLM GRCop-42. Fig. 9 does not state the heat treatment; the paper's process (page 6) includes HIP, and Fig. 9 at 20 degC (178.8 MPa) agrees with the HIP'd room-temperature values of Table 3 (173 MPa M2, 172 MPa M400) within 4 %.",
+    "note": "0.2 % offset yield, curve for GRCop-42 in Fig. 9, read at the listed temperatures; the curve ends at 799.5 degC. Check of the method: the GRCop-84 curve reads 209 MPa at 20 degC against 208 MPa in Table 3. The paper gives about 800 degC as the maximum use temperature of GRCop, depending on strength and creep requirements; creep is not checked here.",
+    "citation": {
+      "key": "gradl-2019-iac-grcop",
+      "authors": "Gradl, P. R.; Protz, C. S.; Ellis, D. L.; Greene, S. E.",
+      "title": "Progress in Additively Manufactured Copper-Alloy GRCop-84, GRCop-42, and Bimetallic Combustion Chambers for Liquid Rocket Engines",
+      "year": 2019,
+      "publisher": "70th International Astronautical Congress, Washington D.C., IAC-19-C4.3.5x52514",
+      "locator": "Fig. 9 (GRCop-42 curve), page 7",
+      "url": "https://ntrs.nasa.gov/citations/20190033311"
+    },
+    "points": [
+      [20, 178.8], [50, 176.8], [100, 173.8], [150, 170.5], [200, 166.2], [250, 161.0],
+      [300, 155.1], [350, 148.7], [400, 141.5], [450, 133.6], [500, 125.2], [550, 115.8],
+      [600, 105.3], [650, 93.2], [700, 79.7], [750, 65.7], [799.5, 52.1]
+    ]
+  },
+  "thermal_strain": {
+    "temperature_unit": "degC",
+    "unit": "percent",
+    "condition": "Wrought (extruded) GRCop-42; no SLM thermal-expansion curve was found. Thermal expansion depends on composition, not on the forming route, to first order; this is an assumption, not a measurement.",
+    "note": "Linear change from 25 degC, GRCop-42 curve of Fig. 5, read at the listed temperatures; the curve ends at 999.8 degC. The mean coefficient between two temperatures is the strain difference divided by the temperature difference.",
+    "citation": {
+      "key": "gradl-2019-aiaa-grcop42",
+      "authors": "Gradl, P. R.; Protz, C.; Cooper, K.; Garcia, C.; Ellis, D.; Evans, L.",
+      "title": "GRCop-42 Development and Hot-fire Testing Using Additive Manufacturing Powder Bed Fusion for Channel-Cooled Combustion Chambers",
+      "year": 2019,
+      "publisher": "55th AIAA/SAE/ASEE Joint Propulsion Conference, AIAA-2019-4228",
+      "locator": "Fig. 5 (GRCop-42 curve), page 6",
+      "url": "https://ntrs.nasa.gov/citations/20190030433"
+    },
+    "points": [
+      [25, 0.0], [50, 0.041], [100, 0.132], [150, 0.224], [200, 0.314], [250, 0.406],
+      [300, 0.497], [350, 0.591], [400, 0.687], [450, 0.78], [500, 0.868], [550, 0.965],
+      [600, 1.056], [650, 1.156], [700, 1.256], [750, 1.365], [800, 1.481], [850, 1.601],
+      [900, 1.726], [950, 1.847], [999.8, 1.965]
+    ]
+  }
+}

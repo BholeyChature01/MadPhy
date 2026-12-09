@@ -209,8 +209,13 @@ class Cooling(BaseModel):
         default=None, description="Channel geometry by axial station (instead of the constants)"
     )
     channel_roughness: Length = Field(description="Absolute channel wall roughness (Colebrook)")
-    throat_curvature_ratio: float = Field(
-        gt=0.0, description="Throat radius of curvature / throat radius (Bartz)"
+    throat_curvature_ratio: float | None = Field(
+        default=None,
+        gt=0.0,
+        description=(
+            "Throat radius of curvature / throat radius for Bartz; give it in the nozzle "
+            "section instead to round the contour's throat too"
+        ),
     )
     coolant_inlet_pressure: Pressure = Field(description="Coolant pressure at the nozzle exit")
     hot_wall_temperature_limit: Temperature = Field(description="Allowable gas-side wall T")
@@ -264,6 +269,14 @@ class BellNozzle(BaseModel):
 
     type: Literal["bell"]
     contour: Literal["ideal_minimum_length"] = "ideal_minimum_length"
+    throat_curvature_ratio: float | None = Field(
+        default=None,
+        gt=0.0,
+        description=(
+            "Downstream throat wall radius of curvature / throat radius: rounded throat with "
+            "Sauer's start line (NACA TM 1147); absent = sharp corner. Also used by Bartz."
+        ),
+    )
     chamber: Chamber
     wall_thickness: Length = Field(
         description="Wall thickness; stress-checked only via cooling.structure (Phase 5)"
@@ -274,6 +287,20 @@ class BellNozzle(BaseModel):
     @classmethod
     def _t_positive(cls, v: Quantity) -> Quantity:
         return _positive(v)
+
+    @model_validator(mode="after")
+    def _one_curvature_ratio(self) -> BellNozzle:
+        if self.cooling is None:
+            return self
+        mine, theirs = self.throat_curvature_ratio, self.cooling.throat_curvature_ratio
+        if mine is None and theirs is None:
+            raise ValueError("a cooled bell needs nozzle.throat_curvature_ratio (Bartz uses it)")
+        if mine is not None and theirs is not None and mine != theirs:
+            raise ValueError(
+                f"nozzle.throat_curvature_ratio ({mine}) and "
+                f"nozzle.cooling.throat_curvature_ratio ({theirs}) must be equal"
+            )
+        return self
 
 
 class AnnularAerospikeNozzle(BaseModel):

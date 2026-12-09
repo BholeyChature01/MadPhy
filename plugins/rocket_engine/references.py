@@ -81,6 +81,14 @@ ALDO_ARGROW_1994 = Citation(
     url="https://ntrs.nasa.gov/citations/19940019183",
 )
 
+SAUER_1947 = Citation(
+    key="naca-tm-1147",
+    authors="Sauer, R.",
+    title="General Characteristics of the Flow through Nozzles at Near Critical Speeds",
+    year=1947,
+    publisher="NACA TM 1147 (translation of DLF Forschungsbericht 1992, 1944)",
+)
+
 SP_8120 = Citation(
     key="nasa-sp-8120",
     authors="NASA",

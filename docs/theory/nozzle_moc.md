@@ -152,5 +152,66 @@ uniform M = 1.005 line (Table 1, FM), which plausibly explains it; that is not v
 `plugins/rocket_engine/benchmarks/nozzle_moc/rp1104_fig2.json`, stored tolerance 3.5 % (the
 achieved error).
 
-**Not covered by these checks:** real throats, which are rounded rather than sharp (RP-1104
-shows the corner expansion is a published design choice).
+RP-1104 re-check (2026-12-09, after the rounded-throat work): the corner path is unchanged by
+construction (`throat_curvature = 0` runs the same code), and the benchmark still gives the
+errors above.
+
+## Rounded throat: Sauer's start line (2026-12-09)
+
+`nozzle.throat_curvature_ratio` R (wall radius of curvature downstream of the throat / throat
+radius) replaces the sharp corner with a circular arc, centred at (0, 1 + R) in throat radii.
+
+**Start line.** Sauer, NACA TM 1147 (1947), read from the page images (pp. 3–10, table p. 18).
+Small perturbations of the critical speed, U = 1 + u, V = v (by a*), satisfy eq. (8),
+(k+1) u u_x − v_y − σ v/y = 0. With a linear axis velocity u₀ = αx, eqs. (13a)/(13b) are
+u = αx + (k+1)α²y²/(2(1+σ)) and v = (k+1)α²xy/(1+σ) + (k+1)²α³y³/(2(1+σ)(3+σ)), with
+α = √((1+σ)/((k+1)R)) and the sonic axis point ε = (k+1)α/(2(3+σ)) downstream of the narrowest
+section (eqs. (17), (19), (20a), (20b)). `transonic.py`:
+- reproduces the p. 18 table at k = 1.4 to the printed two decimals, except round ε at
+  R = 10/3, where eq. (20b) gives 0.150 and the table prints 0.14;
+- the test checks that the series satisfies eq. (8) exactly;
+- the start line is the straight line x = const where u₀ = 0.005 (just supersonic on the axis);
+  its wall point keeps Sauer's speed and takes the arc's direction.
+
+**Contour.**
+- The start line's domain of dependence is marched like the corner kernel: a C− from every
+  start point down to the axis. A single C− from the wall end skipped the near-sonic axis
+  region in one step.
+- C− lines then leave wall points on the arc (inverse wall point: the C+ through the wall point
+  is traced back to the previous C−).
+- The arc ends at the attachment angle θ_a that makes the axis Mach number at the last C− equal
+  M_e. The transition region and the wall streamline are the corner design's.
+
+**Mass flux.** The start line carries less than the 1-D sonic flux: 98.5 % at R = 1.5 and
+99.7 % at R = 3 (γ 1.2, round; `start_line_mass_ratio`). The wall streamline encloses exactly
+that share: exit y_e² / (ratio · A/A*) = 1.0006 at R = 1.5 and 0.9999 at R = 3. The bell
+therefore picks M_e so that ratio · A/A*(M_e) equals the sized area ratio: the exit radius
+matches the sizing and the exit Mach rises slightly (2.500 → 2.508 in the examples). The
+engine sizing does not include this discharge coefficient (reported as
+`nozzle_start_line_mass_ratio`).
+
+**Convergence** (γ 1.2, M_e 3, round):
+- n = 80 vs 160 changes the length by 0.01 % or less.
+- Start position u₀ = 0.02, 0.01, 0.005, 0.0025 gives L = 11.1405, 11.1465, 11.1491,
+  11.1505 throat radii at R = 1.5. The steps halve toward about 11.152, so u₀ = 0.005 is
+  within about 0.03 %. At R = 3, u₀ from 0.05 to 0.01 changes the length by 0.03 %.
+- The dependence on u₀ is Sauer's own approximation error (an exact transonic solution would
+  not depend on where the line is drawn).
+
+**Results.** Length grows with R: corner 10.45, R 1.5 11.15, R 3 11.86, R 5 12.59, R 10
+14.03 throat radii (M_e 3). The 5 kN examples (R 1.5) are 173 mm long instead of 159 mm.
+
+**Limits.**
+- **Accuracy at small R.** Sauer's solution is first order. TM 1147 p. 18 compares it with
+  Oswatitsch and Rothstein only for R ≥ 10/3, and its round-nozzle α there is 0.50 against
+  0.42. Below R = 10/3 the check `sauer_start_line_range` warns.
+- **R below about 0.5:** the start line falls past the arc, or the net from it fails; both
+  raise a clear error.
+- **The arc alone can over-expand the axis.** For example, R 1.5 cannot reach M_e below about
+  2.25 (γ 1.2, round), because the axis behind the start line is already faster; this raises
+  an error that says a larger R expands more gently.
+- **Wall angle past θ_a.** In axisymmetric flow the wall keeps turning outward for a short
+  way past the corner or the arc's end before it straightens (corner: 15.35° to 19.7° at
+  M_e 3). The planar wall does not. The wall is checked to follow the flow angle within 0.5°.
+- **Upstream side.** Only the downstream side is rounded: the convergent cone still meets the
+  throat in a corner (chamber geometry).

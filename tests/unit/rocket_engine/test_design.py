@@ -124,12 +124,16 @@ def test_example_design_card_is_consistent() -> None:
     report = run_checks(d, PLUGIN.checks())
     # Every ERROR check passes (yield and expansion from the GRCop-42 table at temperature).
     assert report.failures() == []
-    # The viscous RP-1 stand-in near the channel inlet is inside Gnielinski's range (min ~3.4e3);
-    # the only warnings are the AM rules the rules file does not specify.
+    # The viscous RP-1 stand-in near the channel inlet is inside Gnielinski's range (min ~3.4e3).
+    # Warnings: the rounded throat's ratio 1.5 is below Sauer's compared range; the hottest
+    # segments sit up to ~17 K past the GRCop-42 conductivity table (704.7 C, end value used);
+    # the AM rules the rules file does not specify.
     assert [r.check_id.split(".")[-1] for r in report.warnings()] == [
+        "sauer_start_line_range",
         "am_overhang_angle",
         "am_build_volume",
         "am_minimum_hole_diameter_for_powder_removal",
+        "cooling_correlation_validity",
     ]
 
 

@@ -19,6 +19,7 @@ from rocket_engine.nozzle import chamber as ch
 from rocket_engine.nozzle.aerospike import AEROSPIKE_MODELS, TRUNCATION_MODELS
 from rocket_engine.nozzle.bell import (
     BELL_MODELS,
+    ROUNDED_BELL_MODELS,
     bell_length_fraction,
     reference_cone_length,
     throat_radius,
@@ -50,12 +51,18 @@ _WALL_NOTE = (
 def design_bell(d: Design, v: NozzleInputs, spec: Any) -> None:
     assert isinstance(spec, BellNozzle)
     g = d.graph
-    out = {
-        key: g.evaluate(
-            fn, throat_area=v.throat_area, area_ratio=v.area_ratio, throat_gamma=v.throat_gamma
-        )
-        for key, fn in BELL_MODELS.items()
+    args: dict[str, Any] = {
+        "throat_area": v.throat_area,
+        "area_ratio": v.area_ratio,
+        "throat_gamma": v.throat_gamma,
     }
+    models = BELL_MODELS
+    if spec.throat_curvature_ratio is not None:  # rounded throat (Sauer start line)
+        ratio = g.spec_input("throat_curvature_ratio", Q_(spec.throat_curvature_ratio, ""))
+        d.put("throat_curvature_ratio", ratio)
+        args["throat_curvature_ratio"] = ratio
+        models = ROUNDED_BELL_MODELS
+    out = {key: g.evaluate(fn, **args) for key, fn in models.items()}
     for key, value in out.items():
         d.put(key, value)
     rt = g.evaluate(throat_radius, throat_area=v.throat_area)

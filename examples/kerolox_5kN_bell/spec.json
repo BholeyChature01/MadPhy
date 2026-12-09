@@ -23,6 +23,7 @@
   "chemistry": "equilibrium",
   "nozzle": {
     "type": "bell",
+    "throat_curvature_ratio": 1.5,
     "contour": "ideal_minimum_length",
     "chamber": {
       "characteristic_length": "1.0 m",
@@ -33,11 +34,10 @@
     "cooling": {
       "material": "grcop42_lpbf",
       "channel_count": 121,
-      "channel_height": "0.5 mm",
+      "channel_height": "0.53 mm",
       "rib_width": "1.0 mm",
       "liner_thickness": "0.9 mm",
       "channel_roughness": "10 um",
-      "throat_curvature_ratio": 1.5,
       "coolant_inlet_pressure": "71 bar",
       "hot_wall_temperature_limit": "1000 K",
       "coolant_wall_temperature_limit": "1000 K",

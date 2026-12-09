@@ -106,8 +106,8 @@ def test_each_cooling_error_check_trips(change: dict[str, Any], failing: str) ->
 
 def test_outlet_pressure_check_trips_on_a_high_drop() -> None:
     # Shallow channels: the pressure drop leaves the coolant below chamber pressure (but > 0):
-    # 0.775 mm gives ~17.7 bar; 0.765 mm runs out of pressure, 0.78 mm stays above 20 bar.
-    d = PLUGIN.design(_with_cooling(channel_height="0.775 mm"))
+    # 0.81 mm gives ~14.2 bar; 0.80 mm runs out of pressure, 0.82 mm stays above 20 bar.
+    d = PLUGIN.design(_with_cooling(channel_height="0.81 mm"))
     report = run_checks(d, PLUGIN.checks())
     failed = {r.check_id.split(".")[-1] for r in report.failures()}
     assert "coolant_outlet_pressure" in failed, d.card.get("cooling")

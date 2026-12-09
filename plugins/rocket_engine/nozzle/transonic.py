@@ -23,10 +23,11 @@ throat gets sharper.
 from __future__ import annotations
 
 import math
+from itertools import pairwise
 
-from rocket_engine.nozzle.moc import Point
+from rocket_engine.nozzle.moc import Point, _flux
 
-__all__ = ["sauer_constants", "sauer_start_line", "sauer_velocity"]
+__all__ = ["sauer_constants", "sauer_start_line", "sauer_velocity", "start_line_mass_ratio"]
 
 # Start line x = x0 (Sauer coordinates) with axis perturbation u0 = alpha x0 = _START_U: just
 # supersonic on the axis so the MOC characteristics cross it cleanly. From the convergence
@@ -86,3 +87,12 @@ def sauer_start_line(
     speed, slope = math.hypot(w.vx, w.vy), math.asin(x / r)
     line[-1] = Point(x, y_wall, speed * math.cos(slope), speed * math.sin(slope))
     return line
+
+
+def start_line_mass_ratio(line: list[Point], gamma: float, *, axisymmetric: bool) -> float:
+    """Mass flux through ``line`` over the 1-D sonic flux through the throat (y = 1)."""
+    g = gamma
+    area = math.pi if axisymmetric else 1.0
+    sonic = (2.0 / (g + 1.0)) ** (1.0 / (g - 1.0)) * math.sqrt(2.0 / (g + 1.0)) * area
+    sigma = 1.0 if axisymmetric else 0.0
+    return float(sum(_flux(p, q, g, sigma) for p, q in pairwise(line)) / sonic)

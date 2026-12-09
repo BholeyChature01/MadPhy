@@ -409,11 +409,13 @@ def design_cooling(d: Design, cooling: Cooling | None, cea_args: dict[str, Any])
             d.put(key, g.spec_input(key, Q_(float(at_throat[i][0]), unit)))
     spec_inputs: dict[str, Quantity] = {
         "channel_roughness": cooling.channel_roughness,
-        "throat_curvature_ratio": Q_(cooling.throat_curvature_ratio, ""),
         "coolant_inlet_pressure": cooling.coolant_inlet_pressure,
         "hot_wall_temperature_limit": cooling.hot_wall_temperature_limit,
         "coolant_wall_temperature_limit": cooling.coolant_wall_temperature_limit,
     }
+    # the nozzle has put the ratio when it rounds the throat; a cooling-only ratio is legacy
+    if "throat_curvature_ratio" not in d.card and cooling.throat_curvature_ratio is not None:
+        spec_inputs["throat_curvature_ratio"] = Q_(cooling.throat_curvature_ratio, "")
     for key, q in spec_inputs.items():
         d.put(key, g.spec_input(key, q))
 

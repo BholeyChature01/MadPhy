@@ -81,6 +81,23 @@ class RocketEnginePlugin:
         "chamber_molar_mass",
         "throat_gamma",
     )
+    # Card entries shown first in the desktop app's overview (missing ones are skipped).
+    headline: Sequence[str] = (
+        "thrust",
+        "specific_impulse",
+        "vacuum_specific_impulse",
+        "characteristic_velocity",
+        "chamber_pressure",
+        "chamber_temperature",
+        "mass_flow",
+        "mixture_ratio",
+        "area_ratio",
+        "throat_radius",
+        "exit_radius",
+        "engine_length",
+        "max_hot_wall_temperature",
+        "coolant_pressure_drop",
+    )
 
     def design(self, spec: SpecBase) -> Design:
         assert isinstance(spec, RocketEngineSpec)

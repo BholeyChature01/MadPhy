@@ -18,6 +18,7 @@ from madphy.core.provenance import ModelInfo, Value, get_model_info
 from madphy.core.spec import SpecBase
 from madphy.core.units import Q_
 from madphy.core.verification import CheckRegistry
+from rocket_engine.cfd import compare_case, export_case
 from rocket_engine.cooling import COOLING_MODELS, TRANSPORT_MODELS, design_cooling
 from rocket_engine.feed import MODELS as FEED_MODELS
 from rocket_engine.feed import design_feed
@@ -68,7 +69,10 @@ class RocketEnginePlugin:
     spec_model: type[SpecBase] = RocketEngineSpec
     # design -> list[RevolvedPart] (madphy.geometry.parts); built by madphy.geometry.build
     geometry_builder: Callable[..., Any] | None = staticmethod(engine_parts)
-    export_targets: Sequence[str] = ()
+    export_targets: Sequence[str] = ("su2",)
+    # Phase 7 (optional plugin hooks, read by ``madphy cfd``)
+    cfd_export = staticmethod(export_case)
+    cfd_compare = staticmethod(compare_case)
 
     def design(self, spec: SpecBase) -> Design:
         assert isinstance(spec, RocketEngineSpec)

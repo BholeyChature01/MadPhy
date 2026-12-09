@@ -320,6 +320,10 @@ uv run pytest tests/benchmarks -rs                      # CEA, RP-1104 bell, TP-
 # Phase 7: SU2 case for a bell run (Euler, axisymmetric, perfect gas; SU2 is not bundled, the user runs it)
 uv run madphy cfd export runs/<run_dir> [--axial 400 --radial 60]      # -> <run_dir>/cfd/<time>/ (nozzle.su2, nozzle.cfg, predictions.json)
 uv run madphy cfd compare <case_dir> <case_dir>/surface_flow.csv [--tolerance 2]   # exit 1 past the tolerance
+uv run madphy cfd run runs/<run_dir> --level coarse [--su2 <path to SU2_CFD>]   # export + SU2 + compare (same as the GUI's Run CFD); levels coarse|medium|fine|"extra fine", 2x finer each
+# GUI: Design, then Run CFD (only on the press; Stop ends SU2). SU2_CFD from the path field, $MADPHY_SU2_CFD or PATH.
+# AI (ADR-0005, optional): uv sync --extra ai; ant auth login (or ANTHROPIC_API_KEY); MADPHY_AI_MODEL overrides claude-opus-5-5.
+# GUI buttons: Suggest a change (applies only on Apply), AI's answer and Explain CFD (separate labelled window, never saved).
 # Phase 8: test record (docs/hardware_data.md) vs its design run -> <run_dir>/hardware/<test_id>/; errors as they are
 uv run madphy hardware compare runs/<run_dir> tests/hardware_data/<test_id>.json
 # add a published nozzle case: one JSON in plugins/rocket_engine/benchmarks/<bell|annular_aerospike>/ (design path)

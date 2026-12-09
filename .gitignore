@@ -35,12 +35,15 @@ htmlcov/
 
 # IDE
 .idea/
-.vscode/
+.vscode/*
+!.vscode/settings.json
 *.swp
 *.swo
 
 # Project-specific
 runs/
+.superpowers/
+scratch/
 *.log
 
 # OS

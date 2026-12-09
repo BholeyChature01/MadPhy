@@ -21,12 +21,12 @@ Phases and gates follow CLAUDE.md §12. A phase starts only after the previous g
 - [x] Tests pass (`uv run pytest`); `ruff` and `mypy --strict` are clean
 - [x] ADR-0001 name and license
 - [x] ADR-0002 provenance model
-- [x] ADR-0003 prototypes built (`prototypes/kernel_eval/`)
+- [x] ADR-0003 prototypes built (`tools/kernel_eval/`)
 - [x] ADR-0003 accepted by the project owner (2026-12-07)
 
 ## Started early at the owner's request
 
-- **Geometry kernel switch and desktop window** (Phase 3 scope, 2026-12-07). `madphy gui` and
+- **Geometry kernel switch and desktop window** (Phase 3 scope, 2026-12-07; the tkinter `madphy gui` was replaced by `madphy app` on 2026-12-09). `madphy gui` and
   `madphy geometry build` build the ADR-0003 benchmark section, which is test geometry, not a
   design. PicoGK is used by default at 0.1 mm voxels. CadQuery is used when it is requested,
   when PicoGK's predicted peak exceeds the memory budget (default 60 % of physical RAM), or

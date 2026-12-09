@@ -12,7 +12,7 @@ under the memory watchdog, mirroring the PicoGK helper: progress goes to stderr 
 The body is a revolved spline profile between r_w(x) and r_out(x). Each channel is a loft
 through annular-sector wires at ``loft_stations`` axial positions, rotated by theta_c(x) for
 case B. The manifold is a revolved band. All cavities go in one multi-tool boolean cut.
-Code copied from the ADR-0003 prototype (``prototypes/kernel_eval/cadquery_build.py``).
+Code copied from the ADR-0003 prototype (``tools/kernel_eval/cadquery_build.py``).
 """
 
 from __future__ import annotations

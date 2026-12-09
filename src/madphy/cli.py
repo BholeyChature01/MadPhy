@@ -1,5 +1,5 @@
 """Command-line interface: ``madphy design | verify | review-package | plugins | geometry | cfd |
-hardware | gui``.
+hardware | app``.
 
 Exit codes: 0 success; 1 design checks failed (the run directory is still written);
 2 bad input (spec, path or plugin); 3 a stored run is not reproducible.
@@ -233,22 +233,6 @@ def list_plugins() -> None:
         typer.echo(f"{name} (spec schema {p.spec_model.SCHEMA_VERSION})")
         for m in p.models():
             typer.echo(f"  {m.name} [{m.fidelity.value}] {m.source.describe()}")
-
-
-@app.command()
-def gui(
-    project: Annotated[Path | None, typer.Argument(help="Geometry project JSON to open.")] = None,
-    runs_dir: Annotated[
-        Path, typer.Option("--runs-dir", help="Directory that receives run folders.")
-    ] = Path("runs"),
-) -> None:
-    """Open the desktop window: choose PicoGK or CadQuery and the voxel size, then build."""
-    from madphy.gui import main
-
-    try:
-        main(project, runs_dir)
-    except MadPhyError as exc:
-        raise _fail(f"error: {exc}", EXIT_INPUT_ERROR) from exc
 
 
 @app.command("app")

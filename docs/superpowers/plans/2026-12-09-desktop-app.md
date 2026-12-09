@@ -1,7 +1,7 @@
 # Desktop app (`madphy app`) — plan
 
 Approved by the owner on 2026-12-09 (option A: pywebview + HTML/CSS/JS + vendored three.js).
-It replaces the tkinter window for everyday use; `madphy gui` stays as it is.
+It replaces the tkinter window (`madphy gui`, removed 2026-12-09).
 
 ## Shape
 

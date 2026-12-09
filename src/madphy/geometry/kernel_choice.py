@@ -20,7 +20,7 @@ __all__ = ["BUDGET_FRACTION", "Choice", "choose_backend", "predict_picogk_peak_g
 BUDGET_FRACTION = 0.6
 
 # Measured peak working set of the PicoGK helper on the benchmark section, cases A and B alike
-# (prototypes/kernel_eval/results/summary.md): (voxel size mm, peak GB).
+# (tools/kernel_eval/results/summary.md): (voxel size mm, peak GB).
 _CAL_COARSE = (0.2, 1.0)
 _CAL_FINE = (0.1, 7.2)
 _EXPONENT = math.log(_CAL_FINE[1] / _CAL_COARSE[1]) / math.log(_CAL_COARSE[0] / _CAL_FINE[0])

@@ -183,49 +183,34 @@ Do not add dependencies, a web frontend, or a database server without asking.
 ## 11. Repository layout
 
 ```
-open-cem/
-├── CLAUDE.md
-├── pyproject.toml
-├── LICENSE
+MadPhy/
+├── CLAUDE.md, README.md, pyproject.toml, uv.lock, LICENSE
+├── .vscode/settings.json     # hides caches and venvs in the explorer
 ├── docs/
-│   ├── adr/                  # architecture decision records
+│   ├── adr/                  # architecture decision records (0001-0006)
 │   ├── theory/               # equations with citations
-│   ├── data_sources.md       # every property table / dataset and its source
-│   ├── assumptions.md
-│   └── roadmap.md
-├── src/open_cem/
+│   ├── superpowers/plans/    # approved written plans, one per module
+│   ├── data_sources.md, assumptions.md, hardware_data.md, roadmap.md
+│   └── review/               # printability review notes
+├── src/madphy/               # domain-agnostic core package (import name: madphy)
 │   ├── core/                 # units, spec base, provenance, verification engine, run manager
-│   ├── geometry/             # kernel abstraction + chosen backend(s)
-│   ├── materials/            # sourced property tables
-│   ├── manufacturing/        # AM rules + checker
-│   ├── export/
-│   ├── report/
-│   ├── llm/                  # optional spec parser (later)
-│   ├── mcp_server/           # optional (later)
-│   └── cli.py
-├── plugins/
-│   └── rocket_engine/
-│       ├── spec.py
-│       ├── thermochem/
-│       ├── gasdyn/
-│       ├── nozzle/           # bell, aerospike, truncated + channels
-│       ├── injector/
-│       ├── cooling/
-│       ├── structure/
-│       ├── feed/
-│       ├── geometry/
-│       ├── verify/
-│       └── benchmarks/
-├── tests/
-│   ├── unit/
-│   ├── benchmarks/
-│   └── hardware_data/
-└── examples/
-    ├── cold_gas_truncated_aerospike/
-    └── kerolox_5kN_bell/
+│   ├── geometry/             # kernel abstraction, CadQuery + PicoGK backends, build
+│   ├── materials/            # sourced property tables (JSON)
+│   ├── manufacturing/        # AM rules (JSON) + checker
+│   ├── export/  report/      # SU2 case export, Markdown report
+│   ├── llm/                  # AI assistant (ADR-0005) and problem-statement loop (solve.py)
+│   ├── app/                  # desktop app: AppApi, local server, window, static page (three.js)
+│   ├── cli.py  cfd.py  hardware.py  review.py
+├── plugins/rocket_engine/    # engine-family plugin (import name: rocket_engine)
+│   ├── spec.py  plugin.py  cfd.py
+│   ├── thermochem/ gasdyn/ nozzle/ injector/ cooling/ structure/ feed/ geometry/ verify/
+│   └── benchmarks/           # published cases (JSON)
+├── tests/                    # unit/, benchmarks/, fixtures/, hardware_data/
+├── examples/                 # kerolox and methalox bells, kerolox aerospike, benchmark section
+└── tools/
+    ├── picogk_helper/        # C# PicoGK helper (.NET 10 SDK)
+    └── kernel_eval/          # ADR-0003 kernel prototype and its results (not part of madphy)
 ```
-
----
 
 ## 12. Roadmap (phases with gates)
 
@@ -295,7 +280,6 @@ uv run madphy review-package runs/<run_dir>             # review/ with card, che
 
 # geometry (ADR-0003): PicoGK first (needs the .NET 10 SDK), CadQuery as memory fallback and for STEP
 uv sync --extra geometry                                # installs CadQuery
-uv run madphy gui examples/benchmark_section/project.json          # desktop window: kernel, voxel size, build
 uv run madphy geometry build examples/benchmark_section/project.json [--kernel cadquery] [--voxel-size 0.1]
 uv run pytest -m slow                                   # real kernel builds (slow, opt-in)
 
@@ -304,8 +288,7 @@ uv run madphy design examples/kerolox_5kN_bell/spec.json --runs-dir runs      # 
 uv run madphy design examples/methalox_5kN_bell/spec.json --runs-dir runs     # LOX/CH4, methane-cooled
 uv run madphy design examples/kerolox_5kN_aerospike/spec.json --runs-dir runs   # same engine, plug nozzle
 uv run --extra geometry madphy geometry build runs/<run_dir> --kernel cadquery   # solids + STEP/STL into <run_dir>/geometry/
-uv run --extra geometry madphy geometry build runs/<run_dir> --kernel cadquery --allow-failed-checks  # look-only build of a failing design: <stamp>-CHECKS-FAILED/ + NOT_FOR_MANUFACTURE.txt, exit 1 (GUI: tick the box)
-uv run madphy gui examples/kerolox_5kN_bell/spec.json   # Design, then Build geometry
+uv run --extra geometry madphy geometry build runs/<run_dir> --kernel cadquery --allow-failed-checks  # look-only build of a failing design: <stamp>-CHECKS-FAILED/ + NOT_FOR_MANUFACTURE.txt, exit 1 (app: tick the box)
 uv run pytest tests/benchmarks -rs                      # CEA, RP-1104 bell, TP-2862 + TN D-7207 cooling, SP-125 Phase 5 (-s prints ratios)
 # Phase 5: optional "injector" (triplet_ofo) and "feed" sections, "nozzle.cooling.structure" (E, nu, safety factor;
 # yield and expansion from the material table at each segment's temperature unless overridden).
@@ -320,14 +303,17 @@ uv run pytest tests/benchmarks -rs                      # CEA, RP-1104 bell, TP-
 # Phase 7: SU2 case for a bell run (Euler, axisymmetric, perfect gas; SU2 is not bundled, the user runs it)
 uv run madphy cfd export runs/<run_dir> [--axial 400 --radial 60]      # -> <run_dir>/cfd/<time>/ (nozzle.su2, nozzle.cfg, predictions.json)
 uv run madphy cfd compare <case_dir> <case_dir>/surface_flow.csv [--tolerance 2]   # exit 1 past the tolerance
-uv run madphy cfd run runs/<run_dir> --level coarse [--su2 <path to SU2_CFD>]   # export + SU2 + compare (same as the GUI's Run CFD); levels coarse|medium|fine|"extra fine", 2x finer each
-# GUI: Design, then Run CFD (only on the press; Stop ends SU2). SU2_CFD from the path field, $MADPHY_SU2_CFD or PATH.
+uv run madphy cfd run runs/<run_dir> --level coarse [--su2 <path to SU2_CFD>]   # export + SU2 + compare (same as the app's Run CFD); levels coarse|medium|fine|"extra fine", 2x finer each
+# App: Design, then Run CFD (only on the press; Stop ends SU2). SU2_CFD from the path field, $MADPHY_SU2_CFD or PATH.
 # AI (ADR-0005, optional): uv sync --extra ai; ant auth login (or ANTHROPIC_API_KEY); MADPHY_AI_MODEL overrides claude-opus-5-5.
-# GUI buttons: Suggest a change (applies only on Apply), AI's answer and Explain CFD (separate labelled window, never saved).
+# App AI tab: Suggest a change (applies only on Apply), AI's answer and Explain CFD (separate labelled window, never saved).
 # Desktop app (plan: docs/superpowers/plans/2026-12-09-desktop-app.md): control panel, spec, edit (saves runs/edited_specs/<name>-v<N>.json),
 # calculations (every provenance node: formula, inputs with numbers, citations; Replay), checks & errors, 3D preview (three.js, from the
 # geometry builder's parts, not the STL), CFD, AI (labelled). Local server on 127.0.0.1 with a per-launch token.
-uv run --extra app --extra ai --extra geometry madphy app [spec.json] [--browser]   # deep links: #calc, #view3d, #calc:<card key>
+uv run --extra app --extra ai --extra geometry madphy app [spec.json] [--browser]   # deep links: #problem, #calc, #view3d, #calc:<card key>
+# Problem tab (ADR-0006 step 1, plan: docs/superpowers/plans/2026-12-09-problem-statement-loop.md): a problem statement ->
+# AI drafts a spec (inputs only, each listed) -> solver designs and checks in memory -> AI fixes failed checks for up to
+# 8 rounds -> Accept saves runs/ai_specs/<name>-ai<N>.json (AI inputs listed in its description). src/madphy/llm/solve.py.
 # Phase 8: test record (docs/hardware_data.md) vs its design run -> <run_dir>/hardware/<test_id>/; errors as they are
 uv run madphy hardware compare runs/<run_dir> tests/hardware_data/<test_id>.json
 # add a published nozzle case: one JSON in plugins/rocket_engine/benchmarks/<bell|annular_aerospike>/ (design path)

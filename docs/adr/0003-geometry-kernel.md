@@ -2,8 +2,8 @@
 
 - **Status:** Accepted (decided by the project owner, 2026-12-07): **PicoGK first, CadQuery
   when PicoGK would use too much memory, and CadQuery for STEP.** This closes the Phase 0 gate.
-- **Evidence:** `prototypes/kernel_eval/` (throwaway prototype, not part of `madphy`).
-  Full results: `prototypes/kernel_eval/results/summary.md` and `summary.json`.
+- **Evidence:** `tools/kernel_eval/` (throwaway prototype, not part of `madphy`).
+  Full results: `tools/kernel_eval/results/summary.md` and `summary.json`.
 
 ## Context
 

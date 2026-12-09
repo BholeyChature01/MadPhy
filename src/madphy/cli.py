@@ -138,6 +138,35 @@ def cfd_export(
     typer.echo(f"SU2 case written to {case} (see README.md)")
 
 
+@cfd_app.command("run")
+def cfd_run(
+    run_dir: Annotated[Path, typer.Argument(help="A design run directory.")],
+    level: Annotated[str, typer.Option(help="Mesh: coarse, medium, fine, extra fine.")] = "coarse",
+    iterations: Annotated[int, typer.Option(help="SU2 iteration limit.")] = 5000,
+    su2: Annotated[str | None, typer.Option(help="Path to SU2_CFD.")] = None,
+    tolerance: Annotated[
+        float | None, typer.Option(help="Pass/fail tolerance, percent (none: report only).")
+    ] = None,
+) -> None:
+    """Export the CFD case at a mesh level, run SU2 on it and compare (as the GUI button)."""
+    from madphy import cfd
+
+    try:
+        res = cfd.run_cfd(
+            run_dir,
+            level=level,
+            su2_command=cfd.find_su2(su2),
+            log=typer.echo,
+            iterations=iterations,
+            tolerance_pct=tolerance,
+        )
+    except MadPhyError as exc:
+        raise _fail(f"error: {exc}", EXIT_INPUT_ERROR) from exc
+    typer.echo((res.case_dir / "comparison.md").read_text(encoding="utf-8"))
+    if res.comparison.passed is False:
+        raise typer.Exit(code=EXIT_CHECKS_FAILED)
+
+
 @cfd_app.command("compare")
 def cfd_compare(
     case_dir: Annotated[Path, typer.Argument(help="A case folder from 'madphy cfd export'.")],

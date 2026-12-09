@@ -89,13 +89,22 @@ sec. 2, eqs. (4)–(8), Figs. 2–3; NASA SP-8120 pp. 20–21, Fig. 9.
   - the throat segment inherits the straight-sonic-line assumption (exact in planar flow,
     about 3° in annular flow);
   - the tip sits on the singular axis.
-- **Low exit Mach.** There is no transonic start line. Next to the sonic line the C+ and C−
-  are nearly antiparallel, so their crossings are ill-conditioned (n = 80):
-  - M_e 1.5 raises a clear "ill-conditioned" error (γ 1.2 and 1.402);
-  - γ 1.2: M_e 1.8–2.2 give a wrong wall (7.5–89°); M_e 2.4 is fine (0.10°);
-  - γ 1.402: wrong up to M_e 2.4 (29°).
-  The streamline check `plug_wall_is_streamline` (ERROR, 0.5°) fails those designs. Rocket
-  plugs (ε ≥ 4 at γ 1.2 means M_e ≥ 2.62) are clear of the limit.
+- **Low exit Mach.** The net is marched back from the exit characteristic AE toward the
+  sonic line, and at low M_e that march is unstable: the error grows as the net is refined
+  (γ 1.2, streamline error at n = 40 / 80 / 160):
+
+  | M_e | 1.8 | 2.0 | 2.2 | 3.0 |
+  |---|---|---|---|---|
+  | error (°) | 56 / 89 / 95 | 0.4 / 84 / 89 | 0.1 / 7.5 / 88 | 0.19 / 0.09 / 0.04 |
+
+  M_e 1.5 fails outright; at γ 1.402, M_e 2.4 is wrong from n = 80. Spacing the fan lines away
+  from M = 1 (ν_i = ν_e ((n−i)/n)^p with p = 0.5 or 0.35) does not help, so this is not
+  the near-sonic crossing alone. Sauer's start line (used for the rounded bell throat) does not
+  apply here: it describes a throat symmetric about an axis, not the plug's lip-to-plug slot.
+  A fix needs a forward march from an annular-throat start line (2026-12-09 diagnosis).
+  The streamline check `plug_wall_is_streamline` (ERROR, 0.5°) fails those designs loudly.
+  Rocket plugs (ε ≥ 4 at γ 1.2 means M_e ≥ 2.62) are clear of the limit, and there the error
+  falls with n.
 - **Published benchmark, planar (2026-12-09).** The Mueller, Sule & Hall (1971) M 2 planar plug,
   Table II:
   - the ideal planar plug matches the expansion surface within 0.001 in (0.13 % of the throat

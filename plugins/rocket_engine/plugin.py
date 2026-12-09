@@ -73,6 +73,14 @@ class RocketEnginePlugin:
     # Phase 7 (optional plugin hooks, read by ``madphy cfd``)
     cfd_export = staticmethod(export_case)
     cfd_compare = staticmethod(compare_case)
+    # ADR-0005: CEA outputs the AI's hand calculation may start from (it cannot do equilibrium
+    # chemistry by hand); every other computed value it must work out itself.
+    ai_givens: Sequence[str] = (
+        "chamber_temperature",
+        "chamber_gamma",
+        "chamber_molar_mass",
+        "throat_gamma",
+    )
 
     def design(self, spec: SpecBase) -> Design:
         assert isinstance(spec, RocketEngineSpec)

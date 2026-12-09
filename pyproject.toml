@@ -22,6 +22,9 @@ dependencies = [
 [project.optional-dependencies]
 # ADR-0003 kernels: CadQuery here; PicoGK is the C# helper in tools/picogk_helper (.NET 10 SDK).
 geometry = ["cadquery>=2.8,<2.9"]
+ai = [
+    "anthropic>=2.18.0",
+]
 
 [dependency-groups]
 dev = [

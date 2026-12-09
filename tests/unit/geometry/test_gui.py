@@ -120,3 +120,36 @@ def test_failing_design_builds_only_with_the_box_ticked(
     win.allow_failed.set(False)
     win._mode()
     assert str(win.build_button.cget("state")) == "disabled"
+
+
+def test_run_cfd_only_on_the_button_after_design(
+    win: GeometryWindow, root: tk.Tk, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import sys
+    import time
+
+    import madphy.gui
+    from madphy.core.run import run_design
+
+    fake = [sys.executable, str(Path(__file__).parents[2] / "fixtures" / "fake_su2.py")]
+    monkeypatch.setattr(madphy.gui, "find_su2", lambda explicit: fake)
+    win.runs_dir = tmp_path
+    win.load_from(BELL)
+    assert str(win.cfd_button.cget("state")) == "disabled"  # nothing designed yet
+    res = run_design(BELL, tmp_path)
+    win._show_design(res)
+    win._mode()
+    assert str(win.cfd_button.cget("state")) == "normal"
+    assert not (res.run_dir / "cfd").exists()  # designing does not start CFD
+    win.cfd_iterations.set("x")
+    win.run_cfd()
+    assert "whole number" in win.result.cget("text")
+    win.cfd_iterations.set("30")
+    assert win.cfd_level.get() == "coarse"
+    win.run_cfd()
+    deadline = time.time() + 60
+    while "Solver (SU2)" not in win.result.cget("text") and time.time() < deadline:
+        root.update()
+        time.sleep(0.05)
+    assert "mass_flow" in win.result.cget("text"), win.result.cget("text")
+    assert len(list((res.run_dir / "cfd").iterdir())) == 1

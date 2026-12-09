@@ -21,3 +21,4 @@ Every equation, correlation and property in MadPhy carries a citation (CLAUDE.md
 - [cooling.md](cooling.md): Phase 4 regenerative cooling.
 - [injector.md](injector.md), [feed.md](feed.md), [structure.md](structure.md): Phase 5.
 - [assembly.md](assembly.md), [manufacturing.md](manufacturing.md): Phase 6.
+- [cfd.md](cfd.md): Phase 7 SU2 case export and exit-plane comparison.

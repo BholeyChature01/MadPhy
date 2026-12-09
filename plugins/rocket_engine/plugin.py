@@ -198,7 +198,7 @@ class RocketEnginePlugin:
         d.assumptions += [
             "ideal performance: no combustion, divergence or boundary-layer losses (L0/L1)",
             "infinite-area combustor; thrust and Isp at the design ambient pressure",
-            "tier: T0 foundations (Phase 2 built, published-case benchmarks pending); "
+            "tier: T0 (published-case benchmarks reproduced for the bell and a planar plug); "
             "no comparison with test data yet",
         ]
         return d

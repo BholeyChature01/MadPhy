@@ -6,7 +6,7 @@ Read this file fully before writing any code. It defines the mission, the archit
 
 ## 1. Mission
 
-Build a **general, open-source computational engineering framework**: you give it a specification, and it computes a complete, physics-consistent, manufacturable design (geometry plus predicted performance), instead of someone drawing it in CAD.
+Build an **open-source computational engineering framework for aerospace propulsion only** (ADR-0006): you give it a specification or a problem statement, and it computes a complete, physics-consistent, manufacturable design (geometry plus predicted performance), instead of someone drawing it in CAD. Engine families, in order: bell and aerospike rockets, turbopumps, turbojet/turbofan/turboshaft/ramjet, scramjet. Other domains are dropped; the bullets below on "new domains" are superseded by ADR-0006.
 
 - **First domain: liquid rocket engines** (bell nozzle and aerospike, including truncated aerospikes with passive base-flow channels). This is where we go deep and validate.
 - **General by architecture, not by claim.** The framework core is domain-agnostic. New domains (heat exchangers, electromagnetic actuators, pressure vessels, etc.) are plug-ins added only after the first domain is validated.
@@ -52,7 +52,7 @@ We claim a capability level only when its tier gate is met with evidence:
 3. **Fidelity is explicit.** Every result states its fidelity level, assumptions, valid range, and uncertainty (or "unquantified").
 4. **Verification gates everything.** Code verification (is the math implemented right), model validation (does it match published data), hardware validation (does it match tests). Different things, tracked separately.
 5. **Fail loudly.** Out-of-range inputs, unrealistic results, or violated margins stop the run or are flagged prominently. Nothing is buried.
-6. **Narrow first.** One domain validated end to end before the next domain starts.
+6. **Fixed order.** Engine families are added in the ADR-0006 order; a family may start before the previous one is benchmarked, but keeps its honest tier label until its own benchmark passes.
 
 ---
 
@@ -131,7 +131,7 @@ Propellants and mixture ratio (or cold gas), chamber pressure, thrust target or 
 - Optional higher-fidelity structural check via CalculiX on exported geometry (user-run is acceptable).
 
 ### 7.7 Feed system and integration
-- Pressure budget from tank to chamber (lines, valves, injector, cooling jacket). Pressure-fed first; turbomachinery is out of scope until the engine core is validated.
+- Pressure budget from tank to chamber (lines, valves, injector, cooling jacket). Pressure-fed first; turbopumps and the gas-generator cycle are step 3 of ADR-0006.
 
 ### 7.8 Geometry assembly
 - Generate the complete engine as one consistent model: chamber, throat, nozzle, injector, manifolds, cooling channels, mounting features, sensor/instrument ports.
@@ -243,7 +243,7 @@ open-cem/
 | 9 | Optional: LLM spec parser, MCP server, report writer | Core phases already pass gates |
 | 10+ | Second domain plugin (for example heat exchanger), reusing core | Only after T3 evidence for the first domain |
 
-Never start phase N+1 before phase N's gate passes.
+Never start phase N+1 before phase N's gate passes. Exception (ADR-0006): the engine-family steps (problem statement loop, full rocket hardware, turbopumps, air-breathing engines, scramjet) proceed in their order; Phases 2, 4 and 6 stay "waived, judgement deferred" by the owner. Phase 10+ (other domains) is dropped.
 
 ---
 

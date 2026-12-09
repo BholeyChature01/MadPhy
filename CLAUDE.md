@@ -14,7 +14,7 @@ Build a **general, open-source computational engineering framework**: you give i
 
 ### What this is not
 
-- Not generative AI that "draws" an engine. An LLM may parse a text spec and write a report, but it never produces physics or geometry numbers.
+- Not generative AI that "draws" an engine. An LLM may parse a text spec, propose spec edits the user applies, and write a report, but it never produces geometry, and its physics numbers appear only in a separate window labelled "AI's answer (not from the solver, not verified)", never in a run, design card, check or report (ADR-0005).
 - Not a copy of any proprietary system. See the clean-room policy in section 3.
 
 ---
@@ -350,4 +350,4 @@ MADPHY_EXTRA_PLUGINS=tests.fixtures.toy_plugin:PLUGIN uv run python -m madphy de
 - **T2:** adds AM-rule-checked, export-ready geometry and an external printability review.
 - **T3:** adds test data and a published comparison of predictions versus measurements, with errors stated.
 
-Nothing in any output is produced by an LLM guess.
+Nothing in any saved output (run, design card, check, report) is produced by an LLM guess; LLM numbers appear only in the labelled AI window (ADR-0005).

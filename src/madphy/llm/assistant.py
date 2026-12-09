@@ -19,6 +19,7 @@ input. The SDK is the optional extra ``madphy[ai]``; credentials come from ``ant
 
 from __future__ import annotations
 
+import copy
 import json
 import os
 import re
@@ -30,21 +31,25 @@ from pydantic import BaseModel, ValidationError
 
 from madphy.core.design import Design
 from madphy.core.errors import MadPhyError, SpecError
-from madphy.core.plugin import get_plugin
+from madphy.core.plugin import get_plugin, spec_models
 from madphy.core.provenance import SourceKind, Value
-from madphy.core.spec import load_spec
+from madphy.core.spec import SpecBase, format_validation_error
 from madphy.core.verification import VerificationReport
 
 __all__ = [
     "AI_LABEL",
     "DEFAULT_MODEL",
     "AiUnavailableError",
+    "SpecChange",
     "Suggestion",
     "ai_answer",
+    "apply_changes",
     "apply_suggestion",
     "explain_cfd",
     "make_client",
     "suggest_change",
+    "validate_data",
+    "write_ai_spec",
 ]
 
 AI_LABEL = "AI's answer (not from the solver, not verified)"
@@ -214,10 +219,10 @@ def suggest_change(
         raise MadPhyError(f"the AI's suggestion is not in the expected form: {exc}") from exc
 
 
-def apply_suggestion(spec_path: Path, suggestion: Suggestion, runs_dir: Path) -> Path:
-    """Write the edited spec as ``<runs_dir>/ai_specs/<name>-ai<N>.json`` if it validates."""
-    data = json.loads(Path(spec_path).read_text(encoding="utf-8"))
-    for change in suggestion.changes:
+def apply_changes(data: dict[str, Any], changes: list[SpecChange]) -> dict[str, Any]:
+    """A copy of spec ``data`` with the AI's changes applied (not yet validated)."""
+    data = copy.deepcopy(data)
+    for change in changes:
         parts = change.path.split(".")
         if parts[0] in _FIXED:
             raise MadPhyError(f"the AI may not change {change.path!r}")
@@ -230,6 +235,24 @@ def apply_suggestion(spec_path: Path, suggestion: Suggestion, runs_dir: Path) ->
             node[parts[-1]] = json.loads(change.new_value_json)
         except json.JSONDecodeError as exc:
             raise MadPhyError(f"{change.path}: value is not JSON ({exc})") from exc
+    return data
+
+
+def validate_data(data: dict[str, Any]) -> SpecBase:
+    """Validate spec ``data`` with its domain's spec model (SpecError naming the fields)."""
+    models = spec_models()
+    model = models.get(str(data.get("domain")))
+    if model is None:
+        raise SpecError(f"unknown domain {data.get('domain')!r} (known: {sorted(models)})")
+    try:
+        return model.model_validate(data)
+    except ValidationError as exc:
+        raise SpecError(f"invalid spec\n{format_validation_error(exc)}") from exc
+
+
+def write_ai_spec(data: dict[str, Any], runs_dir: Path) -> Path:
+    """Validate, then write ``data`` as ``<runs_dir>/ai_specs/<name>-ai<N>.json``."""
+    validate_data(data)  # first: the name is checked before it becomes a file name
     base = re.sub(r"-ai\d+$", "", str(data["name"]))
     out_dir = Path(runs_dir) / "ai_specs"
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -238,16 +261,17 @@ def apply_suggestion(spec_path: Path, suggestion: Suggestion, runs_dir: Path) ->
         for p in out_dir.glob(f"{base}-ai*.json")
         if (m := re.fullmatch(rf"{re.escape(base)}-ai(\d+)\.json", p.name))
     ]
-    name = f"{base}-ai{max(taken, default=0) + 1}"
-    data["name"] = name
-    out = out_dir / f"{name}.json"
+    data = {**data, "name": f"{base}-ai{max(taken, default=0) + 1}"}
+    validate_data(data)  # the suffix can push the name past its length limit
+    out = out_dir / f"{data['name']}.json"
     out.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
-    try:
-        load_spec(out)
-    except (SpecError, MadPhyError):
-        out.unlink()
-        raise
     return out
+
+
+def apply_suggestion(spec_path: Path, suggestion: Suggestion, runs_dir: Path) -> Path:
+    """Write the edited spec as ``<runs_dir>/ai_specs/<name>-ai<N>.json`` if it validates."""
+    data = json.loads(Path(spec_path).read_text(encoding="utf-8"))
+    return write_ai_spec(apply_changes(data, suggestion.changes), runs_dir)
 
 
 def ai_answer(design: Design, *, client: Any = None) -> str:

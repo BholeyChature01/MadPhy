@@ -182,3 +182,24 @@ def test_server_needs_the_token_and_dispatches(tmp_path: Path) -> None:
             urllib.request.urlopen(base + "../api.py", timeout=30)
     finally:
         server.shutdown()
+
+
+def test_problem_statement_rounds_and_accept(tmp_path: Path) -> None:
+    from tests.unit.core.test_solve import STATEMENT, _draft, _fix, _spec
+
+    api = AppApi(tmp_path)
+    api.client_factory = lambda: FakeClient(
+        [_draft(_spec("1 cm")), _fix("nozzle.chamber.characteristic_length", "1 m")]
+    )
+    state = _wait(api, api.problem_solve(STATEMENT, 3))
+    assert state["error"] is None, state["error"]
+    rounds = state["result"]["rounds"]
+    assert [r["passed"] for r in rounds] == [False, True]
+    assert "spec" not in rounds[0]
+    assert state["result"]["choices"][1]["path"] == "mixture_ratio"
+    assert any(line.startswith("round 2") for line in state["log"])
+    assert not (tmp_path / "ai_specs").exists()  # nothing saved before Accept
+    opened = api.problem_accept(2)
+    assert opened["name"] == "student-kerolox-ai1"
+    assert "chosen by AI: mixture_ratio" in opened["resolved"]["description"]
+    assert api.state()["spec_path"] == opened["path"]

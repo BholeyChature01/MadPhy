@@ -72,6 +72,7 @@ async function refresh() {
   $("btn-pick").disabled = busy || !S.can_pick;
   $("ai-suggest").disabled = $("ai-answer").disabled = busy || !S.designed;
   $("ai-cfd").disabled = busy || !S.cfd_case;
+  $("pb-solve").disabled = busy;
   $("btn-save").disabled = $("btn-validate").disabled = !S.spec_path;
   const ck = $("chip-checks");
   ck.className = "chip" + (S.passed === true ? " good" : S.passed === false ? " bad" : "");
@@ -407,6 +408,46 @@ function showSuggestion(r) {
   $("ai-skip").addEventListener("click", async () => { box.hidden = true; await guard(() => api("ai_skip")); log("AI suggestion skipped; design unchanged"); });
   showTab("ai");
 }
+// ---- problem statement -> AI draft -> solver rounds (ADR-0006 step 1) ----------------------
+
+function showSolution(r) {
+  const choices = r.choices.map((c) =>
+    `<tr><td class="mono">${esc(c.path)}</td><td class="mono">${esc(c.value_json)}</td>` +
+    `<td>${c.from_statement ? "from your statement" : "<b>chosen by AI</b>"}</td><td>${esc(c.reason)}</td></tr>`).join("");
+  const questions = r.open_questions.length
+    ? `<ul>${r.open_questions.map((q) => `<li>${esc(q)}</li>`).join("")}</ul>` : "";
+  const rounds = r.rounds.map((c) => {
+    const status = c.error ? `✕ solver stopped` : c.passed ? "✓ all checks passed" : `✕ ${c.counts.fail} check(s) failed`;
+    const changes = c.changes.length
+      ? `<div class="ai-box"><div class="ai-title">AI's change for this round (an input, not a result)</div>` +
+        `<table class="grid">${c.changes.map((x) => `<tr><td class="mono">${esc(x.path)}</td><td class="mono">${esc(x.new)}</td></tr>`).join("")}</table>` +
+        `<p style="padding:0 12px">${esc(c.reason)}</p></div>` : "";
+    const failed = c.failed.length
+      ? `<ul class="fail-list">${c.failed.map((f) => `<li><b>${esc(f.check_id)}</b>: ${esc(f.message)}</li>`).join("")}</ul>` : "";
+    const head = c.headline.map((h) =>
+      `<div class="tile"><div class="k">${esc(human(h.key))}</div><div class="v" style="font-size:15px">${esc(h.text)}</div></div>`).join("");
+    return `<div class="card round ${c.passed ? "pass" : ""}"><h3>Round ${c.round} <span class="st ${c.passed ? "pass" : "fail"}">${status}</span>` +
+      `<span class="src">checks and values from the solver</span></h3>` + changes +
+      (c.error ? `<p class="err">${esc(c.error)}</p>` : "") + failed +
+      (head ? `<div class="tiles">${head}</div>` : "") +
+      `<div class="row" style="margin-top:10px"><button class="primary" data-accept="${c.round}">Accept round ${c.round}</button>` +
+      `<span class="hint">saves this spec to runs/ai_specs/ and opens it; then press Design</span></div></div>`;
+  }).join("");
+  $("pb-out").innerHTML =
+    `<div class="ai-box"><div class="ai-title">AI's inputs for the first draft (not from the solver, not verified)</div>` +
+    `<table class="grid"><tr><th>Spec field</th><th>Value</th><th>Source</th><th>Reason</th></tr>${choices}</table>` +
+    (questions ? `<h3 style="padding:0 12px">What your statement leaves open</h3>${questions}` : "") + `</div>` +
+    (rounds || `<p class="hint">No round finished.</p>`);
+  $("pb-out").querySelectorAll("[data-accept]").forEach((b) => b.addEventListener("click", async () => {
+    const o = await guard(() => api("problem_accept", Number(b.dataset.accept)));
+    if (!o) return;
+    await openSpec(o);
+    log(`accepted round ${b.dataset.accept}: ${o.path} (press Design for the real run)`, "ok");
+    showTab("spec");
+  }));
+  showTab("problem");
+}
+
 async function followJob(job, label, onDone) { return runJob(async () => job, label, onDone); }
 
 // ---- buttons -------------------------------------------------------------------------------
@@ -424,6 +465,8 @@ $("cb-failed").addEventListener("change", refresh);
 $("btn-pick").addEventListener("click", () => guard(async () => openSpec(await api("pick_spec"))));
 $("btn-open").addEventListener("click", () => guard(async () => openSpec(await api("open_spec", $("in-path").value.trim()))));
 $("sel-example").addEventListener("change", (e) => e.target.value && guard(async () => openSpec(await api("open_spec", e.target.value))));
+$("pb-solve").addEventListener("click", () => runJob(
+  () => api("problem_solve", $("pb-statement").value, Number($("pb-rounds").value)), "problem", showSolution));
 $("ai-suggest").addEventListener("click", () => runJob(() => api("ai_suggest"), "AI suggestion", showSuggestion));
 $("ai-answer").addEventListener("click", () => runJob(() => api("ai_answer"), "AI's answer", showAi));
 $("ai-cfd").addEventListener("click", () => runJob(() => api("ai_explain_cfd"), "AI on CFD", showAi));

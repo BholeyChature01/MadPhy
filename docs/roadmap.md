@@ -87,8 +87,9 @@ Phases and gates follow CLAUDE.md §12. A phase starts only after the previous g
   - no elevated-temperature yield for printed C-18150 (CuCrZr) was reachable (Springer
     s12540-021-01052-0 and ScienceDirect S2352179115300089 block automated access), so a
     CuCrZr spec needs the yield override;
-  - the kerolox example is close to its edges: hot wall 702 degC, 3 K inside the end of the
-    GRCop-42 conductivity data, and a 39 bar coolant pressure drop;
+  - the kerolox example is close to its edges: hot wall 995 K against its 1000 K limit, up to 17 K
+    past the end of the GRCop-42 conductivity data in 8 segments (warned), and a 44 bar
+    coolant pressure drop (since the rounded throat lengthened the nozzle, 2026-12-09);
   - low-cycle fatigue, creep, buckling, rib stresses and the rib-fillet stress concentration;
   - injector geometry, manifolds and other element types; start transients; pressurant and
     tank sizing;

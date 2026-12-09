@@ -18,7 +18,7 @@ reference volume. `meshcheck.py` independently checks every exported STL for wat
 manifoldness, genus and volume (numpy + scipy).
 
 ```bash
-cd prototypes/kernel_eval
+cd tools/kernel_eval
 uv sync
 uv run pytest
 uv run python run_eval.py          # full matrix; results/summary.{json,md}

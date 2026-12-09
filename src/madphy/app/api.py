@@ -16,6 +16,7 @@ import sys
 import threading
 import uuid
 from collections.abc import Callable
+from dataclasses import asdict
 from pathlib import Path
 from typing import Any
 
@@ -41,6 +42,7 @@ from madphy.llm.assistant import (
     make_client,
     suggest_change,
 )
+from madphy.llm.solve import Solution, accept, solve_problem
 
 __all__ = ["EXPOSED", "AppApi"]
 
@@ -71,6 +73,8 @@ EXPOSED = frozenset(
         "ai_answer",
         "ai_explain_cfd",
         "open_folder",
+        "problem_solve",
+        "problem_accept",
     }
 )
 
@@ -134,6 +138,7 @@ class AppApi:
         self.result: RunResult | None = None
         self.cfd: CfdRun | None = None
         self.suggestion: Suggestion | None = None
+        self.solution: Solution | None = None
         self.last_output: Path | None = None
         self.job: _Job | None = None
         self.client_factory: Callable[[], Any] = make_client
@@ -155,6 +160,7 @@ class AppApi:
             "can_cfd": plugin is not None and getattr(plugin, "cfd_export", None) is not None,
             "cfd_case": str(self.cfd.case_dir) if self.cfd else None,
             "suggestion": self.suggestion is not None,
+            "solution": self.solution is not None,
             "busy": self.job is not None and not self.job.done,
             "can_pick": self.pick_file is not None,
             "mesh_levels": list(MESH_LEVELS),
@@ -568,6 +574,40 @@ class AppApi:
             return {"label": AI_LABEL, "text": text}
 
         return self._start("ai_explain_cfd", work)
+
+    # --- problem statement -> AI draft -> solver rounds (ADR-0006 step 1) ---------------------
+
+    def problem_solve(self, statement: str, max_rounds: int = 4) -> dict[str, Any]:
+        """Background job: the AI drafts a spec, the solver designs it, the AI fixes failures."""
+        rounds = int(max_rounds)
+
+        def work(job: _Job) -> dict[str, Any]:
+            sol = solve_problem(
+                statement,
+                max_rounds=rounds,
+                client=self.client_factory(),
+                log=job.log.append,
+                cancel=job.cancel,
+            )
+            self.solution = sol
+            return {
+                "statement": sol.statement,
+                "choices": [c.model_dump() for c in sol.choices],
+                "open_questions": sol.open_questions,
+                "rounds": [
+                    {k: v for k, v in asdict(c).items() if k != "spec"} for c in sol.candidates
+                ],
+            }
+
+        return self._start("problem", work)
+
+    def problem_accept(self, round_no: int) -> dict[str, Any]:
+        """Save that round's spec (AI inputs listed in its description) and open it."""
+        if self.solution is None:
+            raise MadPhyError("solve a problem statement first")
+        path = accept(self.solution, int(round_no), self.runs_dir)
+        self.last_output = path.parent
+        return self.open_spec(str(path))
 
     # --- misc -------------------------------------------------------------------------------
 

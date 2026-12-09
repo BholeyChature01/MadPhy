@@ -65,6 +65,7 @@
 
 <main class="main">
   <nav class="tabs" role="tablist">
+    <button role="tab" data-tab="problem">Problem</button>
     <button role="tab" data-tab="overview" class="on">Overview</button>
     <button role="tab" data-tab="spec">Specification</button>
     <button role="tab" data-tab="edit">Edit spec</button>
@@ -74,6 +75,17 @@
     <button role="tab" data-tab="cfd">CFD</button>
     <button role="tab" data-tab="ai">AI</button>
   </nav>
+
+  <section class="panel" id="tab-problem">
+    <p class="hint">Describe the engine you need in your own words. The AI drafts a complete spec and <b>chooses inputs only</b>; each one is listed with its reason. The solver computes every result and runs every check; when checks fail the AI proposes fixes for a few rounds. Nothing is saved until you press <b>Accept</b> on a round. Today MadPhy designs liquid bell and aerospike rocket engines.</p>
+    <textarea id="pb-statement" spellcheck="true" aria-label="Problem statement" placeholder="e.g. A 5 kN sea-level LOX/kerosene engine for a student sounding rocket, printed in a copper alloy, 30 s burn."></textarea>
+    <div class="row pb-bar">
+      <label for="pb-rounds">Rounds</label><input id="pb-rounds" type="number" min="1" max="8" value="4">
+      <button class="primary" id="pb-solve">Solve</button>
+      <span class="hint">About 1–2 AI calls per round; Stop ends after the current round.</span>
+    </div>
+    <div id="pb-out"></div>
+  </section>
 
   <section class="panel on" id="tab-overview">
     <div class="empty" id="ov-empty">Open a spec and press <b>Design</b>.</div>

@@ -148,3 +148,14 @@ table.checks { table-layout: fixed; }
 table.checks th:nth-child(1) { width: 78px; } table.checks th:nth-child(2) { width: 34%; }
 table.checks th:nth-child(3), table.checks th:nth-child(5) { width: 100px; } table.checks th:nth-child(4) { width: 130px; }
 table.checks td { overflow-wrap: anywhere; } table.checks td.num { white-space: normal; }
+
+/* Problem tab (ADR-0006 step 1) */
+#pb-statement { width: 100%; min-height: 96px; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 12px; font: 13px/1.5 inherit; resize: vertical; }
+.pb-bar { align-items: center; margin-top: 8px; }
+.pb-bar > input { flex: 0 0 64px; }
+.pb-bar .hint { margin: 0 0 0 8px; }
+.ai-box .grid, .ai-box ul { margin: 0; padding: 10px 12px; }
+.round h3 { margin: 0 0 8px; display: flex; gap: 10px; align-items: center; }
+.round .src { color: var(--ink-2); font-size: 11px; font-weight: 400; }
+.round.pass { border-color: var(--good); }
+.round .fail-list { margin: 6px 0; padding-left: 18px; color: #ff9b9b; font-size: 12px; }

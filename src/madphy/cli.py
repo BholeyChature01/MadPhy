@@ -1,4 +1,4 @@
-"""Command-line interface: ``madphy design | verify | plugins | geometry build | gui``.
+"""Command-line interface: ``madphy design | verify | review-package | plugins | geometry | gui``.
 
 Exit codes: 0 success; 1 design checks failed (the run directory is still written);
 2 bad input (spec, path or plugin); 3 a stored run is not reproducible.
@@ -15,6 +15,7 @@ from madphy.core.errors import MadPhyError
 from madphy.core.plugin import plugins as registered_plugins
 from madphy.core.run import run_design, verify_run
 from madphy.core.verification import VerificationReport
+from madphy.review import write_review_package
 
 EXIT_CHECKS_FAILED = 1
 EXIT_INPUT_ERROR = 2
@@ -82,6 +83,16 @@ def verify(run_dir: Annotated[Path, typer.Argument(help="A run directory.")]) ->
     _summarize(result.verification)
     if not result.verification.passed:
         raise typer.Exit(code=EXIT_CHECKS_FAILED)
+
+
+@app.command("review-package")
+def review_package(run_dir: Annotated[Path, typer.Argument(help="A run directory.")]) -> None:
+    """Gather a run's card, checks, report and STEP/STL plus REVIEW.md for a printability review."""
+    try:
+        out = write_review_package(run_dir)
+    except MadPhyError as exc:
+        raise _fail(f"error: {exc}", EXIT_INPUT_ERROR) from exc
+    typer.echo(f"Review package written to {out} (start with REVIEW.md)")
 
 
 @app.command("plugins")

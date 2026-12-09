@@ -291,6 +291,7 @@ uv run ruff check . && uv run ruff format --check . && uv run mypy src
 uv run madphy plugins                                   # list domain plugins and their models
 uv run madphy design <spec.json> --runs-dir runs        # exit 1 if checks fail (run still written)
 uv run madphy verify runs/<run_dir>                     # byte-for-byte reproducibility, exit 3 if not
+uv run madphy review-package runs/<run_dir>             # review/ with card, checks, report, STEP/STL, REVIEW.md (Phase 6)
 
 # geometry (ADR-0003): PicoGK first (needs the .NET 10 SDK), CadQuery as memory fallback and for STEP
 uv sync --extra geometry                                # installs CadQuery

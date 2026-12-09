@@ -324,6 +324,10 @@ uv run madphy cfd run runs/<run_dir> --level coarse [--su2 <path to SU2_CFD>]   
 # GUI: Design, then Run CFD (only on the press; Stop ends SU2). SU2_CFD from the path field, $MADPHY_SU2_CFD or PATH.
 # AI (ADR-0005, optional): uv sync --extra ai; ant auth login (or ANTHROPIC_API_KEY); MADPHY_AI_MODEL overrides claude-opus-5-5.
 # GUI buttons: Suggest a change (applies only on Apply), AI's answer and Explain CFD (separate labelled window, never saved).
+# Desktop app (plan: docs/superpowers/plans/2026-12-09-desktop-app.md): control panel, spec, edit (saves runs/edited_specs/<name>-v<N>.json),
+# calculations (every provenance node: formula, inputs with numbers, citations; Replay), checks & errors, 3D preview (three.js, from the
+# geometry builder's parts, not the STL), CFD, AI (labelled). Local server on 127.0.0.1 with a per-launch token.
+uv run --extra app --extra ai --extra geometry madphy app [spec.json] [--browser]   # deep links: #calc, #view3d, #calc:<card key>
 # Phase 8: test record (docs/hardware_data.md) vs its design run -> <run_dir>/hardware/<test_id>/; errors as they are
 uv run madphy hardware compare runs/<run_dir> tests/hardware_data/<test_id>.json
 # add a published nozzle case: one JSON in plugins/rocket_engine/benchmarks/<bell|annular_aerospike>/ (design path)

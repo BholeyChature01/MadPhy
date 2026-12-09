@@ -25,6 +25,8 @@ geometry = ["cadquery>=2.8,<2.9"]
 ai = [
     "anthropic>=2.18.0",
 ]
+# Desktop app window (madphy app); without it the app opens in the default browser.
+app = ["pywebview>=5"]
 
 [dependency-groups]
 dev = [

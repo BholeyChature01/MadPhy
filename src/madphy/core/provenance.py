@@ -37,6 +37,7 @@ from madphy.core.units import (
 )
 
 __all__ = [
+    "MODELS",
     "Citation",
     "Fidelity",
     "Flag",
@@ -295,6 +296,11 @@ class ModelInfo(BaseModel):
 _RESERVED_PARAMS = frozenset({"policy"})
 
 
+MODELS: dict[str, ModelFunction[...]] = {}
+"""Every model created so far, by source name (first one wins): lets a viewer show the formula
+(the model's docstring) behind a provenance node."""
+
+
 class ModelFunction[**P]:
     """A physics function wrapped by :func:`model`. Call it like the original function."""
 
@@ -303,6 +309,7 @@ class ModelFunction[**P]:
         self._signature = inspect.signature(fn)
         self.info = info
         functools.update_wrapper(self, fn)
+        MODELS.setdefault(info.source.name, self)
 
     def __call__(self, *args: P.args, **kwargs: P.kwargs) -> Quantity:
         bound = self._signature.bind(*args, **kwargs)

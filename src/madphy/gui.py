@@ -12,6 +12,7 @@ from __future__ import annotations
 import json
 import os
 import queue
+import shutil
 import subprocess
 import sys
 import threading
@@ -22,6 +23,7 @@ from typing import Any
 
 from pydantic import ValidationError
 
+from madphy.cfd import MESH_LEVELS, SU2_ENV, CfdRun, find_su2, run_cfd
 from madphy.core.errors import MadPhyError
 from madphy.core.plugin import get_plugin
 from madphy.core.run import RunResult, run_design
@@ -62,6 +64,7 @@ class GeometryWindow:
         self.spec_path: Path | None = None  # set when a domain spec (not a benchmark) is open
         self.design_run: Path | None = None  # last design run of that spec
         self.design_passed = False
+        self.cfd_run: Path | None = None  # design run whose plugin can export a CFD case
         root.title("MadPhy")
 
         self.name = tk.StringVar(value="benchmark-section")
@@ -73,6 +76,9 @@ class GeometryWindow:
         self.budget = tk.StringVar(value="")
         self.fallback = tk.BooleanVar(value=True)
         self.allow_failed = tk.BooleanVar(value=False)
+        self.cfd_level = tk.StringVar(value="coarse")
+        self.cfd_iterations = tk.StringVar(value="5000")
+        self.su2_path = tk.StringVar(value=os.environ.get(SU2_ENV) or shutil.which("SU2_CFD") or "")
 
         f = ttk.Frame(root, padding=10)
         f.grid(sticky="nsew")
@@ -143,6 +149,15 @@ class GeometryWindow:
             command=self._mode,
         )
         row("", self.allow_failed_box)
+        cfd = ttk.Frame(f)
+        ttk.Combobox(
+            cfd, textvariable=self.cfd_level, values=list(MESH_LEVELS), state="readonly", width=10
+        ).pack(side="left")
+        ttk.Label(cfd, text=" iterations").pack(side="left")
+        ttk.Entry(cfd, textvariable=self.cfd_iterations, width=7).pack(side="left")
+        ttk.Label(cfd, text=" SU2_CFD").pack(side="left")
+        ttk.Entry(cfd, textvariable=self.su2_path, width=40).pack(side="left")
+        row("CFD mesh", cfd, "coarse = quick test; each level is 2x finer")
         self.prediction = ttk.Label(f, text="")
         self.prediction.grid(row=r, column=0, columnspan=3, sticky="w", pady=4)
         r += 1
@@ -155,8 +170,12 @@ class GeometryWindow:
         self.design_button.pack(side="left")
         self.build_button = ttk.Button(buttons, text="Build", command=self.build)
         self.build_button.pack(side="left")
+        self.cfd_button = ttk.Button(
+            buttons, text="Run CFD", command=self.run_cfd, state="disabled"
+        )
+        self.cfd_button.pack(side="left")
         self.cancel_button = ttk.Button(
-            buttons, text="Cancel", command=self._cancel, state="disabled"
+            buttons, text="Stop", command=self._cancel, state="disabled"
         )
         self.cancel_button.pack(side="left")
         self.open_button = ttk.Button(
@@ -214,7 +233,7 @@ class GeometryWindow:
         if domain != BenchmarkProject.DOMAIN:
             self._load_spec(Path(path))
             return
-        self.spec_path = self.design_run = None
+        self.spec_path = self.design_run = self.cfd_run = None
         p = load_project(path)
         g = p.geometry
         self.path = Path(path)
@@ -233,6 +252,7 @@ class GeometryWindow:
     def _load_spec(self, path: Path) -> None:
         spec = load_spec(path)  # validated by its domain plugin
         self.spec_path, self.design_run, self.path = path, None, path
+        self.cfd_run = None
         self.name.set(spec.name)
         self.path_label.config(text=f"{spec.domain} spec: {path}")
         self.result.config(text="Press Design to compute the design.", foreground="black")
@@ -252,6 +272,7 @@ class GeometryWindow:
         self.build_button.config(
             text="Build geometry" if spec else "Build", state="normal" if can_build else "disabled"
         )
+        self.cfd_button.config(state="normal" if self.cfd_run is not None else "disabled")
         self._refresh()
 
     def save_to(self, path: Path) -> None:
@@ -328,7 +349,7 @@ class GeometryWindow:
     def _start(self, busy: str, job: Any) -> None:
         """Run ``job(log)`` on a worker thread; its result or error comes back via the queue."""
         self.cancel_event = threading.Event()
-        for b in (self.build_button, self.design_button):
+        for b in (self.build_button, self.design_button, self.cfd_button):
             b.config(state="disabled")
         self.cancel_button.config(state="normal")
         self.result.config(text=busy, foreground="black")
@@ -375,6 +396,37 @@ class GeometryWindow:
             ),
         )
 
+    def run_cfd(self) -> None:
+        """Run CFD on the last design run: only ever started by this button."""
+        run = self.cfd_run
+        if run is None:
+            return
+        args: list[Any] = []
+
+        def read() -> None:
+            try:
+                iterations = int(self.cfd_iterations.get())
+            except ValueError:
+                raise MadPhyError("CFD iterations must be a whole number") from None
+            if iterations < 1:
+                raise MadPhyError("CFD iterations must be >= 1")
+            args.extend([find_su2(self.su2_path.get().strip() or None), iterations])
+
+        if not self._guard(read):
+            return
+        level = self.cfd_level.get()
+        self._start(
+            f"Running CFD ({level} mesh)... press Stop to end it",
+            lambda log: run_cfd(
+                run,
+                level=level,
+                su2_command=args[0],
+                iterations=args[1],
+                log=log,
+                cancel=self.cancel_event,
+            ),
+        )
+
     def _cancel(self) -> None:
         if self.cancel_event is not None:
             self.cancel_event.set()
@@ -394,6 +446,8 @@ class GeometryWindow:
                 self._mode()
                 if kind == "done" and isinstance(payload, BuildResult):
                     self._show(payload)
+                if kind == "done" and isinstance(payload, CfdRun):
+                    self._show_cfd(payload)
                 elif kind == "error":
                     self.result.config(text=f"Error: {payload}", foreground="red")
         self.root.after(100, self._drain)
@@ -404,6 +458,8 @@ class GeometryWindow:
         rep = res.verification
         builder = get_plugin(res.design.plugin).geometry_builder
         self.design_run = res.run_dir if builder is not None else None
+        has_cfd = getattr(get_plugin(res.design.plugin), "cfd_export", None) is not None
+        self.cfd_run = res.run_dir if has_cfd else None
         self.design_passed = rep.passed
         self.picogk_area_mm2 = None
         if builder is not None:
@@ -429,6 +485,19 @@ class GeometryWindow:
                 "and press Build geometry."
             )
         self.result.config(text="\n".join(lines), foreground="black" if rep.passed else "red")
+
+    def _show_cfd(self, res: CfdRun) -> None:
+        self.run_dir = res.case_dir
+        self.open_button.config(state="normal")
+        lines = [f"CFD case: {res.case_dir}", "Solver (SU2) vs prediction at the exit plane:"]
+        for key, row in res.comparison.rows.items():
+            err = "" if row["error_pct"] is None else f", error {row['error_pct']:+.2f} %"
+            lines.append(
+                f"  {key}: CFD {row['cfd']:.5g} vs predicted {row['predicted']:.5g} "
+                f"{row['unit']}{err}"
+            )
+        lines.append("Check convergence in history.csv; pick a finer mesh to see the grid error.")
+        self.result.config(text="\n".join(lines), foreground="black")
 
     def _show(self, res: BuildResult) -> None:
         s = res.summary

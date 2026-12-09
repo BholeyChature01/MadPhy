@@ -320,6 +320,8 @@ uv run pytest tests/benchmarks -rs                      # CEA, RP-1104 bell, TP-
 # Phase 7: SU2 case for a bell run (Euler, axisymmetric, perfect gas; SU2 is not bundled, the user runs it)
 uv run madphy cfd export runs/<run_dir> [--axial 400 --radial 60]      # -> <run_dir>/cfd/<time>/ (nozzle.su2, nozzle.cfg, predictions.json)
 uv run madphy cfd compare <case_dir> <case_dir>/surface_flow.csv [--tolerance 2]   # exit 1 past the tolerance
+# Phase 8: test record (docs/hardware_data.md) vs its design run -> <run_dir>/hardware/<test_id>/; errors as they are
+uv run madphy hardware compare runs/<run_dir> tests/hardware_data/<test_id>.json
 # add a published nozzle case: one JSON in plugins/rocket_engine/benchmarks/<bell|annular_aerospike>/ (design path)
 # or benchmarks/nozzle_moc/ (direct MOC, perfect gas; run by tests/benchmarks/test_nozzle_moc_published.py)
 

@@ -233,3 +233,21 @@ now pass every ERROR check. Both runs were built by the CLI without `--allow-fai
   - The GUI shows the prediction for a spec after Design. On these engines it predicted 5.2
     and 5.7 GB against 5.4 and 5.3 GB measured. The watchdog remains the hard limit.
 
+
+## Addendum (2026-12-09): sub-voxel shells (rounded throat)
+
+The mesh check counts every closed shell as a component. Since the start of the parts pipeline,
+shells that enclose less than one voxel (`|volume| < voxel³`) have been counted as meshing
+leftovers (`slivers_ignored`), not as bodies or cavities, and `components_ok` excludes them. A
+real sealed cavity or loose piece encloses far more than one voxel. Until now this rule was
+written down only in `build.py`.
+
+With the rounded throat (Sauer start line), the kerolox engine built on PicoGK at 0.2 mm
+showed two such shells:
+- each about 0.003 mm³ (0.4 voxel), on the channel floor of two of the 121 channels;
+- at x 0.17–0.64 mm, where the convergent cone meets the throat arc in a kink.
+
+CadQuery builds the same geometry as one body. The slow test now asserts the pipeline's
+verdict: watertight, `components_ok`, and exactly one body once slivers are excluded. It no
+longer asserts the raw component count. The upstream throat arc (a roadmap gap) would remove
+the kink.

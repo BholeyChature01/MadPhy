@@ -222,4 +222,6 @@ def test_kerolox_engine_builds_as_one_watertight_body(
     res = build_parts(engine_parts(kerolox), settings, tmp_path / "engine", label="kerolox")
     mc = res.summary["mesh_check"]
     assert res.ok, res.summary["attempts"]
-    assert mc["components"] == 1 and mc["watertight"]
+    # one body; PicoGK may leave shells enclosing less than one voxel (ADR-0003, slivers)
+    assert mc["watertight"] and mc["components_ok"]
+    assert mc["components"] - mc["slivers_ignored"] == 1

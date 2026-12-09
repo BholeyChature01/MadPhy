@@ -10,6 +10,7 @@ from typing import Any
 import pytest
 from pydantic import ValidationError
 
+from madphy.core.errors import SpecError
 from madphy.core.provenance import Value, get_model_info
 from madphy.core.verification import CheckStatus, run_checks
 from rocket_engine.nozzle.bell import ROUNDED_BELL_MODELS
@@ -87,3 +88,9 @@ def test_legacy_cooling_only_ratio_keeps_the_corner() -> None:
     assert "nozzle_start_line_mass_ratio" not in d.card
     assert d.card["throat_curvature_ratio"].quantity.m == 1.5  # Bartz still gets it
     assert _check(d, "sauer_start_line_range").status is CheckStatus.NOT_APPLICABLE
+
+
+def test_unreachable_ratio_is_a_spec_error_naming_the_field() -> None:
+    # R 1.0 already over-expands the axis past this engine's M_e ~2.5: a clean input error
+    with pytest.raises(SpecError, match="throat_curvature_ratio"):
+        PLUGIN.design(RocketEngineSpec.model_validate(_data(1.0, None, cooled=False)))

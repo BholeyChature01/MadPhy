@@ -21,11 +21,13 @@ from madphy.core.provenance import Fidelity, ModelFunction, Source, SourceKind, 
 from madphy.core.units import Q_, Quantity
 from rocket_engine.gasdyn.isentropic import _area_ratio
 from rocket_engine.nozzle.moc import MinimumLengthNozzle, minimum_length_nozzle
-from rocket_engine.references import ALDO_ARGROW_1994, NACA_1135, SP_8120
+from rocket_engine.references import ALDO_ARGROW_1994, NACA_1135, SAUER_1947, SP_8120
 
 __all__ = [
     "BELL_MODELS",
     "REFERENCE_CONE_HALF_ANGLE_DEG",
+    "ROUNDED_BELL_MODELS",
+    "SAUER_COMPARED_MIN_RATIO",
     "bell_length_fraction",
     "reference_cone_length",
     "throat_radius",
@@ -45,6 +47,24 @@ _ASSUMPTIONS = (
 )
 _INPUTS = {"throat_area": "[area]", "area_ratio": "[]", "throat_gamma": "[]"}
 
+# Smallest rho_S / y_S in TM 1147's comparison with Oswatitsch and Rothstein (p. 18 table).
+SAUER_COMPARED_MIN_RATIO = 10.0 / 3.0
+_ROUNDED_CITES = (
+    *_CITES,
+    SAUER_1947.model_copy(update={"locator": "eqs. (8), (13a/b), (17)-(20a/b); table p. 18"}),
+)
+_ROUNDED_ASSUMPTIONS = (
+    "ideal contour from a rounded throat: circular arc of radius throat_curvature_ratio * r_t "
+    "downstream of the throat, then the wall streamline (L0)",
+    "transonic start line from Sauer's first-order small-perturbation solution; TM 1147 "
+    "compared it only for rho_S/y_S >= 10/3, its error grows as the ratio falls",
+    "the exit Mach number is chosen so the contour's exit area equals the sized one with the "
+    "start line's mass flux (nozzle_start_line_mass_ratio); the engine sizing itself does not "
+    "include that discharge coefficient",
+    *_ASSUMPTIONS[1:],
+)
+_ROUNDED_INPUTS = {**_INPUTS, "throat_curvature_ratio": "[]"}
+
 
 def _num(q: Quantity) -> float:
     return float(q.to("dimensionless").magnitude)
@@ -52,8 +72,23 @@ def _num(q: Quantity) -> float:
 
 @lru_cache(maxsize=32)
 def _contour(area_ratio: float, gamma: float) -> MinimumLengthNozzle:
-    mach = float(brentq(lambda m: _area_ratio(m, gamma) - area_ratio, 1.0 + 1e-9, 100.0))
-    return minimum_length_nozzle(mach, gamma, axisymmetric=True)
+    return minimum_length_nozzle(_mach_for(area_ratio, gamma), gamma, axisymmetric=True)
+
+
+@lru_cache(maxsize=32)
+def _rounded_contour(area_ratio: float, gamma: float, ratio: float) -> MinimumLengthNozzle:
+    """Rounded-throat contour whose exit area equals ``area_ratio`` throat areas: the wall
+    streamline carries the start line's share of the 1-D flow, so the exit Mach number solves
+    mass_ratio * A/A*(M) = area_ratio (the ratio depends on gamma and the arc only)."""
+    first = minimum_length_nozzle(
+        _mach_for(area_ratio, gamma), gamma, axisymmetric=True, throat_curvature=ratio
+    )
+    mach = _mach_for(area_ratio / first.start_line_mass_ratio, gamma)
+    return minimum_length_nozzle(mach, gamma, axisymmetric=True, throat_curvature=ratio)
+
+
+def _mach_for(area_ratio: float, gamma: float) -> float:
+    return float(brentq(lambda m: _area_ratio(m, gamma) - area_ratio, 1.0 + 1e-9, 100.0))
 
 
 def _rt(throat_area: Quantity) -> Quantity:
@@ -75,6 +110,34 @@ def _bell_model(
         inputs=_INPUTS,
         output=output,
         assumptions=_ASSUMPTIONS,
+    )(compute)
+
+
+def _rounded_model(
+    key: str, output: str, what: str, fn: Callable[[MinimumLengthNozzle, Quantity], Quantity]
+) -> ModelFunction[...]:
+    def compute(
+        throat_area: Quantity,
+        area_ratio: Quantity,
+        throat_gamma: Quantity,
+        throat_curvature_ratio: Quantity,
+    ) -> Quantity:
+        nozzle = _rounded_contour(
+            _num(area_ratio), _num(throat_gamma), _num(throat_curvature_ratio)
+        )
+        return fn(nozzle, _rt(throat_area))
+
+    compute.__name__ = compute.__qualname__ = f"rounded_bell_{key}"
+    compute.__doc__ = f"Ideal bell from a rounded throat: {what}."
+    source = Source(
+        kind=SourceKind.EQUATION, name=f"bell_rounded_throat_{key}", citations=_ROUNDED_CITES
+    )
+    return model(
+        source=source,
+        fidelity=Fidelity.L0,
+        inputs=_ROUNDED_INPUTS,
+        output=output,
+        assumptions=_ROUNDED_ASSUMPTIONS,
     )(compute)
 
 
@@ -128,6 +191,43 @@ def bell_length_fraction(nozzle_length: Quantity, reference_cone_length: Quantit
     """Bell length as a fraction of the 15-degree reference cone ("80 % bell" = 0.8)."""
     return (nozzle_length / reference_cone_length).to("dimensionless")
 
+
+_OUTPUTS: tuple[tuple[str, str, str, Callable[[MinimumLengthNozzle, Quantity], Quantity]], ...] = (
+    ("contour_x", "[length]", "axial wall coordinates from the throat", lambda n, rt: n.x * rt),
+    ("contour_r", "[length]", "wall radius along the contour", lambda n, rt: n.y * rt),
+    ("length", "[length]", "throat-to-exit length", lambda n, rt: n.x[-1] * rt),
+    ("exit_radius", "[length]", "exit radius from the contour", lambda n, rt: n.y[-1] * rt),
+    (
+        "exit_mach",
+        "[]",
+        "uniform exit Mach number of the contour",
+        lambda n, rt: Q_(n.mach_exit, ""),
+    ),
+    (
+        "throat_wall_angle",
+        "[]",
+        "wall angle where the kernel ends (corner, or arc attachment)",
+        lambda n, rt: Q_(n.theta_star, "radian"),
+    ),
+)
+_KEYS = {
+    "contour_x": "nozzle_contour_x",
+    "contour_r": "nozzle_contour_r",
+    "length": "nozzle_length",
+    "exit_radius": "exit_radius",
+    "exit_mach": "contour_exit_mach",
+    "throat_wall_angle": "throat_wall_angle",
+}
+
+ROUNDED_BELL_MODELS: dict[str, ModelFunction[...]] = {
+    **{_KEYS[k]: _rounded_model(k, out, what, fn) for k, out, what, fn in _OUTPUTS},
+    "nozzle_start_line_mass_ratio": _rounded_model(
+        "start_line_mass_ratio",
+        "[]",
+        "Sauer start line mass flux over the 1-D sonic flux",
+        lambda n, rt: Q_(n.start_line_mass_ratio, ""),
+    ),
+}
 
 BELL_MODELS: dict[str, ModelFunction[...]] = {
     "nozzle_contour_x": _bell_model(

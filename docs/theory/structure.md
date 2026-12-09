@@ -108,13 +108,19 @@ ratios are stress × SF / yield(T):
 
 | Example | Change | Liner | Closeout |
 |---|---|---|---|
-| kerolox | 121 channels × 0.5 mm (was 90 × 0.4), liner 0.9 mm (was 1.0), coolant inlet 71 bar (was 60; 66, then 71 once the march gained its momentum term) | 0.83 | 0.56 |
-| methalox | 80 channels (was 60), liner 0.8 mm (was 1.0); wall stays 3 mm; coolant inlet 68 bar (was 60; momentum term) | 0.91 | 0.92 |
+| kerolox | 121 channels × 0.53 mm (was 90 × 0.4; 0.5 mm until the rounded throat), liner 0.9 mm (was 1.0), coolant inlet 71 bar (was 60; 66, then 71 once the march gained its momentum term) | 0.84 | 0.59 |
+| methalox | 80 channels (was 60), liner 0.8 mm (was 1.0); wall stays 3 mm; coolant inlet 68 bar (was 60; momentum term) | 0.92 | 0.95 |
 
-- **Kerolox is close to its edges.** The hot wall peaks at 704 °C, 1 K inside the end of the
-  conductivity data. The pressure drop is 41 bar against the 71 bar inlet (the placeholder fuel
-  tank limit was raised from 70 to 75 bar for it). With the friction-only march, 120 channels
-  put the wall past 705 °C (a warning) and 125 ran the coolant out of pressure.
+Ratios with the rounded throat (2026-12-09, `nozzle.throat_curvature_ratio` 1.5): the nozzle is
+about 9 % longer than the sharp-corner contour, which moved both examples.
+
+- **Kerolox is close to its edges.** With the rounded throat's longer nozzle, 0.5 mm channels ran
+  the dodecane stand-in out of pressure (it is near its critical point, so its density and the
+  pressure drop react strongly to heating). At 0.53 mm the pressure drop is 44 bar against the
+  71 bar inlet and the hot wall peaks at 995 K (limit 1000 K); 8 segments sit up to about 17 K
+  past the end of the GRCop-42 conductivity data (704.7 °C), where the end value is used (the
+  `cooling_correlation_validity` warning). 0.54 mm passes the 1000 K limit; 0.52 mm and below
+  need more inlet pressure than the placeholder 75 bar fuel tank limit allows.
 - **What drives the liner stress.** It is mostly rib-span bending Δp w²/(2t²), so narrower
   channels (more of them) were the lever. A thinner liner lowered the ratio as well: the wall
   is cooler, so the yield is higher.

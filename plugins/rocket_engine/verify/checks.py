@@ -25,6 +25,7 @@ from madphy.materials import MaterialError, load_material
 from rocket_engine.cooling import MARCH_FAILED, channel_widths
 from rocket_engine.geometry.layout import VARYING_STATIONS, has_assembly, layout
 from rocket_engine.injector import INJECTOR_FAILED
+from rocket_engine.nozzle.bell import SAUER_COMPARED_MIN_RATIO
 from rocket_engine.references import (
     ALDO_ARGROW_1994,
     COLEBROOK_1939,
@@ -33,6 +34,7 @@ from rocket_engine.references import (
     NACA_1135,
     ROARK_2002,
     RP_1311_P1,
+    SAUER_1947,
     SP_125,
     VENTERS_2019,
 )
@@ -558,6 +560,24 @@ def _thin_wall(design: Design) -> Outcome:
     )
 
 
+def _sauer_range(design: Design) -> Outcome:
+    if "nozzle_start_line_mass_ratio" not in design.card:
+        return Outcome(passed=None, message="sharp-corner contour: no transonic start line")
+    ratio = design.card.get("throat_curvature_ratio")
+    if not isinstance(ratio, Value):
+        return Outcome(passed=None, message="throat curvature ratio not computed")
+    r = float(ratio.quantity.m_as(""))
+    return Outcome(
+        passed=r >= SAUER_COMPARED_MIN_RATIO,
+        message=(
+            f"throat curvature ratio {r:g}; NACA TM 1147 compared Sauer's start line with "
+            f"exact nozzle flows only down to {SAUER_COMPARED_MIN_RATIO:.3g} (round alpha 0.50 "
+            "vs 0.42 there): below it the throat region is low confidence"
+        ),
+        margin=r - SAUER_COMPARED_MIN_RATIO,
+    )
+
+
 def _contour_area(design: Design) -> Outcome:
     re, ae = design.card.get("exit_radius"), design.card.get("exit_area")
     if not isinstance(re, Value) or not isinstance(ae, Value):
@@ -618,6 +638,14 @@ def rocket_checks() -> CheckRegistry:
                 Severity.ERROR,
                 _contour_valid,
                 (moc,),
+            ),
+            Check(
+                "rocket_engine.sauer_start_line_range",
+                "Rounded throat: curvature ratio inside the range Sauer's solution was compared on",
+                CheckCategory.SANITY,
+                Severity.WARNING,
+                _sauer_range,
+                (SAUER_1947.model_copy(update={"locator": "p. 18 table"}),),
             ),
             Check(
                 "rocket_engine.nozzle_contour_mass_conservation",

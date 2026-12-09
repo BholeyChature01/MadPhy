@@ -315,6 +315,7 @@ uv run pytest tests/benchmarks -rs                      # CEA, RP-1104 bell, TP-
 # injector holes, ports, flange; required "manufacturing_rules" names a file in src/madphy/manufacturing/rules/;
 # checks assembly_features_fit and <rules>.am_* (lpbf_gradl2022: L-PBF, Gradl 2022, Inconel 718 basis).
 # Featured kerolox engine (121 channels): CadQuery ~4.5 min / 5.0 GB; PicoGK 0.2 mm ~1 min / 5.4 GB (one retry on a native crash).
+# Bell: optional "nozzle.throat_curvature_ratio" rounds the throat (arc + Sauer start line, NACA TM 1147; Bartz uses it too).
 # Aerospike: optional "nozzle.truncation_fraction" (0 <= f < 1, flat base, base pressure not estimated).
 # add a published nozzle case: one JSON in plugins/rocket_engine/benchmarks/<bell|annular_aerospike>/ (design path)
 # or benchmarks/nozzle_moc/ (direct MOC, perfect gas; run by tests/benchmarks/test_nozzle_moc_published.py)

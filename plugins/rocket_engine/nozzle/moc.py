@@ -260,12 +260,10 @@ def minimum_length_nozzle(
         lo = 0.05 * planar
     else:
         # deferred: transonic imports Point from this module
-        from rocket_engine.nozzle.transonic import sauer_start_line
+        from rocket_engine.nozzle.transonic import sauer_start_line, start_line_mass_ratio
 
         start = sauer_start_line(g, rc, axisymmetric=axisymmetric, n_points=n // 2 + 1)
-        a_star = math.pi if axisymmetric else 1.0
-        sonic = (2.0 / (g + 1.0)) ** (1.0 / (g - 1.0)) * math.sqrt(2.0 / (g + 1.0)) * a_star
-        mass_ratio = sum(_flux(p, q, g, sigma) for p, q in pairwise(start)) / sonic
+        mass_ratio = start_line_mass_ratio(start, g, axisymmetric=axisymmetric)
 
         try:
             net = _start_net(start, g, sigma)

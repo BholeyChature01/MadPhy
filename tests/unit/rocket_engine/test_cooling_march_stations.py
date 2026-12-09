@@ -18,11 +18,11 @@ from rocket_engine.spec import RocketEngineSpec
 
 EXAMPLES = Path(__file__).resolve().parents[3] / "examples"
 
-# Constant-channel march on the methalox example (68 bar inlet) with the CuCrZr table, momentum
-# term included (2026-12-09; before: friction only, 60 bar inlet):
-SNAPSHOT_TWG_MAX = 953.9656597001369
-SNAPSHOT_P_OUT = 5176397.687722063
-SNAPSHOT_HEAT_LOAD = 926752.2403778826
+# Constant-channel march on the methalox example (68 bar inlet, rounded throat R/r_t 1.5) with
+# the CuCrZr table, momentum term included (2026-12-09; before: sharp-corner contour):
+SNAPSHOT_TWG_MAX = 964.5160397708426
+SNAPSHOT_P_OUT = 4884257.016218506
+SNAPSHOT_HEAT_LOAD = 956668.5636954653
 H, RIB, TW, N = 1.0e-3, 1.0e-3, 0.8e-3, 80
 
 

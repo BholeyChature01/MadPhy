@@ -28,7 +28,7 @@ def _st(x: str, rib: str = "1.0 mm", liner: str = "0.9 mm", n: int = 121) -> dic
     return {
         "x": x,
         "channel_count": n,
-        "channel_height": "0.5 mm",
+        "channel_height": "0.53 mm",
         "rib_width": rib,
         "liner_thickness": liner,
     }

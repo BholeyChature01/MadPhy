@@ -1,5 +1,5 @@
 """Command-line interface: ``madphy design | verify | review-package | plugins | geometry | cfd |
-gui``.
+hardware | gui``.
 
 Exit codes: 0 success; 1 design checks failed (the run directory is still written);
 2 bad input (spec, path or plugin); 3 a stored run is not reproducible.
@@ -32,6 +32,8 @@ geometry_app = typer.Typer(help="Geometry builds (ADR-0003 kernels).", no_args_i
 app.add_typer(geometry_app, name="geometry")
 cfd_app = typer.Typer(help="CFD case export and result comparison (SU2).", no_args_is_help=True)
 app.add_typer(cfd_app, name="cfd")
+hardware_app = typer.Typer(help="Hardware test records vs predictions (T3).", no_args_is_help=True)
+app.add_typer(hardware_app, name="hardware")
 
 
 def _fail(message: str, code: int) -> typer.Exit:
@@ -163,6 +165,29 @@ def cfd_compare(
     typer.echo((case_dir / "comparison.md").read_text(encoding="utf-8"))
     if res.passed is False:
         raise typer.Exit(code=EXIT_CHECKS_FAILED)
+
+
+@hardware_app.command("compare")
+def hardware_compare(
+    run_dir: Annotated[Path, typer.Argument(help="The design run the hardware was built from.")],
+    record: Annotated[
+        Path, typer.Argument(help="Test record JSON (schema: docs/hardware_data.md).")
+    ],
+) -> None:
+    """Compare a cold-flow or hot-fire test record with its design run; errors as they are."""
+    from pydantic import ValidationError
+
+    from madphy.core.spec import format_validation_error
+    from madphy.hardware import compare_test
+
+    try:
+        res = compare_test(run_dir, record)
+    except ValidationError as exc:
+        raise _fail(f"error: {format_validation_error(exc)}", EXIT_INPUT_ERROR) from exc
+    except MadPhyError as exc:
+        raise _fail(f"error: {exc}", EXIT_INPUT_ERROR) from exc
+    typer.echo((res.out_dir / "comparison.md").read_text(encoding="utf-8"))
+    typer.echo(f"written to {res.out_dir}")
 
 
 @app.command("plugins")

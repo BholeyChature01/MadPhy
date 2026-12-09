@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>MadPhy</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="app.css">
+<script type="importmap">
+{ "imports": { "three": "./vendor/three.module.js", "three/addons/": "./vendor/" } }
+</script>
+</head>
+<body>
+<header class="top">
+  <div class="brand"><span class="logo">◆</span> MadPhy <span class="sub">computational engineering</span></div>
+  <div class="specname" id="specname">No spec open</div>
+  <div class="chips">
+    <span class="chip" id="chip-checks">checks: —</span>
+    <span class="chip" id="chip-tier">tier: —</span>
+    <span class="chip" id="chip-job">idle</span>
+  </div>
+</header>
+
+<aside class="rail" aria-label="Control panel">
+  <h2>Control panel</h2>
+  <section class="group">
+    <h3>Specification</h3>
+    <div class="row">
+      <button id="btn-pick">Open…</button>
+      <select id="sel-example" aria-label="Examples"><option value="">Examples…</option></select>
+    </div>
+    <div class="row" id="row-path">
+      <input id="in-path" placeholder="path to spec .json" aria-label="Spec path">
+      <button id="btn-open">Open</button>
+    </div>
+  </section>
+  <section class="group">
+    <h3>Design</h3>
+    <button class="primary wide" id="btn-design" disabled>▶ Design</button>
+    <p class="hint">Runs the solver and every check; writes a run folder.</p>
+  </section>
+  <section class="group">
+    <h3>Geometry</h3>
+    <label>Kernel
+      <select id="sel-kernel"><option value="cadquery">CadQuery (B-rep, STEP)</option><option value="picogk">PicoGK (voxels)</option></select>
+    </label>
+    <label>Voxel size (mm, PicoGK)<input id="in-voxel" type="number" step="0.05" min="0.05" value="0.2"></label>
+    <label class="check"><input type="checkbox" id="cb-failed"> Build even if checks fail (look only)</label>
+    <button class="wide" id="btn-build" disabled>Build geometry</button>
+  </section>
+  <section class="group">
+    <h3>CFD (SU2, on press only)</h3>
+    <label>Mesh level<select id="sel-level"></select></label>
+    <label>Iterations<input id="in-iter" type="number" min="1" value="5000"></label>
+    <label>SU2_CFD path<input id="in-su2" placeholder="blank: $MADPHY_SU2_CFD or PATH"></label>
+    <button class="wide" id="btn-cfd" disabled>Run CFD</button>
+  </section>
+  <section class="group">
+    <div class="row">
+      <button class="danger" id="btn-stop" disabled>■ Stop</button>
+      <button id="btn-folder" disabled>Open output folder</button>
+    </div>
+  </section>
+  <p class="disclaimer">Design aid only. Not a safety certification and not approved for flight or testing.</p>
+</aside>
+
+<main class="main">
+  <nav class="tabs" role="tablist">
+    <button role="tab" data-tab="overview" class="on">Overview</button>
+    <button role="tab" data-tab="spec">Specification</button>
+    <button role="tab" data-tab="edit">Edit spec</button>
+    <button role="tab" data-tab="calc">Calculations</button>
+    <button role="tab" data-tab="checks">Checks &amp; errors <span class="badge" id="badge-errors"></span></button>
+    <button role="tab" data-tab="view3d">3D viewer</button>
+    <button role="tab" data-tab="cfd">CFD</button>
+    <button role="tab" data-tab="ai">AI</button>
+  </nav>
+
+  <section class="panel on" id="tab-overview">
+    <div class="empty" id="ov-empty">Open a spec and press <b>Design</b>.</div>
+    <div id="ov-body" hidden>
+      <div class="tiles" id="ov-tiles"></div>
+      <div class="meta" id="ov-meta"></div>
+      <h3>Design card <input class="filter" id="ov-filter" placeholder="filter…"></h3>
+      <table class="grid" id="ov-card"></table>
+    </div>
+  </section>
+
+  <section class="panel" id="tab-spec">
+    <div class="empty" id="spec-empty">No spec open.</div>
+    <div id="spec-body" hidden>
+      <div class="meta" id="spec-meta"></div>
+      <h3>Defaults used (not given in the spec)</h3>
+      <div class="pills" id="spec-defaults"></div>
+      <h3>Resolved specification</h3>
+      <table class="grid" id="spec-table"></table>
+    </div>
+  </section>
+
+  <section class="panel" id="tab-edit">
+    <div class="edit-bar">
+      <button id="btn-validate">Validate</button>
+      <button class="primary" id="btn-save">Save as new version</button>
+      <button id="btn-revert">Revert</button>
+      <span class="hint">The original file is never overwritten; versions go to runs/edited_specs/.</span>
+    </div>
+    <textarea id="editor" spellcheck="false" aria-label="Spec JSON"></textarea>
+    <div id="edit-result"></div>
+  </section>
+
+  <section class="panel split" id="tab-calc">
+    <div class="calc-list">
+      <div class="calc-tools">
+        <input id="calc-filter" placeholder="search values, formulas…">
+        <select id="calc-kind">
+          <option value="all">all steps</option>
+          <option value="equation">equations</option>
+          <option value="library">library (CEA, CoolProp)</option>
+          <option value="input">spec inputs</option>
+          <option value="card">on the design card</option>
+        </select>
+        <button id="btn-replay">▶ Replay</button>
+      </div>
+      <div class="calc-count" id="calc-count"></div>
+      <ol id="calc-items"></ol>
+    </div>
+    <div class="calc-detail" id="calc-detail"><div class="empty">Press <b>Design</b>, then pick a step to see the numbers behind it.</div></div>
+  </section>
+
+  <section class="panel" id="tab-checks">
+    <div class="empty" id="ck-empty">No design yet.</div>
+    <div id="ck-body" hidden>
+      <div class="tiles small" id="ck-tiles"></div>
+      <table class="grid checks" id="ck-table"></table>
+      <h3>Flags</h3><ul class="flags" id="ck-flags"></ul>
+      <h3>Assumptions</h3><ul id="ck-assumptions"></ul>
+    </div>
+    <h3>Errors this session</h3><ul class="flags" id="ck-errors"><li class="muted">none</li></ul>
+  </section>
+
+  <section class="panel" id="tab-view3d">
+    <div class="viewer-bar">
+      <label>View<select id="v-mode"><option value="cut">Cut-away</option><option value="xray">X-ray</option><option value="solid">Solid</option></select></label>
+      <label>Colour by<select id="v-color"><option value="">material</option></select></label>
+      <label class="check"><input type="checkbox" id="v-channels" checked> <span style="color:#00b894">■</span> channels</label>
+      <label class="check"><input type="checkbox" id="v-holes" checked> <span style="color:#f2a600">■</span> holes &amp; ports</label>
+      <label class="check"><input type="checkbox" id="v-rings" checked> <span style="color:#9887ef">■</span> manifolds</label>
+      <button id="v-reset">Reset view</button>
+    </div>
+    <div class="viewer" id="viewer">
+      <div class="empty" id="v-empty">Press <b>Design</b> to preview the geometry.</div>
+      <div class="v-label" id="v-label"></div>
+      <div class="v-legend" id="v-legend" hidden></div>
+      <div class="v-tip" id="v-tip" hidden></div>
+    </div>
+  </section>
+
+  <section class="panel" id="tab-cfd">
+    <div class="empty" id="cfd-empty">No CFD case yet. Design, then press <b>Run CFD</b> (coarse mesh is quick).</div>
+    <div id="cfd-body" hidden>
+      <div class="meta" id="cfd-meta"></div>
+      <table class="grid" id="cfd-table"></table>
+      <p class="hint">Solver (SU2) versus the 1D prediction at the exit plane. Check convergence in history.csv; run a finer mesh to see the grid error.</p>
+    </div>
+  </section>
+
+  <section class="panel" id="tab-ai">
+    <p class="hint">AI is optional (ADR-0005). It may <b>propose</b> spec changes, applied only when you press Apply, and they still go through the solver and the checks. Its own numbers appear only in the box below, are labelled, and are never saved.</p>
+    <div class="row">
+      <button id="ai-suggest" disabled>Suggest a change</button>
+      <button id="ai-answer" disabled>AI's answer</button>
+      <button id="ai-cfd" disabled>Explain CFD</button>
+    </div>
+    <div class="card" id="ai-suggestion" hidden></div>
+    <div class="ai-box" id="ai-box" hidden>
+      <div class="ai-title" id="ai-title"></div>
+      <pre id="ai-text"></pre>
+    </div>
+  </section>
+</main>
+
+<footer class="console">
+  <div class="console-head"><span>Log</span><button id="btn-clear" class="link">clear</button></div>
+  <pre id="log"></pre>
+</footer>
+
+<script type="module" src="app.js"></script>
+</body>
+</html>

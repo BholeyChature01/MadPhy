@@ -251,6 +251,25 @@ def gui(
         raise _fail(f"error: {exc}", EXIT_INPUT_ERROR) from exc
 
 
+@app.command("app")
+def app_window(
+    spec: Annotated[Path | None, typer.Argument(help="Spec JSON to open.")] = None,
+    runs_dir: Annotated[
+        Path, typer.Option("--runs-dir", help="Directory that receives run folders.")
+    ] = Path("runs"),
+    browser: Annotated[
+        bool, typer.Option("--browser", help="Open in the default browser, not a window.")
+    ] = False,
+) -> None:
+    """Open the desktop app: control panel, spec, edit, calculations, checks, 3D, CFD, AI."""
+    from madphy.app.window import main
+
+    try:
+        main(spec, runs_dir, browser=browser)
+    except MadPhyError as exc:
+        raise _fail(f"error: {exc}", EXIT_INPUT_ERROR) from exc
+
+
 @geometry_app.command("build")
 def geometry_build(
     target: Annotated[

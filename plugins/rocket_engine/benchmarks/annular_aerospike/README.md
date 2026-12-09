@@ -36,8 +36,9 @@ path. The axisymmetric designer and its low-M_e limit (below) have no published 
   - Read from Figs. 7 and 10 (plug shapes), tip length / lip radius is about 1.12 at M_E 1.5
     and about 3.9 at M_E 4; MadPhy's `ideal_plug` gives 1.118 and 3.873 (γ 1.402). Consistent,
     but plot reading at this scale is too coarse to close the gate.
-- **Designer limit found while checking this paper.** `ideal_plug` has no transonic start line;
-  next to the sonic line the C+ and C− are nearly antiparallel. Measured (n_char 80):
+- **Designer limit found while checking this paper.** `ideal_plug` marches its net back from
+  the exit characteristic, and at low M_E that march is unstable (the error grows with n_char;
+  diagnosis in `docs/theory/nozzle_moc.md`). Measured (n_char 80):
   - M_E 1.5 raises a clear "ill-conditioned" error (γ 1.2 and 1.402);
   - γ 1.2: M_E 1.8–2.2 give a wrong wall (tangency 7.5–89°), M_E 2.4 is fine (0.10°);
   - γ 1.402: wrong up to M_E 2.4 (29°).

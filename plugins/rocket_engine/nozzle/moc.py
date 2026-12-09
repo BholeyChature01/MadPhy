@@ -458,8 +458,9 @@ def ideal_plug(
             try:
                 cur = pt(i, k)
             except ValueError as exc:  # math domain error: a net point went subsonic
-                # shortcut: no transonic start line; near M = 1 the C+ and C- are almost
-                # antiparallel and the crossings fail at low M_e. Add one (e.g. Sauer) if needed.
+                # shortcut: this net is marched back from the exit characteristic AE and is
+                # unstable at low M_e (error grows with n; spacing the fan away from M = 1 does
+                # not help). Needs a forward march from an annular-throat start line.
                 raise ValueError(
                     f"ideal_plug: the characteristic net next to the sonic line is ill-conditioned "
                     f"at M_e = {mach_exit:g} (a net point went subsonic); this designer needs a "

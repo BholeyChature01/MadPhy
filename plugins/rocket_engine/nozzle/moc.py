@@ -145,38 +145,163 @@ def _kernel(theta_star: float, n: int, g: float, sigma: float) -> list[list[Poin
     return rows
 
 
+def _inverse_wall(
+    line: list[Point], xw: float, yw: float, theta: float, g: float, sigma: float
+) -> tuple[Point, int]:
+    """Wall point W = (xw, yw) with flow angle ``theta``, reached by the C+ from a point Q
+    interpolated on the previous C- ``line`` (wall first). Same predictor-corrector and C+
+    compatibility as ``_interior``; returns W and the segment of ``line`` that holds Q."""
+    w = Point(xw, yw, line[0].vx, line[0].vy)  # predictor: the previous wall state
+    q = line[0]
+    for it in range(_CORRECTOR_STEPS):
+        c = _avg(q, w) if it else w
+        lp, qp, rp, sp = _coeffs(c.vx, c.vy, c.y, 1, g, sigma)
+        hit = _hit(xw, yw, lp, line)
+        if hit is None:
+            raise ValueError("rounded throat: wall step past the previous characteristic; refine")
+        q, k = hit
+        vx = (qp * q.vx + rp * q.vy + sp * (xw - q.x)) / (qp + rp * math.tan(theta))
+        w = Point(xw, yw, vx, vx * math.tan(theta))
+    return w, k
+
+
+def _start_net(start: list[Point], g: float, sigma: float) -> list[Point]:
+    """Domain of dependence of a start line (axis first, wall last): the C- from each start
+    point, crossing the C+ from the points below it and from the axis points earlier C- lines
+    reached, down to the axis (the corner kernel with the corner spread along the line).
+    Returns the last C-, from the wall end to the axis."""
+    row = [start[0]]
+    for p in start[1:]:
+        new = [p]
+        for q in row:
+            new.append(_interior(q, new[-1], g, sigma))
+        new.append(_axis(new[-1], g, sigma))
+        row = new
+    return row
+
+
+def _arc_kernel(
+    start_net: list[Point], radius: float, theta_a: float, n: int, g: float, sigma: float
+) -> list[Point]:
+    """Last C- line of the rounded-throat kernel, from the attachment point A on the arc
+    (first) to the axis (last). ``start_net`` is the C- from the start line's wall end
+    (``_start_net``); each next C- leaves a wall point on the arc (centre (0, 1 + radius)) at
+    an angle stepping evenly up to ``theta_a``."""
+    line = start_net
+    theta0 = math.asin(line[0].x / radius)
+    for i in range(1, n + 1):
+        th = theta0 + (theta_a - theta0) * i / n
+        w, k = _inverse_wall(
+            line, radius * math.sin(th), 1.0 + radius * (1.0 - math.cos(th)), th, g, sigma
+        )
+        new = [w]
+        for p in line[k + 1 :]:  # the C+ from nodes above Q end on the arc before W
+            new.append(_interior(p, new[-1], g, sigma))
+        new.append(_axis(new[-1], g, sigma))
+        line = new
+    return line
+
+
 @dataclass(frozen=True)
 class MinimumLengthNozzle:
-    """Wall contour (nondimensional) and design data of a minimum-length nozzle."""
+    """Wall contour (nondimensional) and design data of an ideal contour.
+
+    ``theta_star`` is the wall angle where the kernel ends: at the sharp corner, or where the
+    throat arc ends (attachment). In axisymmetric flow the wall keeps turning outward for a
+    short way past it before it straightens. ``start_line_mass_ratio`` is the start line's
+    mass flux over the 1-D sonic flux through the throat (1 for the corner's straight sonic
+    line).
+    """
 
     x: NDArray[np.float64]
     y: NDArray[np.float64]
     theta_wall: NDArray[np.float64]
     theta_star: float
     mach_exit: float
+    start_line_mass_ratio: float = 1.0
+
+
+_ARC_SAMPLES = 24  # wall points on the throat arc, x = 0 to the attachment point
+_ARC_MIN_TURN = 0.002  # rad: shortest arc past the start line (zero length is degenerate)
 
 
 def minimum_length_nozzle(
-    mach_exit: float, gamma: float, *, axisymmetric: bool, n_char: int = 80
+    mach_exit: float,
+    gamma: float,
+    *,
+    axisymmetric: bool,
+    n_char: int = 80,
+    throat_curvature: float = 0.0,
 ) -> MinimumLengthNozzle:
-    """Design the minimum-length nozzle for a uniform, parallel exit flow at ``mach_exit``."""
+    """Ideal contour for a uniform, parallel exit flow at ``mach_exit``.
+
+    ``throat_curvature`` = 0: minimum-length nozzle from a sharp corner (Aldo & Argrow).
+    > 0: the wall leaves the throat on a circular arc of that radius (throat radii) and
+    Sauer's start line (``transonic.sauer_start_line``) replaces the straight sonic line; the
+    arc ends at the attachment angle that makes the axis Mach number at the last kernel
+    characteristic equal ``mach_exit`` (the corner's construction with the corner spread
+    along the arc).
+    """
     if not mach_exit > 1.0:
         raise ValueError(f"exit Mach number must be > 1, got {mach_exit}")
     if not gamma > 1.0:
         raise ValueError(f"gamma must be > 1, got {gamma}")
+    if throat_curvature < 0.0:
+        raise ValueError(f"throat curvature must be >= 0, got {throat_curvature}")
     g, sigma, n = gamma, 1.0 if axisymmetric else 0.0, n_char
+    planar = 0.5 * _nu(mach_exit, g)  # exact planar corner answer; axisymmetric needs less
+    rc = throat_curvature
+    mass_ratio = 1.0
+    if rc == 0.0:
+
+        def last_row(theta: float) -> list[Point]:
+            return _kernel(theta, n, g, sigma)[-1]
+
+        lo = 0.05 * planar
+    else:
+        # deferred: transonic imports Point from this module
+        from rocket_engine.nozzle.transonic import sauer_start_line
+
+        start = sauer_start_line(g, rc, axisymmetric=axisymmetric, n_points=n // 2 + 1)
+        a_star = math.pi if axisymmetric else 1.0
+        sonic = (2.0 / (g + 1.0)) ** (1.0 / (g - 1.0)) * math.sqrt(2.0 / (g + 1.0)) * a_star
+        mass_ratio = sum(_flux(p, q, g, sigma) for p, q in pairwise(start)) / sonic
+
+        try:
+            net = _start_net(start, g, sigma)
+        except ValueError as exc:  # math domain error: Sauer's start line is far off here
+            raise ValueError(
+                f"Sauer's start line is not usable at throat curvature ratio {rc:g} (the "
+                "characteristic net from it failed); use a larger ratio"
+            ) from exc
+
+        def last_row(theta: float) -> list[Point]:
+            return _arc_kernel(net, rc, theta, n, g, sigma)[1:]  # without A
+
+        lo = math.asin(start[-1].x / rc) + _ARC_MIN_TURN
 
     def miss(theta_star: float) -> float:
         try:
-            return _mach(_kernel(theta_star, n, g, sigma)[-1][-1], g) - mach_exit
+            return _mach(last_row(theta_star)[-1], g) - mach_exit
         except ValueError:  # expanded past the limiting velocity: far too much turning
             return math.inf
 
-    planar = 0.5 * _nu(mach_exit, g)  # exact planar answer; axisymmetric needs less turning
-    theta_star = float(brentq(miss, 0.05 * planar, 1.05 * planar, xtol=1e-12))
-    kernel = _kernel(theta_star, n, g, sigma)
-    b = kernel[-1][-1]
+    if not miss(lo) < 0.0:
+        raise ValueError(
+            f"the flow from the throat arc (curvature ratio {rc:g}) is already past "
+            f"M_e = {mach_exit:g} on the axis; a larger curvature ratio expands more gently"
+        )
+    theta_star = float(brentq(miss, lo, 1.05 * planar, xtol=1e-12))
+    row = last_row(theta_star)
+    b = row[-1]
     mach_b = _mach(b, g)
+    if rc == 0.0:
+        wall = [(0.0, 1.0, theta_star)]
+    else:
+        wall = [
+            (rc * math.sin(t), 1.0 + rc * (1.0 - math.cos(t)), t)
+            for t in np.linspace(0.0, theta_star, _ARC_SAMPLES)
+        ]
 
     # Transition region ABC: Goursat problem between AB (last C- from A) and BC (uniform C+).
     vxf = b.vx
@@ -189,18 +314,17 @@ def minimum_length_nozzle(
         for s in np.linspace(0.0, s_end, n_cols + 1)
     ]
     # lines[j] = the j-th C+ beyond AB; it starts on AB (j=0 just below A, j=n-1 at B)
-    lines: list[list[Point]] = [[p] for p in kernel[n - 1]]
+    lines: list[list[Point]] = [[p] for p in row]
     lines[-1] = bc  # the C+ from B is BC
     for k in range(1, n_cols + 1):
-        for j in range(n - 2, -1, -1):
+        for j in range(len(row) - 2, -1, -1):
             lines[j].append(_interior(lines[j][k - 1], lines[j + 1][k], g, sigma))
 
     # Wall: streamline from A, crossing each C+ in turn (Aldo & Argrow p. 332, dy/dx = tan theta).
-    wall = [(0.0, 1.0, theta_star)]
     for line in lines:
         wall.append(_cross(wall[-1], line, g))
     xs, ys, ts = (np.array(v, dtype=np.float64) for v in zip(*wall, strict=True))
-    return MinimumLengthNozzle(xs, ys, ts, theta_star, mach_b)
+    return MinimumLengthNozzle(xs, ys, ts, theta_star, mach_b, mass_ratio)
 
 
 def _cross(
@@ -218,21 +342,35 @@ def _cross(
     return x, y, t
 
 
-def _intersect(
-    x0: float, y0: float, m: float, line: list[Point]
-) -> tuple[float, float, float] | None:
-    for a, b in pairwise(line):
+def _hit(x0: float, y0: float, m: float, line: list[Point]) -> tuple[Point, int] | None:
+    """First crossing of the straight line through (x0, y0), slope m, with the polyline ``line``:
+    the interpolated point and the index of the segment it lies on."""
+    for k, (a, b) in enumerate(pairwise(line)):
         # f(p) = (y - y0) - m (x - x0), sign change along the segment
         fa = (a.y - y0) - m * (a.x - x0)
         fb = (b.y - y0) - m * (b.x - x0)
         if fa == 0.0 or fa * fb < 0.0:
             s = fa / (fa - fb) if fa != fb else 0.0
-            x = a.x + s * (b.x - a.x)
-            y = a.y + s * (b.y - a.y)
-            vx = a.vx + s * (b.vx - a.vx)
-            vy = a.vy + s * (b.vy - a.vy)
-            return x, y, math.atan2(vy, vx)
+            return (
+                Point(
+                    a.x + s * (b.x - a.x),
+                    a.y + s * (b.y - a.y),
+                    a.vx + s * (b.vx - a.vx),
+                    a.vy + s * (b.vy - a.vy),
+                ),
+                k,
+            )
     return None
+
+
+def _intersect(
+    x0: float, y0: float, m: float, line: list[Point]
+) -> tuple[float, float, float] | None:
+    hit = _hit(x0, y0, m, line)
+    if hit is None:
+        return None
+    p = hit[0]
+    return p.x, p.y, math.atan2(p.vy, p.vx)
 
 
 # --- ideal (full-length) plug / annular aerospike ---------------------------------------------

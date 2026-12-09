@@ -31,7 +31,7 @@ __all__ = ["sauer_constants", "sauer_start_line", "sauer_velocity"]
 # Start line x = x0 (Sauer coordinates) with axis perturbation u0 = alpha x0 = _START_U: just
 # supersonic on the axis so the MOC characteristics cross it cleanly. From the convergence
 # study in docs/theory/nozzle_moc.md.
-_START_U = 0.02
+_START_U = 0.005
 
 
 def sauer_constants(

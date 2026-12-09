@@ -5,6 +5,16 @@
 SU2's exit plane with a prediction made with the same gas model. SU2 (v8, LGPL-2.1,
 su2code.github.io) is not a MadPhy dependency: the mesh and config are plain text.
 
+## Running it
+
+- Desktop window: after **Design**, choose the mesh level (coarse is the processor-friendly
+  default) and press **Run CFD**; **Stop** kills SU2. Each level is twice as fine in both
+  directions (coarse 100 x 16, medium 200 x 32, fine 400 x 64, extra fine 800 x 128 cells), so
+  the same design can be rerun finer to see the grid error. SU2 runs on half the CPU threads.
+- Command line: `madphy cfd run <run_dir> --level medium` does the same.
+- Each run is a new folder `<run_dir>/cfd/<time>-<level>/` with `su2.log`, SU2's outputs and the
+  comparison.
+
 ## What the case is
 
 | Item | Choice |

@@ -5,6 +5,7 @@ from __future__ import annotations
 import tkinter as tk
 from collections.abc import Iterator
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -153,3 +154,57 @@ def test_run_cfd_only_on_the_button_after_design(
         time.sleep(0.05)
     assert "mass_flow" in win.result.cget("text"), win.result.cget("text")
     assert len(list((res.run_dir / "cfd").iterdir())) == 1
+
+
+def _wait(root: tk.Tk, done: Any, seconds: float = 60) -> None:
+    import time
+
+    deadline = time.time() + seconds
+    while not done() and time.time() < deadline:
+        root.update()
+        time.sleep(0.05)
+
+
+def test_ai_suggestion_applies_only_on_apply_and_answer_opens_labelled_window(
+    win: GeometryWindow, root: tk.Tk, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import json
+
+    import madphy.gui
+    from madphy.core.run import run_design
+    from madphy.llm.assistant import AI_LABEL
+    from tests.fixtures.fake_ai import FakeClient
+
+    spec = EXAMPLE.parents[1] / "methalox_5kN_bell" / "spec.json"
+    win.runs_dir = tmp_path
+    win.load_from(spec)
+    assert str(win.ai_suggest_button.cget("state")) == "disabled"  # nothing designed yet
+    win._show_design(run_design(spec, tmp_path))
+    win._mode()
+    assert str(win.ai_suggest_button.cget("state")) == "normal"
+    assert str(win.ai_cfd_button.cget("state")) == "disabled"  # no CFD run yet
+
+    change = {"path": "nozzle.throat_curvature_ratio", "new_value_json": "2.0"}
+    reply = json.dumps({"changes": [change], "reason": "more gentle throat"})
+    monkeypatch.setattr(madphy.gui, "make_client", lambda: FakeClient(reply))
+    win.ai_suggest()
+    _wait(root, lambda: win.ai_dialog is not None)
+    assert win.ai_dialog is not None
+    assert not (tmp_path / "ai_specs").exists()  # proposed, not applied
+    win.ai_skip()
+    assert win.ai_dialog is None and not (tmp_path / "ai_specs").exists()
+
+    win.ai_suggest()
+    _wait(root, lambda: win.ai_dialog is not None)
+    win.ai_apply()
+    new_spec = tmp_path / "ai_specs" / "methalox-5kN-bell-ai1.json"
+    assert win.spec_path == new_spec
+    _wait(root, lambda: "methalox-5kN-bell-ai1" in win.result.cget("text"))
+    assert "Design run:" in win.result.cget("text")
+
+    answer = json.dumps({"numbers": [], "notes": "nothing"})
+    monkeypatch.setattr(madphy.gui, "make_client", lambda: FakeClient(answer))
+    win.ai_answer()
+    _wait(root, lambda: win.ai_window is not None)
+    assert win.ai_window is not None and win.ai_window.title() == AI_LABEL
+    assert AI_LABEL in win.ai_text.get("1.0", "end")

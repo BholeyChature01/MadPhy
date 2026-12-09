@@ -5,7 +5,6 @@ from __future__ import annotations
 import json
 import sys
 from pathlib import Path
-from types import SimpleNamespace
 from typing import Any
 
 import pytest
@@ -24,23 +23,10 @@ from madphy.llm.assistant import (
     make_client,
     suggest_change,
 )
+from tests.fixtures.fake_ai import FakeClient
 
 ROOT = Path(__file__).resolve().parents[3]
 SPEC = ROOT / "examples" / "methalox_5kN_bell" / "spec.json"
-
-
-class FakeClient:
-    """Records requests; answers with a fixed text (or a refusal)."""
-
-    def __init__(self, text: str, stop: str = "end_turn") -> None:
-        self.requests: list[dict[str, Any]] = []
-        block = SimpleNamespace(type="text", text=text)
-        self.beta = SimpleNamespace(messages=SimpleNamespace(create=self._create))
-        self._reply = SimpleNamespace(stop_reason=stop, content=[block], stop_details=None)
-
-    def _create(self, **kw: Any) -> Any:
-        self.requests.append(kw)
-        return self._reply
 
 
 @pytest.fixture(scope="module")

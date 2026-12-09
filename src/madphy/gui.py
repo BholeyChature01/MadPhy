@@ -43,8 +43,22 @@ from madphy.geometry.project import (
     save_project,
 )
 from madphy.geometry.watchdog import physical_memory_gb
+from madphy.llm.assistant import (
+    AI_LABEL,
+    Suggestion,
+    ai_answer,
+    apply_suggestion,
+    explain_cfd,
+    make_client,
+    suggest_change,
+)
 
 __all__ = ["GeometryWindow", "main"]
+
+
+class _AiText(str):
+    """AI output for the labelled AI window only (ADR-0005)."""
+
 
 _HEADER = {"schema_version": "1", "domain": BenchmarkProject.DOMAIN}
 
@@ -65,6 +79,12 @@ class GeometryWindow:
         self.design_run: Path | None = None  # last design run of that spec
         self.design_passed = False
         self.cfd_run: Path | None = None  # design run whose plugin can export a CFD case
+        self.last_design: RunResult | None = None  # for the AI buttons
+        self.last_cfd: CfdRun | None = None
+        self.suggestion: Suggestion | None = None
+        self.ai_dialog: tk.Toplevel | None = None
+        self.ai_window: tk.Toplevel | None = None
+        self.ai_text: tk.Text | None = None
         root.title("MadPhy")
 
         self.name = tk.StringVar(value="benchmark-section")
@@ -184,6 +204,23 @@ class GeometryWindow:
         self.open_button.pack(side="left")
         r += 1
 
+        ai = ttk.Frame(f)
+        ai.grid(row=r, column=0, columnspan=3, sticky="w", pady=2)
+        ttk.Label(ai, text="AI (proposals only; answers in a separate window):").pack(side="left")
+        self.ai_suggest_button = ttk.Button(
+            ai, text="Suggest a change", command=self.ai_suggest, state="disabled"
+        )
+        self.ai_suggest_button.pack(side="left")
+        self.ai_answer_button = ttk.Button(
+            ai, text="AI's answer", command=self.ai_answer, state="disabled"
+        )
+        self.ai_answer_button.pack(side="left")
+        self.ai_cfd_button = ttk.Button(
+            ai, text="Explain CFD", command=self.ai_explain_cfd, state="disabled"
+        )
+        self.ai_cfd_button.pack(side="left")
+        r += 1
+
         self.result = ttk.Label(f, text="", justify="left")
         self.result.grid(row=r, column=0, columnspan=3, sticky="w")
         r += 1
@@ -234,6 +271,7 @@ class GeometryWindow:
             self._load_spec(Path(path))
             return
         self.spec_path = self.design_run = self.cfd_run = None
+        self.last_design = self.last_cfd = None
         p = load_project(path)
         g = p.geometry
         self.path = Path(path)
@@ -252,7 +290,7 @@ class GeometryWindow:
     def _load_spec(self, path: Path) -> None:
         spec = load_spec(path)  # validated by its domain plugin
         self.spec_path, self.design_run, self.path = path, None, path
-        self.cfd_run = None
+        self.cfd_run = self.last_design = self.last_cfd = None
         self.name.set(spec.name)
         self.path_label.config(text=f"{spec.domain} spec: {path}")
         self.result.config(text="Press Design to compute the design.", foreground="black")
@@ -273,6 +311,10 @@ class GeometryWindow:
             text="Build geometry" if spec else "Build", state="normal" if can_build else "disabled"
         )
         self.cfd_button.config(state="normal" if self.cfd_run is not None else "disabled")
+        designed = "normal" if spec and self.last_design is not None else "disabled"
+        self.ai_suggest_button.config(state=designed)
+        self.ai_answer_button.config(state=designed)
+        self.ai_cfd_button.config(state="normal" if self.last_cfd is not None else "disabled")
         self._refresh()
 
     def save_to(self, path: Path) -> None:
@@ -349,7 +391,14 @@ class GeometryWindow:
     def _start(self, busy: str, job: Any) -> None:
         """Run ``job(log)`` on a worker thread; its result or error comes back via the queue."""
         self.cancel_event = threading.Event()
-        for b in (self.build_button, self.design_button, self.cfd_button):
+        for b in (
+            self.build_button,
+            self.design_button,
+            self.cfd_button,
+            self.ai_suggest_button,
+            self.ai_answer_button,
+            self.ai_cfd_button,
+        ):
             b.config(state="disabled")
         self.cancel_button.config(state="normal")
         self.result.config(text=busy, foreground="black")
@@ -427,6 +476,94 @@ class GeometryWindow:
             ),
         )
 
+    # --- AI (ADR-0005: proposals applied only on the user's press; AI numbers in their window) ---
+
+    def ai_suggest(self) -> None:
+        res, cfd = self.last_design, self.last_cfd
+        if res is None:
+            return
+        comparison = None if cfd is None else (cfd.case_dir / "comparison.md").read_text("utf-8")
+        self._start(
+            "Asking the AI for a design change...",
+            lambda log: suggest_change(
+                res.design, res.verification, cfd_comparison=comparison, client=make_client()
+            ),
+        )
+
+    def ai_answer(self) -> None:
+        res = self.last_design
+        if res is not None:
+            self._start(
+                "Asking the AI for its own calculation...",
+                lambda log: _AiText(ai_answer(res.design, client=make_client())),
+            )
+
+    def ai_explain_cfd(self) -> None:
+        res, cfd = self.last_design, self.last_cfd
+        if res is not None and cfd is not None:
+            comparison = (cfd.case_dir / "comparison.md").read_text(encoding="utf-8")
+            self._start(
+                "Asking the AI about the CFD result...",
+                lambda log: _AiText(explain_cfd(res.design, comparison, client=make_client())),
+            )
+
+    def _show_suggestion(self, s: Suggestion) -> None:
+        self.suggestion = s
+        self.result.config(text="The AI proposed a change (not applied).", foreground="black")
+        old = json.loads(self.spec_path.read_text(encoding="utf-8")) if self.spec_path else {}
+        lines = []
+        for c in s.changes:
+            node: Any = old
+            for p in c.path.split("."):
+                node = node.get(p) if isinstance(node, dict) else None
+            lines.append(f"{c.path}: {json.dumps(node)} -> {c.new_value_json}")
+        top = tk.Toplevel(self.root)
+        top.title("AI suggestion (not applied)")
+        ttk.Label(
+            top, text="\n".join([*lines, "", f"Why: {s.reason}"]), justify="left", wraplength=600
+        ).pack(padx=10, pady=10)
+        row = ttk.Frame(top)
+        row.pack(pady=6)
+        ttk.Button(row, text="Apply change", command=self.ai_apply).pack(side="left")
+        ttk.Button(row, text="Skip, keep design", command=self.ai_skip).pack(side="left")
+        self.ai_dialog = top
+
+    def _close_dialog(self) -> None:
+        if self.ai_dialog is not None:
+            self.ai_dialog.destroy()
+        self.ai_dialog = None
+
+    def ai_skip(self) -> None:
+        self.suggestion = None
+        self._close_dialog()
+        self.result.config(text="AI suggestion skipped; design unchanged.", foreground="black")
+
+    def ai_apply(self) -> None:
+        s, spec = self.suggestion, self.spec_path
+        self._close_dialog()
+        if s is None or spec is None:
+            return
+        new: list[Path] = []
+        if self._guard(lambda: new.append(apply_suggestion(spec, s, self.runs_dir))):
+            self._load_spec(new[0])
+            self.design()
+
+    def _show_ai(self, text: str) -> None:
+        self.result.config(text="AI answer shown in its own window.", foreground="black")
+        if self.ai_window is None or not self.ai_window.winfo_exists():
+            top = tk.Toplevel(self.root)
+            top.title(AI_LABEL)
+            ttk.Label(top, text=AI_LABEL, foreground="dark orange").pack(anchor="w", padx=8)
+            box = tk.Text(top, width=110, height=24, wrap="word")
+            box.pack(fill="both", expand=True, padx=8, pady=4)
+            ttk.Button(top, text="Close", command=top.destroy).pack(pady=4)
+            self.ai_window, self.ai_text = top, box
+        assert self.ai_text is not None
+        self.ai_text.config(state="normal")
+        self.ai_text.delete("1.0", "end")
+        self.ai_text.insert("1.0", text)
+        self.ai_text.config(state="disabled")
+
     def _cancel(self) -> None:
         if self.cancel_event is not None:
             self.cancel_event.set()
@@ -448,12 +585,17 @@ class GeometryWindow:
                     self._show(payload)
                 if kind == "done" and isinstance(payload, CfdRun):
                     self._show_cfd(payload)
+                if kind == "done" and isinstance(payload, Suggestion):
+                    self._show_suggestion(payload)
+                if kind == "done" and isinstance(payload, _AiText):
+                    self._show_ai(payload)
                 elif kind == "error":
                     self.result.config(text=f"Error: {payload}", foreground="red")
         self.root.after(100, self._drain)
 
     def _show_design(self, res: RunResult) -> None:
         self.run_dir = res.run_dir
+        self.last_design, self.last_cfd = res, None
         self.open_button.config(state="normal")
         rep = res.verification
         builder = get_plugin(res.design.plugin).geometry_builder
@@ -488,6 +630,7 @@ class GeometryWindow:
 
     def _show_cfd(self, res: CfdRun) -> None:
         self.run_dir = res.case_dir
+        self.last_cfd = res
         self.open_button.config(state="normal")
         lines = [f"CFD case: {res.case_dir}", "Solver (SU2) vs prediction at the exit plane:"]
         for key, row in res.comparison.rows.items():

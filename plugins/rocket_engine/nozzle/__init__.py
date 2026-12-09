@@ -12,6 +12,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from madphy.core.design import Design
+from madphy.core.errors import SpecError
 from madphy.core.provenance import Value
 from madphy.core.units import Q_
 from rocket_engine.gasdyn.nozzle_ideal import thrust_coefficient_at_ambient
@@ -62,7 +63,14 @@ def design_bell(d: Design, v: NozzleInputs, spec: Any) -> None:
         d.put("throat_curvature_ratio", ratio)
         args["throat_curvature_ratio"] = ratio
         models = ROUNDED_BELL_MODELS
-    out = {key: g.evaluate(fn, **args) for key, fn in models.items()}
+    try:
+        out = {key: g.evaluate(fn, **args) for key, fn in models.items()}
+    except ValueError as exc:  # the rounded throat cannot reach this M_e (moc explains why)
+        if models is BELL_MODELS:
+            raise
+        raise SpecError(
+            f"nozzle.throat_curvature_ratio {spec.throat_curvature_ratio}: {exc}"
+        ) from exc
     for key, value in out.items():
         d.put(key, value)
     rt = g.evaluate(throat_radius, throat_area=v.throat_area)

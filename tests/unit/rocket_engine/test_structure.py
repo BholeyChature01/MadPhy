@@ -32,8 +32,6 @@ GRCOP = ROOT / "src" / "madphy" / "materials" / "grcop42_lpbf.json"
 
 
 def test_liner_stress_reproduces_sp125_sample_calc_4_4() -> None:
-    # A-1 throat tube: (1500 - 562) psi x 0.427 in / 0.020 in = 20,000 psi, plus
-    # E alpha q t / (2 (1 - nu) k) = 32,500 psi; q t / k = 3.00 x 0.020 / 3.19e-4 deg F.
     dt_f = 3.00 * 0.020 / 3.19e-4
     s = liner_stress(
         coolant_pressure_profile=Q_(np.array([1500.0]), "psi"),
@@ -50,8 +48,6 @@ def test_liner_stress_reproduces_sp125_sample_calc_4_4() -> None:
 
 
 def test_jacket_hoop_stress_is_half_ring_equilibrium_through_a_channel() -> None:
-    # Closeout carries p_g r + p_co h over t_o = 3 - 1 - 1 = 1 mm:
-    # (1 MPa x 10 mm + 5 MPa x 1 mm) / 1 mm = 15 MPa; (0.1 x 20 + 4 x 1) / 1 = 6 MPa.
     s = jacket_hoop_stress(
         coolant_pressure_profile=Q_(np.array([50.0, 40.0]), "bar"),
         gas_static_pressure_profile=Q_(np.array([10.0, 1.0]), "bar"),
@@ -61,13 +57,10 @@ def test_jacket_hoop_stress_is_half_ring_equilibrium_through_a_channel() -> None
         wall_thickness=Q_(3.0, "mm"),
     )
     assert s.m_as("MPa") == pytest.approx([15.0, 6.0])
-    # Below SP-125's free coaxial outer shell p_co R_o / t_o (5 x 12, 4 x 22 MPa).
     assert np.all(s.m_as("MPa") < [5.0 * 12.0, 4.0 * 22.0])
 
 
 def test_rib_span_stress_is_fixed_beam_bending_plus_thermal() -> None:
-    # Fixed-fixed strip: M = dp w^2 / 12 at the ribs, sigma = 6 M / t^2 = dp w^2 / (2 t^2).
-    # 4 MPa x (2 mm)^2 / (2 x (1 mm)^2) = 8 MPa; thermal 100 GPa x 1e-5 x 100 K / (2 x 0.75).
     s = liner_rib_span_stress(
         coolant_pressure_profile=Q_(np.array([50.0]), "bar"),
         gas_static_pressure_profile=Q_(np.array([10.0]), "bar"),
@@ -109,7 +102,6 @@ def test_structure_on_the_methalox_example() -> None:
     assert liner.shape == jacket.shape == d.card["cooling_station_x"].quantity.shape
     assert np.all(liner > 0) and np.all(jacket > 0)
     assert "liner_radius_profile" not in d.card
-    # the ribs carry the hoop load: rib-span bending is far below the coaxial-shell pR/t term
     c = d.card
     shell = (
         (c["coolant_pressure_profile"].quantity - c["gas_static_pressure_profile"].quantity)
@@ -175,10 +167,6 @@ def test_no_structure_section_is_not_computed() -> None:
     assert _status(d)["liner_stress_margin"] == CheckStatus.NOT_APPLICABLE
 
 
-# --- yield strength and thermal expansion from the material table (GRCop-42) -----------------
-# Hand values from the table points in src/madphy/materials/grcop42_lpbf.json (all on grid points).
-
-
 def test_table_models_hand_case() -> None:
     hot = Q_(np.array([400.0, 700.0]) + 273.15, "K")
     cold = Q_(np.array([200.0, 500.0]) + 273.15, "K")
@@ -186,16 +174,13 @@ def test_table_models_hand_case() -> None:
     closeout = material_model("grcop42_lpbf", "closeout_yield_strength")
     alpha = material_model("grcop42_lpbf", "thermal_expansion")
     kw = {"hot_wall_temperature_profile": hot, "coolant_wall_temperature_profile": cold}
-    # liner at the mean, 300 and 600 degC; closeout at the coolant-side wall, 200 and 500 degC
     assert liner(**kw).m_as("MPa") == pytest.approx([155.1, 105.3])
     assert closeout(coolant_wall_temperature_profile=cold).m_as("MPa") == pytest.approx(
         [166.2, 125.2]
     )
-    # mean coefficient over the liner: strain difference / temperature difference
     assert alpha(**kw).m_as("1/K") == pytest.approx(
         [(0.687 - 0.314) / 100 / 200, (1.256 - 0.868) / 100 / 200]
     )
-    # no temperature drop: the slope of the table segment (300-350 degC)
     flat = Q_(np.array([310.0 + 273.15]), "K")
     a = alpha(hot_wall_temperature_profile=flat, coolant_wall_temperature_profile=flat)
     assert a.m_as("1/K") == pytest.approx([(0.591 - 0.497) / 100 / 50])
@@ -267,7 +252,7 @@ def test_temperature_outside_the_table_fails(monkeypatch: pytest.MonkeyPatch) ->
     def short(name: str) -> materials.MaterialTable:
         m = real(name)
         ys = m.table("yield_strength")
-        cut = replace(ys, temperature_k=ys.temperature_k[:2], values=ys.values[:2])  # to 50 degC
+        cut = replace(ys, temperature_k=ys.temperature_k[:2], values=ys.values[:2])
         return replace(m, properties={**m.properties, "yield_strength": cut})
 
     material_model.cache_clear()

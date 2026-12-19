@@ -105,7 +105,6 @@ def test_layout_clearances_by_hand(kerolox: Any) -> None:
     assert lay.oxidizer_offset == pytest.approx(s)
     cl = lay.clearances
     assert cl["fuel and oxidizer holes at the face"] == pytest.approx(s - (d_f + d_o) / 2)
-    # nearest groove corner to the outer oxidizer hole is at the face side of the groove
     off = s + 5.0 * math.tan(math.radians(30))
     expect = (off - 3.0) * math.cos(math.radians(30)) - d_o / 2
     assert cl["oxidizer hole to fuel manifold"] == pytest.approx(expect)
@@ -125,7 +124,7 @@ def test_layout_solids_are_one_body_with_every_feature(kerolox: Any) -> None:
     assert [p.name for p in sol.parts] == ["thrust_chamber", "injector_body", "flange"]
     assert sol.components() == 1
     kinds = [type(c) for c in sol.cuts]
-    assert kinds.count(ChannelArray) == 1 and kinds.count(RevolvedPart) == 4  # 2 coolant + 2 inj
+    assert kinds.count(ChannelArray) == 1 and kinds.count(RevolvedPart) == 4
     holes = [c.name for c in sol.cuts if isinstance(c, Hole)]
     assert sum(h.startswith("fuel_hole") for h in holes) == 12
     assert sum(h.startswith("oxidizer_hole") for h in holes) == 24
@@ -147,12 +146,11 @@ def test_channel_floor_follows_the_wall_at_liner_depth(kerolox: Any) -> None:
     x = lay.xw[m]
     floor = lay.rw[m] + lay.tl * lay.sec[m]
     assert np.abs(np.interp(x, ch.x, ch.r_in) - floor).max() <= CHORD_TOLERANCE_MM + 1e-9
-    assert len(ch.x) < 60  # straight runs need only their ends (CadQuery memory)
+    assert len(ch.x) < 60
 
 
 def test_am_checks_on_the_kerolox_layout(kerolox: Any) -> None:
     lay = layout(kerolox)
-    # the declared passages are exactly the cuts that get built
     assert lay.features.passages == {c.name for c in lay.solids.cuts}
     assert _status(kerolox, "am_min_feature").status == CheckStatus.PASS
     assert _status(kerolox, "am_powder_removal").status == CheckStatus.PASS
@@ -171,7 +169,6 @@ def test_manufacturing_rules_must_name_a_rules_file() -> None:
 
 
 def test_thin_clearance_fails_the_am_minimum_feature() -> None:
-    # s = 4.6 tan 30 = 2.656 mm leaves 0.10 mm between fuel and oxidizer holes: fits, too thin
     d = _design(impingement_distance="4.6 mm")
     assert _status(d, "assembly_features_fit").status == CheckStatus.PASS
     r = _status(d, "am_min_feature")
@@ -180,14 +177,14 @@ def test_thin_clearance_fails_the_am_minimum_feature() -> None:
 
 def test_layout_not_computed_when_an_upstream_model_fails() -> None:
     data = _data()
-    data["nozzle"]["cooling"]["channel_height"] = "0.15 mm"  # march fails -> no injector sizing
+    data["nozzle"]["cooling"]["channel_height"] = "0.15 mm"
     d = PLUGIN.design(RocketEngineSpec.model_validate(data))
     r = _status(d, "assembly_features_fit")
     assert r.status == CheckStatus.NOT_APPLICABLE and "not computed" in r.message
 
 
 def test_crowded_injector_fails_the_fit_check() -> None:
-    d = _design(impingement_distance="1 mm")  # oxidizer holes overlap the fuel hole
+    d = _design(impingement_distance="1 mm")
     r = _status(d, "assembly_features_fit")
     assert r.status == CheckStatus.FAIL and "fuel and oxidizer holes at the face" in r.message
 
@@ -222,6 +219,5 @@ def test_kerolox_engine_builds_as_one_watertight_body(
     res = build_parts(engine_parts(kerolox), settings, tmp_path / "engine", label="kerolox")
     mc = res.summary["mesh_check"]
     assert res.ok, res.summary["attempts"]
-    # one body; PicoGK may leave shells enclosing less than one voxel (ADR-0003, slivers)
     assert mc["watertight"] and mc["components_ok"]
     assert mc["components"] - mc["slivers_ignored"] == 1

@@ -47,9 +47,8 @@ from madphy.llm.solve import Solution, accept, solve_problem
 __all__ = ["EXPOSED", "AppApi"]
 
 ROOT = Path(__file__).resolve().parents[3]
-_MAX_POINTS = 200  # array values sent to the page are thinned to this many points
+_MAX_POINTS = 200
 
-# Methods the page may call (the server refuses anything else).
 EXPOSED = frozenset(
     {
         "state",
@@ -142,10 +141,8 @@ class AppApi:
         self.last_output: Path | None = None
         self.job: _Job | None = None
         self.client_factory: Callable[[], Any] = make_client
-        self.pick_file: Callable[[], str | None] | None = None  # set by the window
+        self.pick_file: Callable[[], str | None] | None = None
         self._lock = threading.Lock()
-
-    # --- state and spec ---------------------------------------------------------------------
 
     def state(self) -> dict[str, Any]:
         res = self.result
@@ -194,7 +191,7 @@ class AppApi:
 
     @staticmethod
     def _spec_info(p: Path) -> dict[str, Any]:
-        spec = load_spec(p)  # validated by its domain plugin
+        spec = load_spec(p)
         return {
             "path": str(p),
             "domain": spec.domain,
@@ -258,8 +255,6 @@ class AppApi:
             out.unlink()
             raise
 
-    # --- jobs -------------------------------------------------------------------------------
-
     def _start(self, kind: str, work: Callable[[_Job], Any]) -> dict[str, Any]:
         with self._lock:
             if self.job is not None and not self.job.done:
@@ -271,7 +266,7 @@ class AppApi:
                 job.result = work(job)
             except ValidationError as exc:
                 job.error = format_validation_error(exc)
-            except Exception as exc:  # shown on the page, never swallowed
+            except Exception as exc:
                 job.error = (
                     f"{type(exc).__name__}: {exc}" if not isinstance(exc, MadPhyError) else str(exc)
                 )
@@ -371,8 +366,6 @@ class AppApi:
             "tolerance_pct": c.tolerance_pct,
             "passed": c.passed,
         }
-
-    # --- results ----------------------------------------------------------------------------
 
     def summary(self) -> dict[str, Any]:
         res = self._need_design()
@@ -510,8 +503,6 @@ class AppApi:
             "label": "Preview from the design profile, not the built mesh",
         }
 
-    # --- AI (ADR-0005) ----------------------------------------------------------------------
-
     def _comparison_md(self) -> str | None:
         return (
             None
@@ -547,7 +538,7 @@ class AppApi:
         s, spec = self.suggestion, self._need_spec()
         if s is None:
             raise MadPhyError("no AI suggestion to apply")
-        new = apply_suggestion(spec, s, self.runs_dir)  # validated new version
+        new = apply_suggestion(spec, s, self.runs_dir)
         opened = self.open_spec(str(new))
         return {"opened": opened, "job": self.design()}
 
@@ -574,8 +565,6 @@ class AppApi:
             return {"label": AI_LABEL, "text": text}
 
         return self._start("ai_explain_cfd", work)
-
-    # --- problem statement -> AI draft -> solver rounds (ADR-0006 step 1) ---------------------
 
     def problem_solve(self, statement: str, max_rounds: int = 4) -> dict[str, Any]:
         """Background job: the AI drafts a spec, the solver designs it, the AI fixes failures."""
@@ -608,8 +597,6 @@ class AppApi:
         path = accept(self.solution, int(round_no), self.runs_dir)
         self.last_output = path.parent
         return self.open_spec(str(path))
-
-    # --- misc -------------------------------------------------------------------------------
 
     def open_folder(self) -> None:
         target = self.last_output

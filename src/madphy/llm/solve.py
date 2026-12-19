@@ -99,7 +99,7 @@ class Candidate:
 
     round: int
     spec: dict[str, Any]
-    changes: list[dict[str, str]]  # AI edits that produced this spec (empty for the draft)
+    changes: list[dict[str, str]]
     reason: str
     passed: bool
     failed: list[dict[str, str]]
@@ -145,7 +145,7 @@ def _draft(
     statement: str, domain: str, client: Any, log: Callable[[str], None]
 ) -> tuple[_Draft, dict[str, Any]]:
     model = spec_models()[domain]
-    with warnings.catch_warnings():  # unit-valued defaults are left out of the schema; harmless
+    with warnings.catch_warnings():
         warnings.simplefilter("ignore", PydanticJsonSchemaWarning)
         schema = json.dumps(model.model_json_schema())
     context = (

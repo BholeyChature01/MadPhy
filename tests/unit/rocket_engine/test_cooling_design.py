@@ -44,7 +44,7 @@ def _march_inputs(design: Any) -> Any:
 def test_energy_is_conserved(methalox: Any) -> None:
     r = march(_march_inputs(methalox))
     assert r.coolant_enthalpy_rise == pytest.approx(r.heat_load, rel=1e-3)
-    assert r.coolant_temperature[0] > r.coolant_temperature[-1]  # heated towards the injector
+    assert r.coolant_temperature[0] > r.coolant_temperature[-1]
 
 
 def test_step_refinement_changes_peak_wall_temperature_little(methalox: Any) -> None:
@@ -93,7 +93,7 @@ def test_missing_cooling_field_is_a_clear_error() -> None:
     [
         ({"hot_wall_temperature_limit": "600 K"}, "hot_wall_temperature_margin"),
         ({"coolant_wall_temperature_limit": "600 K"}, "coolant_wall_temperature_margin"),
-        ({"coolant_inlet_pressure": "21 bar"}, "cooling_computed"),  # methane boils in bulk
+        ({"coolant_inlet_pressure": "21 bar"}, "cooling_computed"),
         ({"rib_width": "5 mm"}, "channel_width_positive"),
         ({"channel_height": "2.5 mm"}, "channels_fit_wall"),
     ],
@@ -105,8 +105,6 @@ def test_each_cooling_error_check_trips(change: dict[str, Any], failing: str) ->
 
 
 def test_outlet_pressure_check_trips_on_a_high_drop() -> None:
-    # Shallow channels: the pressure drop leaves the coolant below chamber pressure (but > 0):
-    # 0.81 mm gives ~14.2 bar; 0.80 mm runs out of pressure, 0.82 mm stays above 20 bar.
     d = PLUGIN.design(_with_cooling(channel_height="0.81 mm"))
     report = run_checks(d, PLUGIN.checks())
     failed = {r.check_id.split(".")[-1] for r in report.failures()}

@@ -18,8 +18,6 @@ from rocket_engine.spec import RocketEngineSpec
 
 EXAMPLES = Path(__file__).resolve().parents[3] / "examples"
 
-# Constant-channel march on the methalox example (68 bar inlet, rounded throat R/r_t 1.5) with
-# the CuCrZr table, momentum term included (2026-12-09; before: sharp-corner contour):
 SNAPSHOT_TWG_MAX = 964.5160397708426
 SNAPSHOT_P_OUT = 4884257.016218506
 SNAPSHOT_HEAT_LOAD = 956668.5636954653
@@ -87,7 +85,6 @@ def test_taylor_option_runs_and_counts_out_of_range(base: CoolingInputs) -> None
     ty = march(dataclasses.replace(base, coolant_correlation="taylor"))
     assert ty.heat_load == pytest.approx(ty.coolant_enthalpy_rise, rel=1e-3)
     assert not np.allclose(ty.hot_wall_temperature, gn.hot_wall_temperature)
-    # methane at T_w/T_b < 1.1 or x/D > 252 somewhere along a 0.3 m channel of D_h ~1 mm
     assert 0 < ty.correlation_out_of_range <= len(ty.x)
 
 
@@ -108,8 +105,6 @@ def test_taylor_hydrogen_thin_steel_wall_runs(base: CoolingInputs) -> None:
 
 
 def test_taylor_entrance_term_bounded_below_its_x_over_d_range(base: CoolingInputs) -> None:
-    # first segment at x/D << 2: Taylor's (T_w/T_b)^(1.59/(x/D)) would make h_c explode there;
-    # the march holds x/D at 2 (range end), so the wall-to-bulk rise stays like Gnielinski's
     c = _hydrogen_steel(base, 0.1e-3)
     ty, gn = march(c), march(dataclasses.replace(c, coolant_correlation="gnielinski"))
     rise = (ty.coolant_wall_temperature - ty.coolant_temperature)[-1]
@@ -120,9 +115,8 @@ def test_taylor_entrance_term_bounded_below_its_x_over_d_range(base: CoolingInpu
 def test_momentum_term_constant_area_is_g2_times_specific_volume_change(
     base: CoolingInputs,
 ) -> None:
-    # quasi-1D momentum, dp = -G dv: with constant G it sums to G^2 (1/rho_out - 1/rho_in)
     h2 = _hydrogen_steel(base, 1.0e-3)
-    r_c = 2.0 * h2.throat_radius  # straight cylinder upstream of the throat: constant G
+    r_c = 2.0 * h2.throat_radius
     c = dataclasses.replace(
         h2, wall_x=(-0.3, -0.05), wall_r=(r_c, r_c), coolant_correlation="gnielinski"
     )
@@ -135,5 +129,5 @@ def test_momentum_term_constant_area_is_g2_times_specific_volume_change(
     ]  # fmt: skip
     g = c.mass_flow / (N * r.channel_width[0] * r.channel_height[0])
     expected = g * g * (1.0 / rho[1] - 1.0 / rho[0])
-    assert expected > 1.0e4  # hydrogen heats and expands: a real acceleration
+    assert expected > 1.0e4
     assert r.momentum_pressure_drop == pytest.approx(expected, rel=2e-2)

@@ -145,7 +145,7 @@ def main(argv: list[str] | None = None) -> int:
                 }
             )
         m["ok"] = True
-    except Exception as exc:  # recorded, never hidden
+    except Exception as exc:
         m["ok"] = False
         m["error"] = f"{type(exc).__name__}: {exc}"
         m["traceback"] = traceback.format_exc()

@@ -50,9 +50,6 @@ __all__ = [
     "rocket_checks",
 ]
 
-# Code-verification threshold, not physics: CEA's c* vs the ideal-gas c* from CEA's own chamber
-# gamma_s, M and T_c. They agree to 0.03 % for RP-1311 Example 8; 1 % leaves room for
-# equilibrium shifts between chamber and throat. A miss is a WARNING, never hidden.
 C_STAR_TOLERANCE = 0.01
 
 
@@ -77,15 +74,9 @@ def _c_star_consistency(design: Design) -> Outcome:
     )
 
 
-# Code-verification threshold: the MOC contour's exit area vs the sized exit area. The
-# convergence study (docs/theory/nozzle_moc.md) gives < 0.1 % at the default 80 characteristics;
-# 0.5 % leaves room across gamma and area ratio. A miss is an ERROR: the contour is wrong.
 CONTOUR_AREA_TOLERANCE = 0.005
 
 
-# Code-verification threshold: the plug wall is placed by mass conservation, so it must also be
-# a streamline. The study in docs/theory/nozzle_moc.md gives 0.08-0.18 deg (n = 80-20); 0.5 deg
-# leaves room across gamma and area ratio. A miss is an ERROR: the contour is inconsistent.
 PLUG_TANGENCY_TOLERANCE_DEG = 0.5
 
 
@@ -221,7 +212,6 @@ def _channels_fit(design: Design) -> Outcome:
     keys = ("channel_station_liner_thickness", "channel_station_height", "wall_thickness")
     tl, h, wt = (_value(design, k) for k in keys)
     assert tl is not None and h is not None and wt is not None
-    # liner + height is linear between stations, so its maximum is at a station
     need = float((tl.quantity.m_as("mm") + h.quantity.m_as("mm")).max())
     wall = float(wt.quantity.m_as("mm"))
     return Outcome(
@@ -239,8 +229,7 @@ def _assembly_fit(design: Design) -> Outcome:
         return Outcome(passed=None, message="no assembly section on this design")
     try:
         lay = layout(design)
-    except GeometryError as e:  # an upstream model failed; that failure is its own check
-        # ...except varying stations: then no AM check can run, so the assembly fails here
+    except GeometryError as e:
         return Outcome(passed=False if VARYING_STATIONS in str(e) else None, message=str(e))
     name, worst = min(lay.clearances.items(), key=lambda kv: kv[1])
     bad = [k for k, v in lay.clearances.items() if v < 0]
@@ -255,7 +244,6 @@ def _assembly_fit(design: Design) -> Outcome:
     )
 
 
-# The one rules file there is (user decision, Phase 6); the messages name its basis.
 def _am_features(rules: str) -> Callable[[Design], Features | None]:
     """The layout's features when the spec's assembly names ``rules``, else None (N/A)."""
 
@@ -265,7 +253,7 @@ def _am_features(rules: str) -> Callable[[Design], Features | None]:
             return None
         try:
             return layout(design).features if has_assembly(design) else None
-        except GeometryError:  # reported by assembly_features_fit
+        except GeometryError:
             return None
 
     return fn
@@ -291,7 +279,6 @@ def _correlation_validity(design: Design) -> Outcome:
     )
 
 
-# NASA SP-125 p. 128 ranges: rule-of-thumb injector pressure drop and discharge coefficient.
 INJECTOR_DP_FRACTION = (0.15, 0.20)
 DISCHARGE_COEFFICIENT_RANGE = (0.5, 0.92)
 _SIDES = ("fuel", "oxidizer")
@@ -444,7 +431,6 @@ def _stress_margin(
         worst = float(ratio[i])
         hint = ""
         if profile == "jacket_hoop_stress_profile" and worst > 1.0:
-            # sigma = force / t_o, T_wc independent of t_o: the passing closeout scales by it.
             t_l, h, w = (
                 _value(design, k)
                 for k in ("liner_thickness_profile", "channel_height_profile", "wall_thickness")
@@ -530,8 +516,6 @@ def _allowable_temperature(design: Design) -> Outcome:
     )
 
 
-# Screening threshold, not a cited limit: thin-shell pR/t formulas lose accuracy as t/R grows;
-# the common thin-wall rule of thumb (R/t >= 10) is used to flag it. A hit is a WARNING.
 THIN_WALL_RATIO = 0.1
 
 

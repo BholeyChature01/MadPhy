@@ -24,7 +24,6 @@ from madphy.core.spec import format_validation_error
 __all__ = ["STATIC", "start_server"]
 
 STATIC = Path(__file__).resolve().parent / "static"
-# Explicit types: Windows' registry can map .js to text/plain, which breaks module scripts.
 _TYPES = {
     ".html": "text/html; charset=utf-8",
     ".css": "text/css; charset=utf-8",
@@ -37,7 +36,7 @@ _TYPES = {
 
 def _handler(api: AppApi, token: str) -> type[BaseHTTPRequestHandler]:
     class Handler(BaseHTTPRequestHandler):
-        def log_message(self, format: str, *args: Any) -> None:  # quiet console
+        def log_message(self, format: str, *args: Any) -> None:
             pass
 
         def _send(self, code: int, body: bytes, ctype: str) -> None:
@@ -76,7 +75,7 @@ def _handler(api: AppApi, token: str) -> type[BaseHTTPRequestHandler]:
                 out = {"ok": False, "error": format_validation_error(exc)}
             except MadPhyError as exc:
                 out = {"ok": False, "error": str(exc)}
-            except Exception as exc:  # shown on the page, never swallowed
+            except Exception as exc:
                 out = {"ok": False, "error": f"{type(exc).__name__}: {exc}"}
             self._send(200, json.dumps(out).encode(), "application/json")
 

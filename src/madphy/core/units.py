@@ -136,7 +136,7 @@ def _parse_unit_string(raw: str) -> Quantity:
         q = Q_(raw)
     except (pint.errors.UndefinedUnitError, pint.errors.DefinitionSyntaxError) as exc:
         raise UnitError(f"cannot parse unit in {raw!r}: {exc}") from exc
-    except Exception as exc:  # tokenizer errors from malformed strings
+    except Exception as exc:
         raise UnitError(f"cannot parse quantity {raw!r} (expected e.g. '7 MPa'): {exc}") from exc
     if not is_quantity(q) or (q.unitless and "dimensionless" not in raw):
         raise UnitError(
@@ -176,7 +176,7 @@ class QuantityAnnotation:
     """
 
     dimensionality: str | None = None
-    allow_array: bool = False  # spec fields stay scalar; provenance Values may be lists
+    allow_array: bool = False
 
     def validate(self, raw: object) -> Quantity:
         if is_quantity(raw):

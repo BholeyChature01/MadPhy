@@ -67,7 +67,6 @@ def test_chamber_transport_properties_are_physical(fuel: str) -> None:
     mu = c.CHAMBER_VISCOSITY(**inp).m_as("Pa*s")
     cp = c.CHAMBER_CP_FROZEN(**inp).m_as("J/(kg*K)")
     pr = c.CHAMBER_PRANDTL_FROZEN(**inp).m
-    # Hot combustion gas: viscosity of order 1e-4 Pa s, gas-like Prandtl number below 1.
     assert 5e-5 < mu < 2e-4
     assert 1500 < cp < 3000
     assert 0.4 < pr < 1.0
@@ -83,8 +82,6 @@ def test_injector_end_pressure_exceeds_stagnation_and_tends_to_it() -> None:
     pc = CHAMBER["chamber_pressure"].m_as("bar")
     narrow = c.INJECTOR_END_PRESSURE(**CHAMBER, contraction_ratio=Q_(1.6, "")).m_as("bar")
     wide = c.INJECTOR_END_PRESSURE(**CHAMBER, contraction_ratio=Q_(20.0, "")).m_as("bar")
-    # Rayleigh loss in a finite-area combustor: injector pressure above nozzle stagnation,
-    # shrinking towards it as the chamber gets wider (RP-1311 FAC).
     assert narrow > wide > pc
     assert wide / pc - 1 < 0.01 < narrow / pc - 1 < 0.2
 

@@ -85,7 +85,7 @@ def test_equal_stations_give_same_card_as_constant(constant: Any) -> None:
     for key in ("liner_stress_profile", "jacket_hoop_stress_profile", "liner_thickness_profile"):
         np.testing.assert_allclose(_v(d, key).m, _v(constant, key).m, rtol=1e-12)
     assert not run_checks(d, PLUGIN.checks()).failures()
-    engine_parts(d)  # equal stations still build
+    engine_parts(d)
 
 
 def test_narrow_throat_station_changes_throat_scalar_and_profile() -> None:

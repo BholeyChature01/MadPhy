@@ -21,7 +21,6 @@ def test_tube_volume() -> None:
 
 
 def test_cone_volume_is_exact_for_a_linear_profile() -> None:
-    # solid cone, radius 3 -> 0 over height 6: pi r^2 h / 3, closing to a point at the tip
     p = RevolvedPart("cone", _a(0, 2, 6), _a(0, 0, 0), _a(3, 2, 0))
     assert p.volume() == pytest.approx(math.pi * 9 * 6 / 3)
 
@@ -29,10 +28,10 @@ def test_cone_volume_is_exact_for_a_linear_profile() -> None:
 @pytest.mark.parametrize(
     ("x", "ri", "ro"),
     [
-        (_a(0, 0), _a(0, 0), _a(1, 1)),  # x not increasing
-        (_a(0, 1), _a(-1, 0), _a(1, 1)),  # negative radius
-        (_a(0, 1, 2), _a(0, 1, 0), _a(1, 1, 1)),  # closed in the middle
-        (_a(0, 1), _a(2, 2), _a(1, 1)),  # inside out
+        (_a(0, 0), _a(0, 0), _a(1, 1)),
+        (_a(0, 1), _a(-1, 0), _a(1, 1)),
+        (_a(0, 1, 2), _a(0, 1, 0), _a(1, 1, 1)),
+        (_a(0, 1), _a(2, 2), _a(1, 1)),
         (_a(0, 1), _a(0, np.nan), _a(1, 1)),
         (_a(0), _a(0), _a(1)),
     ],
@@ -54,8 +53,6 @@ def test_job_round_trip() -> None:
 def test_channel_array_volume_by_hand() -> None:
     from madphy.geometry.parts import ChannelArray
 
-    # 4 channels, r 10..12 over 5 mm, rib 1 mm at r_in: phi = pi/2 - 0.1 rad per channel,
-    # volume = N phi/2 (12^2 - 10^2) L = 4 (pi/2 - 0.1)/2 * 44 * 5.
     c = ChannelArray("ch", _a(0, 5), _a(10, 10), _a(12, 12), count=4, rib_width=1.0)
     assert c.volume() == pytest.approx(4 * (math.pi / 2 - 0.1) / 2 * 44 * 5)
     assert c.phi() == pytest.approx([math.pi / 2 - 0.1] * 2)
@@ -76,7 +73,7 @@ def test_channel_array_volume_on_a_cone_matches_fine_quadrature() -> None:
     [
         {"count": 0, "rib_width": 1.0},
         {"count": 4, "rib_width": -1.0},
-        {"count": 4, "rib_width": 20.0},  # rib wider than the pitch: no channel left
+        {"count": 4, "rib_width": 20.0},
     ],
 )
 def test_invalid_channel_arrays_rejected(kw: dict[str, float]) -> None:
@@ -118,7 +115,6 @@ def test_solids_job_round_trip_with_cuts() -> None:
     back = [cut_from_json(c) for c in job["cuts"]]
     assert [type(c) for c in back] == [RevolvedPart, ChannelArray, Hole]
     assert [c.volume() for c in back] == pytest.approx([c.volume() for c in s.cuts])
-    # a plain list still works and expects one component per part
     assert parts_job([body], stl_tolerance_mm=0.01)["expected_components"] == 1
 
 
@@ -126,10 +122,10 @@ def test_reference_volume_does_not_subtract_channel_and_ring_overlap_twice() -> 
     from madphy.geometry.parts import ChannelArray, Solids
 
     body = RevolvedPart("tube", _a(0, 20), _a(5, 5), _a(10, 10))
-    ring = RevolvedPart("ring", _a(2, 4), _a(6, 6), _a(8, 8))  # covers the channel band
+    ring = RevolvedPart("ring", _a(2, 4), _a(6, 6), _a(8, 8))
     ch = ChannelArray("ch", _a(3, 17), _a(6, 6), _a(7, 7), count=6, rib_width=1.0)
     s = Solids([body], [ring, ch])
-    overlap = ch.volume() / 14.0  # channels inside the ring for 1 of their 14 mm
+    overlap = ch.volume() / 14.0
     assert s.reference_volume() == pytest.approx(
         body.volume() - ring.volume() - ch.volume() + overlap, rel=1e-6
     )

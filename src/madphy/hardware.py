@@ -46,7 +46,7 @@ class Measurement(BaseModel):
 class TestRecord(BaseModel):
     """A cold-flow or hot-fire test of hardware built from one design run (schema version 1)."""
 
-    __test__ = False  # not a pytest test class
+    __test__ = False
     model_config = ConfigDict(frozen=True, extra="forbid")
 
     schema_version: Literal["1"]

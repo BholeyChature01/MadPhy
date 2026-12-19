@@ -33,8 +33,8 @@ def _m(x: float) -> object:
 @pytest.mark.parametrize(
     ("mach", "p", "rho", "t", "a", "nu_deg"),
     [
-        (2.0, 0.1278, 0.2300, 0.5556, 1.688, 26.380),  # NACA 1135 Table II
-        (3.0, None, None, None, 4.235, 49.757),  # NACA 1135 Table II
+        (2.0, 0.1278, 0.2300, 0.5556, 1.688, 26.380),
+        (3.0, None, None, None, 4.235, 49.757),
     ],
 )
 def test_naca_1135_table_ii(

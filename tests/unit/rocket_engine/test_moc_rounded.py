@@ -23,7 +23,6 @@ def _exit_area(n: object, axisymmetric: bool) -> float:
 )
 def test_exit_area_matches_isentropic_area_ratio(axisymmetric: bool, mach: float, r: float) -> None:
     n = minimum_length_nozzle(mach, G, axisymmetric=axisymmetric, throat_curvature=r)
-    # the streamline carries the start line's mass flux, so compare with that share of A/A*
     expected = _area_ratio(mach, G) * n.start_line_mass_ratio
     assert _exit_area(n, axisymmetric) == pytest.approx(expected, rel=5e-3)
     assert n.mach_exit == pytest.approx(mach, rel=1e-9)
@@ -44,7 +43,6 @@ def test_wall_starts_level_at_the_throat_and_turns_on_the_arc() -> None:
     xa, ya = n.x[on_arc], n.y[on_arc]
     assert np.hypot(xa, ya - 1.0 - r) == pytest.approx(r, rel=1e-12)
     assert float(n.theta_wall[on_arc].max()) == pytest.approx(n.theta_star, abs=1e-12)
-    # past the arc the wall is the streamline: its slope follows the flow angle
     slope = np.arctan2(np.diff(n.y), np.diff(n.x))[~on_arc[1:]]
     flow = (0.5 * (n.theta_wall[1:] + n.theta_wall[:-1]))[~on_arc[1:]]
     assert np.max(np.abs(slope - flow)) < math.radians(0.5)
@@ -62,9 +60,9 @@ def test_length_grows_with_curvature() -> None:
 @pytest.mark.parametrize(
     ("r", "mach", "match"),
     [
-        (0.2, 3.0, "too small for Sauer"),  # the start line lies past the arc
-        (0.5, 3.0, "not usable"),  # Sauer's line is so far off the net fails
-        (1.5, 1.8, "larger curvature ratio"),  # the arc alone over-expands the axis
+        (0.2, 3.0, "too small for Sauer"),
+        (0.5, 3.0, "not usable"),
+        (1.5, 1.8, "larger curvature ratio"),
     ],
 )
 def test_out_of_reach_fails_loudly(r: float, mach: float, match: str) -> None:

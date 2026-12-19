@@ -73,7 +73,6 @@ class RevolvedPart:
                 problems.append("x must be strictly increasing")
             if np.any(ri < 0):
                 problems.append("r_in must be >= 0")
-            # A profile may close to a point at either end (a plug tip); inside it must be open.
             if np.any(ri > ro) or np.any(ri[1:-1] >= ro[1:-1]):
                 problems.append("r_in must be < r_out (equal allowed only at the ends)")
         if problems:
@@ -274,7 +273,7 @@ class Solids:
         """Thinnest part wall, channel width or height, ring thickness or hole diameter [mm]."""
         sizes: list[tuple[str, float]] = []
         for p in [*self.parts, *(c for c in self.cuts if isinstance(c, RevolvedPart))]:
-            inner = p.r_in[1:-1] if p.r_in[0] == 0 else p.r_in  # skip closed ends of a plug
+            inner = p.r_in[1:-1] if p.r_in[0] == 0 else p.r_in
             wall = (p.r_out[1:-1] if p.r_in[0] == 0 else p.r_out) - inner
             if wall.size:
                 sizes.append((f"{p.name} thickness", float(wall.min())))

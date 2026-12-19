@@ -20,8 +20,6 @@ ONE = Q_(1.0, "")
 
 
 def test_c_star_matches_rp1311_example_8() -> None:
-    # Chamber gamma_s, M and T from RP-1311 Part II p. 145; published c* 2333.4 m/s. The ideal
-    # (frozen-gamma) formula is within 0.1 % here because gamma barely changes to the throat.
     c = characteristic_velocity_ideal(Q_(1.1449, ""), Q_(12.723, "g/mol"), Q_(3389.27, "K"))
     assert c.m_as("m/s") == pytest.approx(2333.4, rel=1e-3)
 
@@ -35,20 +33,18 @@ def test_c_f_tends_to_vacuum_limit() -> None:
     cf_max = thrust_coefficient_max(G).m
     assert values == sorted(values)
     assert all(v < cf_max for v in values)
-    assert values[-1] == pytest.approx(cf_max, rel=1e-3)  # T/Tt = 1/820 at M = 64
+    assert values[-1] == pytest.approx(cf_max, rel=1e-3)
 
 
 def test_c_f_pressure_term() -> None:
     m = Q_(3.0, "")
     eps, pe = area_ratio(m, G), pressure_ratio(m, G)
-    matched = thrust_coefficient_ideal(G, pe, pe, eps)  # pe = pa: momentum thrust only
+    matched = thrust_coefficient_ideal(G, pe, pe, eps)
     vac = thrust_coefficient_ideal(G, pe, Q_(0.0, ""), eps)
     assert vac.m - matched.m == pytest.approx(pe.m * eps.m)
 
 
 def test_ambient_c_f_from_vacuum_impulse() -> None:
-    # RP-1311 Part II p. 145, Example 8, eps = 50: Ivac 4487.8 m/s, Isp(pe = pa) 4309.8 m/s,
-    # c* 2333.4 m/s, pe = 0.08135 bar, pc = 53.317 bar. At pa = pe this must give CF = 1.8470.
     cf = thrust_coefficient_at_ambient(
         Q_(4487.8, "m/s"), Q_(2333.4, "m/s"), Q_(50.0, ""), Q_(0.08135, "bar"), Q_(53.317, "bar")
     )

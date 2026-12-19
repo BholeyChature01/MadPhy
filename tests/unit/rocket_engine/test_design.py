@@ -51,12 +51,12 @@ def _write(tmp_path: Path, data: dict[str, Any]) -> Path:
         {"nozzle": {"type": "aerospike"}},
         {"nozzle": {**_data()["nozzle"], "contour": "rao"}},
         {"nozzle": {"type": "annular_aerospike", "contour": "angelino"}},
-        {"nozzle": {"type": "bell", "contour": "ideal_minimum_length"}},  # no chamber, wall
+        {"nozzle": {"type": "bell", "contour": "ideal_minimum_length"}},
         {"nozzle": {**_data()["nozzle"], "wall_thickness": "0 mm"}},
         {"nozzle": {**_data()["nozzle"], "chamber": {**_CH, "contraction_ratio": 1.0}}},
         {"nozzle": {**_data()["nozzle"], "chamber": {**_CH, "convergent_half_angle": "90 deg"}}},
         {"nozzle": {**_data()["nozzle"], "chamber": {**_CH, "characteristic_length": "1"}}},
-        {"nozzle": {"type": "annular_aerospike", "wall_thickness": "2 mm"}},  # no cowl_length
+        {"nozzle": {"type": "annular_aerospike", "wall_thickness": "2 mm"}},
         {"nozzle_type": "bell"},
         {"chemistry": "magic"},
         {"burn_time": "10 s"},
@@ -96,9 +96,7 @@ def test_example_design_card_is_consistent() -> None:
     )
     assert c["specific_impulse"].m_as("m/s") == pytest.approx((thrust / c["mass_flow"]).m_as("m/s"))
     assert c["exit_mach"].m > 1
-    # pe = pa (1 atm): CF at ambient equals CEA's optimum-expansion value u_e/c*
     assert c["thrust_coefficient"].m < c["thrust_coefficient_max"].m
-    # bell contour: starts at the throat radius, ends at the sized exit area
     x, r = c["nozzle_contour_x"].m_as("m"), c["nozzle_contour_r"].m_as("m")
     assert x[0] == 0.0 and r[0] == pytest.approx(c["throat_radius"].m_as("m"))
     assert x[-1] == pytest.approx(c["nozzle_length"].m_as("m"))
@@ -106,7 +104,6 @@ def test_example_design_card_is_consistent() -> None:
         c["exit_area"].m_as("m^2"), rel=5e-3
     )
     assert 0 < c["throat_wall_angle"].m_as("degree") < 90
-    # chamber: V_c = L* A_t, and cylinder + frustum volumes add back to V_c
     rc, rt, lconv = c["chamber_radius"], c["throat_radius"], c["convergent_length"]
     assert (rc**2 / rt**2).m_as("") == pytest.approx(c["contraction_ratio"].m)
     v = math.pi * (rc**2 * c["cylinder_length"] + lconv * (rc**2 + rc * rt + rt**2) / 3)
@@ -115,19 +112,13 @@ def test_example_design_card_is_consistent() -> None:
         (c["characteristic_length"] * c["throat_area"]).m_as("m^3")
     )
     assert c["cylinder_length"].m > 0
-    # C_F curve: vacuum end = Ivac/c*, and it passes through the design point (pa = 1 atm)
     pa, cf = c["ambient_pressure_grid"].m_as("atm"), c["thrust_coefficient_curve"].m
     assert pa[0] == 0.0 and cf[0] == pytest.approx(
         (c["vacuum_specific_impulse"] / c["characteristic_velocity"]).m_as("")
     )
     assert np.interp(1.0, pa, cf) == pytest.approx(c["thrust_coefficient"].m, rel=1e-9)
     report = run_checks(d, PLUGIN.checks())
-    # Every ERROR check passes (yield and expansion from the GRCop-42 table at temperature).
     assert report.failures() == []
-    # The viscous RP-1 stand-in near the channel inlet is inside Gnielinski's range (min ~3.4e3).
-    # Warnings: the rounded throat's ratio 1.5 is below Sauer's compared range; the hottest
-    # segments sit up to ~17 K past the GRCop-42 conductivity table (704.7 C, end value used);
-    # the AM rules the rules file does not specify.
     assert [r.check_id.split(".")[-1] for r in report.warnings()] == [
         "sauer_start_line_range",
         "am_overhang_angle",
@@ -161,7 +152,7 @@ def test_area_ratio_mode_matches_exit_pressure_mode() -> None:
 
 def test_cli_design_and_verify(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.delenv(plugin_mod.EXTRA_PLUGINS_ENV, raising=False)
-    plugin_mod.clear_plugins()  # discover through the installed entry point
+    plugin_mod.clear_plugins()
     runner = CliRunner()
     res = runner.invoke(app, ["design", str(EXAMPLE), "--runs-dir", str(tmp_path)])
     assert res.exit_code == 0, res.output
@@ -182,20 +173,16 @@ def test_aerospike_example_same_engine_other_nozzle() -> None:
     assert isinstance(bell, RocketEngineSpec) and isinstance(spike, RocketEngineSpec)
     d, c = _design(spike)
     _, b = _design(bell)
-    # same engine sizing: the nozzle type only changes the contour
     assert c["throat_area"].m_as("m^2") == pytest.approx(b["throat_area"].m_as("m^2"))
-    # plug: starts below the lip, ends on the axis; lip circle is the exit area
     r = c["nozzle_contour_r"].m_as("m")
     assert 0 < r[0] < c["exit_radius"].m_as("m") and r[-1] == 0.0
     assert (math.pi * c["exit_radius"] ** 2).m_as("m^2") == pytest.approx(
         c["exit_area"].m_as("m^2")
     )
-    # SP-8120 p. 21: throat flow inclined at nu(Me) toward the axis
     assert c["throat_wall_angle"].m_as("degree") == pytest.approx(
         math.degrees(_nu(c["contour_exit_mach"].m, c["throat_gamma"].m))
     )
     assert isinstance(d.card["thrust_coefficient_curve"], NotComputed)
-    # lip downstream of the throat point B by L sin(nu_e) (straight sonic line)
     assert c["cowl_lip_x"].m > 0
     report = run_checks(d, PLUGIN.checks())
     assert report.passed, [r.message for r in report.failures()]

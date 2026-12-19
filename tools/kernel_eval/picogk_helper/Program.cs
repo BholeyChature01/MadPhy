@@ -1,7 +1,3 @@
-// Build the ADR-0003 benchmark nozzle section with PicoGK (voxel / implicit) and export STL.
-// Usage: KernelEval <job.json> <out_dir> <voxel_size_mm> [smoke|nostl]
-// The job JSON comes from geometry_case.job(); geometry definitions are in geometry_case.py.
-
 using System.Diagnostics;
 using System.Numerics;
 using System.Text.Json;
@@ -38,7 +34,6 @@ static class Prog
             float pad = 2f * voxel + 1f;
             var bodyBox = new BBox3(new Vector3(g.XMin - pad, -g.RMax - pad, -g.RMax - pad),
                                     new Vector3(g.XMax + pad, g.RMax + pad, g.RMax + pad));
-            // Explicit Dispose (not `using`) frees each voxel field as soon as it is no longer needed.
             Stage("body");
             Voxels body = new(lib, new BandImplicit(g), bodyBox);
             metrics["body_s"] = sw.Elapsed.TotalSeconds;
@@ -65,7 +60,6 @@ static class Prog
             metrics["mesh_s"] = sw.Elapsed.TotalSeconds;
             metrics["n_triangles"] = msh.nTriangleCount();
 
-            // Binary STL size is exact: 80-byte header + 4-byte count + 50 bytes per triangle.
             metrics["stl_bytes_predicted"] = 84L + 50L * msh.nTriangleCount();
             if (!(args.Length > 3 && args[3] == "nostl"))
             {
@@ -77,9 +71,6 @@ static class Prog
                 metrics["stl_path"] = stl;
                 metrics["stl_bytes"] = new FileInfo(stl).Length;
             }
-            // CalculateProperties is not used: it re-meshes and re-voxelizes the whole part
-            // (doubling peak memory) and fills enclosed voids, so its volume omits the cavity.
-            // Volumes come from meshcheck.py instead.
             metrics["build_s"] = (double)metrics["body_s"]! + (double)metrics["cavity_s"]! + (double)metrics["boolean_s"]!;
             metrics["ok"] = true;
         }
@@ -92,7 +83,6 @@ static class Prog
         return Finish(metrics, outDir);
     }
 
-    // Progress marker on stderr, so a native out-of-memory crash still shows the last stage.
     static void Stage(string name) => Console.Error.WriteLine($"stage: {name} (working set {Environment.WorkingSet / 1048576} MB)");
 
     static int Finish(Dictionary<string, object?> m, string outDir)
@@ -146,7 +136,7 @@ sealed class Section
         {
             int a = Math.Max(i - 1, 0), b = Math.Min(i + 1, N - 1);
             float slope = (rw[b] - rw[a]) / ((b - a) * dx);
-            cosA[i] = 1f / MathF.Sqrt(1f + slope * slope);  // radial -> normal distance
+            cosA[i] = 1f / MathF.Sqrt(1f + slope * slope);
         }
         RMax = rout.Max();
         RCavityMax = r2.Max();
@@ -154,7 +144,6 @@ sealed class Section
 
     (int, float) Idx(float x)
     {
-        // float32 cannot represent N - 1.0001 near N = 20001, so clamp the integer index.
         float u = Math.Clamp((x - x0) / dx, 0f, rw.Length - 1f);
         int i = Math.Min((int)u, rw.Length - 2);
         return (i, Math.Clamp(u - i, 0f, 1f));

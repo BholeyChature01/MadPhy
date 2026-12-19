@@ -9,7 +9,6 @@ import pytest
 
 from rocket_engine.nozzle.transonic import sauer_constants, sauer_start_line, sauer_velocity
 
-# TM 1147 p. 18 table, k = 1.4: (rho_S / y_S, alpha, epsilon) for flat and round nozzles.
 FLAT = [(10.0, 0.20, 0.08), (5.0, 0.29, 0.12), (10.0 / 3.0, 0.35, 0.14)]
 ROUND = [(10.0, 0.29, 0.09), (5.0, 0.41, 0.12)]
 
@@ -29,7 +28,6 @@ def test_round_constants_match_tm1147_table(ratio: float, alpha: float, eps: flo
 
 
 def test_round_ten_thirds_follows_eq_20b() -> None:
-    # the table prints epsilon 0.14 here; eq. (20b) gives (1/8) sqrt(2 * 2.4 * 0.3) = 0.150
     a, e = sauer_constants(1.4, 10.0 / 3.0, axisymmetric=True)
     assert a == pytest.approx(0.50, abs=0.005)
     assert e == pytest.approx(0.150, abs=0.0005)
@@ -60,11 +58,10 @@ def test_start_line(axisymmetric: bool, ratio: float) -> None:
     assert len(line) == 11
     axis, wall = line[0], line[-1]
     assert axis.y == 0.0 and axis.vy == 0.0
-    assert all(p.x == pytest.approx(axis.x) for p in line)  # a straight line x = const
-    assert axis.x > 0.0  # downstream of the geometric throat (x = 0)
-    for p in line:  # supersonic everywhere: V^2 > a^2 = 1 - (g-1)/2 V^2 (velocities by a0)
+    assert all(p.x == pytest.approx(axis.x) for p in line)
+    assert axis.x > 0.0
+    for p in line:
         v2 = p.vx**2 + p.vy**2
         assert v2 > 1.0 - 0.5 * (g - 1.0) * v2
-    # wall end on the arc centred at (0, 1 + R), flowing along the arc's tangent
     assert math.hypot(wall.x, wall.y - 1.0 - ratio) == pytest.approx(ratio, rel=1e-12)
     assert math.atan2(wall.vy, wall.vx) == pytest.approx(math.asin(wall.x / ratio), abs=1e-12)

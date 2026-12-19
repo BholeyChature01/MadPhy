@@ -40,7 +40,7 @@ def test_planar_known_answers(mach: float) -> None:
 def test_axisymmetric_mass_conservation(mach: float) -> None:
     n = minimum_length_nozzle(mach, GAMMA, axisymmetric=True, n_char=40)
     assert n.y[-1] ** 2 == pytest.approx(_area_ratio(mach, GAMMA), rel=3e-3)
-    assert n.theta_star < _nu(mach, GAMMA) / 2  # axisymmetric turns less than planar
+    assert n.theta_star < _nu(mach, GAMMA) / 2
 
 
 def test_axisymmetric_converges_with_refinement() -> None:
@@ -58,15 +58,12 @@ def test_contour_is_a_valid_wall() -> None:
     assert n.x[0] == 0.0 and n.y[0] == 1.0
     assert np.all(np.diff(n.x) > 0)
     assert np.all(np.diff(n.y) >= 0)
-    assert abs(n.theta_wall[-1]) < 0.02  # the wall streamline arrives parallel to the axis
+    assert abs(n.theta_wall[-1]) < 0.02
 
 
 def test_rejects_subsonic_exit() -> None:
     with pytest.raises(ValueError):
         minimum_length_nozzle(0.9, GAMMA, axisymmetric=True)
-
-
-# --- ideal plug (annular aerospike) -------------------------------------------------------------
 
 
 def test_planar_plug_matches_simple_wave_closed_form() -> None:
@@ -76,7 +73,7 @@ def test_planar_plug_matches_simple_wave_closed_form() -> None:
     p = ideal_plug(me, GAMMA, axisymmetric=False, n_char=n)
     assert len(p.x) == n + 1
     eps, nu_e = _area_ratio(me, GAMMA), _nu(me, GAMMA)
-    for j, i in enumerate(range(n, 0, -1)):  # B (sonic, i = n) ... line 1
+    for j, i in enumerate(range(n, 0, -1)):
         nu = nu_e * (n - i) / n
         m = brentq(lambda mm, nu=nu: _nu(mm, GAMMA) - nu, 1.0, 50.0) if nu > 0 else 1.0
         phi = (nu - nu_e) - math.asin(1.0 / m)
@@ -103,13 +100,9 @@ def test_annular_plug_is_a_streamline_and_converges() -> None:
 
 
 def test_low_exit_mach_plug_fails_loudly() -> None:
-    # Near M = 1 the C+ and C- are almost antiparallel: at M_e 1.5 the net goes subsonic. The
-    # designer must say so, not raise a bare math domain error.
     with pytest.raises(ValueError, match="ill-conditioned"):
         ideal_plug(1.5, 1.402, axisymmetric=True)
 
 
 def test_m2_plug_wall_is_caught_by_the_tangency_check() -> None:
-    # At M_e 2 the near-sonic wall points are wrong; the streamline check (ERROR at 0.5 deg in
-    # verify/checks.py) is what flags it.
     assert math.degrees(ideal_plug(2.0, 1.402, axisymmetric=True).tangency_error) > 0.5

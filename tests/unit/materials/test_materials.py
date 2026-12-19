@@ -10,7 +10,6 @@ from madphy.materials import MaterialError, load_material
 
 def test_cucrzr_table_interpolates_between_points() -> None:
     m = load_material("cucrzr_lpbf_aged")
-    # Table points at 200 and 300 degC; the midpoint is their mean.
     k200 = m.conductivity(Q_(200.0, "degC")).m_as("W/(m*K)")
     k300 = m.conductivity(Q_(300.0, "degC")).m_as("W/(m*K)")
     k250 = m.conductivity(Q_(250.0, "degC")).m_as("W/(m*K)")
@@ -45,7 +44,6 @@ def test_cucrzr_has_no_yield_data() -> None:
         load_material("cucrzr_lpbf_aged").value("yield_strength", Q_(300.0, "K"))
 
 
-# GRCop-42 values below are the digitized curve values at grid temperatures (see the JSON notes).
 @pytest.mark.parametrize(
     ("prop", "t_c", "expected", "unit", "locator"),
     [
@@ -70,9 +68,9 @@ def test_grcop42_values_and_sources(
 def test_grcop42_ranges_follow_each_curve() -> None:
     m = load_material("grcop42_lpbf")
     with pytest.raises(MaterialError, match="outside"):
-        m.value("conductivity", Q_(750.0, "degC"))  # Fig. 12 ends at 704.7 degC
+        m.value("conductivity", Q_(750.0, "degC"))
     with pytest.raises(MaterialError, match="outside"):
-        m.value("yield_strength", Q_(850.0, "degC"))  # Fig. 9 ends at 799.5 degC
+        m.value("yield_strength", Q_(850.0, "degC"))
     assert m.value("thermal_strain", Q_(950.0, "degC")).m_as("percent") > 1.8
 
 

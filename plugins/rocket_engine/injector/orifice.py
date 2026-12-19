@@ -24,8 +24,8 @@ __all__ = ["OrificeFlow", "orifice_mass_flux"]
 
 
 class OrificeFlow(NamedTuple):
-    mass_flux: float  # kg/(m^2 s) over the geometric hole area
-    velocity: float  # m/s, mean over the hole area, Cd * v_e
+    mass_flux: float
+    velocity: float
     choked: bool
 
 

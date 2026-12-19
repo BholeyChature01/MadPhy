@@ -313,7 +313,7 @@ def design_injector(d: Design, spec: RocketEngineSpec, cea_args: dict[str, Any])
             "discharge_coefficient": cdv,
             "propellant": names[s],
         }
-    try:  # size both sides once (cached); a flashing or unsupported propellant is a failure
+    try:
         for a in side.values():
             _flow(a["propellant"], *(a[k].quantity for k in _ORIFICE_INPUTS if k != "mass_flow"))
     except (CoolantError, ValueError) as exc:

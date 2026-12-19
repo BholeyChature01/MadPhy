@@ -1,9 +1,3 @@
-// PicoGK build helper for madphy.geometry.picogk_backend (ADR-0003). Builds a job headless and exports STL.
-// Usage: KernelEval <job.json> <out_dir> <voxel_size_mm> [smoke|nostl]
-// Jobs: {"mode": "parts"} from madphy.geometry.parts.parts_job() (union of revolved profiles,
-// minus its "cuts": revolved rings, channel arrays and holes),
-// otherwise the benchmark section from madphy.geometry.benchmark.job().
-
 using System.Diagnostics;
 using System.Numerics;
 using System.Text.Json;
@@ -78,7 +72,6 @@ static class Prog
             float pad = 2f * voxel + 1f;
             var bodyBox = new BBox3(new Vector3(g.XMin - pad, -g.RMax - pad, -g.RMax - pad),
                                     new Vector3(g.XMax + pad, g.RMax + pad, g.RMax + pad));
-            // Explicit Dispose (not `using`) frees each voxel field as soon as it is no longer needed.
             Stage("body");
             Voxels body = new(lib, new BandImplicit(g), bodyBox);
             metrics["body_s"] = sw.Elapsed.TotalSeconds;
@@ -99,9 +92,6 @@ static class Prog
             metrics["voxels_mem_mb"] = lib.nVoxelsMemUsage() / 1048576.0;
 
             Export(body, metrics, outDir, noStl);
-            // CalculateProperties is not used: it re-meshes and re-voxelizes the whole part
-            // (doubling peak memory) and fills enclosed voids, so its volume omits the cavity.
-            // Volumes come from meshcheck.py instead.
             metrics["build_s"] = (double)metrics["body_s"]! + (double)metrics["cavity_s"]! + (double)metrics["boolean_s"]!;
             metrics["ok"] = true;
         }
@@ -114,7 +104,6 @@ static class Prog
         return Finish(metrics, outDir);
     }
 
-    // Signed-distance function and padded bounding box of one cut from parts_job().
     static (IImplicit, BBox3) CutImplicit(JsonElement cj, float pad)
     {
         switch (cj.GetProperty("kind").GetString())
@@ -146,7 +135,6 @@ static class Prog
         }
     }
 
-    // Mesh ``body`` (disposed here) and write part.stl unless noStl.
     static void Export(Voxels body, Dictionary<string, object?> metrics, string outDir, bool noStl)
     {
         var sw = Stopwatch.StartNew();
@@ -155,7 +143,6 @@ static class Prog
         body.Dispose();
         metrics["mesh_s"] = sw.Elapsed.TotalSeconds;
         metrics["n_triangles"] = msh.nTriangleCount();
-        // Binary STL size is exact: 80-byte header + 4-byte count + 50 bytes per triangle.
         metrics["stl_bytes_predicted"] = 84L + 50L * msh.nTriangleCount();
         if (noStl) return;
         sw.Restart();
@@ -167,7 +154,6 @@ static class Prog
         metrics["stl_bytes"] = new FileInfo(stl).Length;
     }
 
-    // Progress marker on stderr, so a native out-of-memory crash still shows the last stage.
     static void Stage(string name) => Console.Error.WriteLine($"stage: {name} (working set {Environment.WorkingSet / 1048576} MB)");
 
     static int Finish(Dictionary<string, object?> m, string outDir)
@@ -221,7 +207,7 @@ sealed class Section
         {
             int a = Math.Max(i - 1, 0), b = Math.Min(i + 1, N - 1);
             float slope = (rw[b] - rw[a]) / ((b - a) * dx);
-            cosA[i] = 1f / MathF.Sqrt(1f + slope * slope);  // radial -> normal distance
+            cosA[i] = 1f / MathF.Sqrt(1f + slope * slope);
         }
         RMax = rout.Max();
         RCavityMax = r2.Max();
@@ -229,7 +215,6 @@ sealed class Section
 
     (int, float) Idx(float x)
     {
-        // float32 cannot represent N - 1.0001 near N = 20001, so clamp the integer index.
         float u = Math.Clamp((x - x0) / dx, 0f, rw.Length - 1f);
         int i = Math.Min((int)u, rw.Length - 2);
         return (i, Math.Clamp(u - i, 0f, 1f));
@@ -313,7 +298,7 @@ sealed class Profile
             {
                 int a = Math.Max(i - 1, 0), b = Math.Min(i + 1, N - 1);
                 float slope = (r[b] - r[a]) / ((b - a) * dx);
-                c[i] = 1f / MathF.Sqrt(1f + slope * slope);  // radial -> normal distance
+                c[i] = 1f / MathF.Sqrt(1f + slope * slope);
             }
             return c;
         }

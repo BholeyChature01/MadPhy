@@ -49,7 +49,6 @@ def test_orifice_area_vs_sp125_sample_calc_4_8(c: dict[str, Any]) -> None:
 
 @pytest.mark.parametrize("c", INJ["cases"][:2], ids=lambda c: c["name"])
 def test_hole_diameter_and_velocity_known_answers(c: dict[str, Any]) -> None:
-    # SP-125's own arithmetic through MadPhy's models: d = sqrt(4 A / (pi n)), V = m / (rho A).
     d = inj.hole_diameter(
         injection_area=Q_(c["book_area_in2"], "inch**2"), hole_count=Q_(c["holes"], "")
     )
@@ -73,7 +72,7 @@ def test_momentum_ratio_known_answer() -> None:
 
 @pytest.mark.parametrize("c", STR["cases"], ids=lambda c: c["name"])
 def test_liner_stress_vs_sp125_sample_calc_4_4(c: dict[str, Any]) -> None:
-    dt_f = c["q_btu_in2_s"] * c["thickness_in"] / c["k_btu_in_s_F"]  # SP-125 eq. (4-19)
+    dt_f = c["q_btu_in2_s"] * c["thickness_in"] / c["k_btu_in_s_F"]
     s = liner_stress(
         coolant_pressure_profile=Q_(np.array([c["coolant_psia"]]), "psi"),
         gas_static_pressure_profile=Q_(np.array([c["gas_psia"]]), "psi"),

@@ -1,6 +1,3 @@
-// MadPhy desktop app page. Every number shown comes from the Python solver via /api;
-// nothing is computed here except layout. AI text is shown only in the labelled AI box.
-
 const TOKEN = new URLSearchParams(location.search).get("t") || "";
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
@@ -17,8 +14,6 @@ async function api(method, ...args) {
   if (!body.ok) throw new Error(body.error);
   return body.result;
 }
-
-// ---- log & errors --------------------------------------------------------------------------
 
 const errors = [];
 function log(line, cls = "") {
@@ -40,8 +35,6 @@ async function guard(fn) {
   try { return await fn(); } catch (e) { fail(e); }
 }
 
-// ---- tabs ----------------------------------------------------------------------------------
-
 let activeTab = "overview";
 const onTab = {};
 document.querySelectorAll(".tabs button").forEach((b) =>
@@ -53,12 +46,10 @@ function showTab(name) {
   onTab[name]?.();
 }
 
-// ---- state ---------------------------------------------------------------------------------
-
-let S = {};          // AppApi.state()
-let summary = null;  // AppApi.summary()
-let calc = null;     // AppApi.calculations()
-let opened = null;   // AppApi.open_spec()
+let S = {};
+let summary = null;
+let calc = null;
+let opened = null;
 let failedChecks = 0;
 
 async function refresh() {
@@ -79,8 +70,6 @@ async function refresh() {
   ck.textContent = S.passed === true ? "✓ checks passed" : S.passed === false ? "✕ checks failed" : "checks: —";
   $("chip-tier").textContent = `tier: ${S.tier ?? "—"}`;
 }
-
-// ---- jobs ----------------------------------------------------------------------------------
 
 async function runJob(start, label, onDone) {
   let job;
@@ -105,8 +94,6 @@ async function runJob(start, label, onDone) {
   chip.className = "chip"; chip.textContent = "idle";
   await refresh();
 }
-
-// ---- open / spec ---------------------------------------------------------------------------
 
 async function openSpec(o) {
   if (!o) return;
@@ -142,8 +129,6 @@ function renderSpec() {
       `<tr><td class="mono">${esc(k)}</td><td class="mono">${esc(JSON.stringify(v))}</td><td class="muted">${defaults.has(k) ? "default" : ""}</td></tr>`).join("");
 }
 
-// ---- overview ------------------------------------------------------------------------------
-
 function renderOverview() {
   const s = summary;
   $("ov-empty").hidden = !!s; $("ov-body").hidden = !s;
@@ -165,8 +150,6 @@ function renderCard() {
   $("ov-card").querySelectorAll("tr.click").forEach((r) => r.addEventListener("click", () => jumpTo(r.dataset.key)));
 }
 $("ov-filter").addEventListener("input", renderCard);
-
-// ---- checks --------------------------------------------------------------------------------
 
 const STATUS = { pass: "✓ pass", fail: "✕ FAIL", error: "✕ ERROR", warn: "! warn", not_applicable: "– n/a" };
 function renderChecks() {
@@ -191,8 +174,6 @@ function renderChecks() {
     : `<li class="muted">none</li>`;
   $("ck-assumptions").innerHTML = s.assumptions.map((a) => `<li>${esc(a)}</li>`).join("");
 }
-
-// ---- calculations --------------------------------------------------------------------------
 
 let calcSel = null;
 const byId = () => Object.fromEntries((calc?.nodes ?? []).map((n, i) => [n.id, { ...n, step: i + 1 }]));
@@ -292,7 +273,6 @@ $("btn-replay").addEventListener("click", () => {
   }, 450);
 });
 
-// Single-series line chart (dataviz: 2px line, recessive axes, crosshair + tooltip, no legend).
 function lineChart(host, v, label) {
   const W = host.clientWidth || 600, H = 220, m = { l: 64, r: 16, t: 14, b: 34 };
   const ys = v.values, xs = v.x ?? v.index;
@@ -331,8 +311,6 @@ function lineChart(host, v, label) {
   svg.addEventListener("mouseleave", () => { tip.hidden = true; svg.querySelector("#xh").setAttribute("visibility", "hidden"); svg.querySelector("#xp").setAttribute("visibility", "hidden"); });
 }
 
-// ---- design results ------------------------------------------------------------------------
-
 async function loadDesign(sum) {
   summary = sum;
   calc = await api("calculations");
@@ -345,8 +323,6 @@ async function loadDesign(sum) {
   log(`design ${sum.passed ? "passed" : "FAILED"} its checks; ${calc.nodes.length} computed values`, sum.passed ? "ok" : "err");
   if (activeTab === "view3d") onTab.view3d();
 }
-
-// ---- 3D viewer (lazy) ----------------------------------------------------------------------
 
 let viewer = null, viewerData = null;
 onTab.view3d = async () => {
@@ -372,8 +348,6 @@ const viewerOptions = () => ({
   $(id).addEventListener("change", () => viewer && viewerData && viewer.show(viewerData, viewerOptions())));
 $("v-reset").addEventListener("click", () => viewer?.reset());
 
-// ---- CFD -----------------------------------------------------------------------------------
-
 function renderCfd(r) {
   $("cfd-empty").hidden = true; $("cfd-body").hidden = false;
   $("cfd-meta").textContent = `case ${r.case_dir}` + (r.tolerance_pct != null ? `  ·  tolerance ${r.tolerance_pct} %: ${r.passed ? "within" : "OUTSIDE"}` : "");
@@ -382,8 +356,6 @@ function renderCfd(r) {
       `<td>${esc(x.unit)}</td><td class="num">${x.error_pct == null ? "—" : `${x.error_pct >= 0 ? "+" : ""}${x.error_pct.toFixed(2)} %`}</td></tr>`).join("");
   showTab("cfd");
 }
-
-// ---- AI (ADR-0005) -------------------------------------------------------------------------
 
 function showAi(r) {
   $("ai-box").hidden = false;
@@ -408,7 +380,6 @@ function showSuggestion(r) {
   $("ai-skip").addEventListener("click", async () => { box.hidden = true; await guard(() => api("ai_skip")); log("AI suggestion skipped; design unchanged"); });
   showTab("ai");
 }
-// ---- problem statement -> AI draft -> solver rounds (ADR-0006 step 1) ----------------------
 
 function showSolution(r) {
   const choices = r.choices.map((c) =>
@@ -450,8 +421,6 @@ function showSolution(r) {
 
 async function followJob(job, label, onDone) { return runJob(async () => job, label, onDone); }
 
-// ---- buttons -------------------------------------------------------------------------------
-
 const designDone = (r) => loadDesign(r);
 $("btn-design").addEventListener("click", () => runJob(() => api("design"), "design", designDone));
 $("btn-build").addEventListener("click", () => runJob(
@@ -492,8 +461,6 @@ $("editor").addEventListener("keydown", (e) => {
   if (e.key === "Tab") { e.preventDefault(); const t = e.target, p = t.selectionStart; t.setRangeText("  ", p, t.selectionEnd, "end"); }
 });
 
-// ---- start ---------------------------------------------------------------------------------
-
 (async () => {
   await guard(async () => {
     await refresh();
@@ -505,7 +472,6 @@ $("editor").addEventListener("keydown", (e) => {
     const cur = await api("current");
     if (cur.spec) await openSpec(cur.spec);
     if (cur.summary) await loadDesign(cur.summary);
-    // Deep links: #<tab> or #calc:<card key>.
     const [tab, key] = location.hash.slice(1).split(":");
     if (key) jumpTo(key); else if (tab) showTab(tab);
     log("MadPhy ready. Open a spec, then Design.");

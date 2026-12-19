@@ -136,7 +136,7 @@ def test_bounds_check_pass_fail_and_not_computed() -> None:
 
 
 def test_margin_check_max_and_min() -> None:
-    d = _design()  # area = 2 m^2, max_area = 10 m^2
+    d = _design()
     mx = margin_check(id="mx", value_key="area", limit="max_area", kind="max", required_margin=0.5)
     mn = margin_check(id="mn", value_key="area", limit=Q_(1.0, "m**2"), kind="min")
     tight = margin_check(

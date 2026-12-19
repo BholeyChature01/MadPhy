@@ -45,7 +45,6 @@ __all__ = [
 ]
 
 
-# cea 3.3.4 ships a .pyi stub with syntax errors that mypy always parses; import it untyped.
 cea: Any = importlib.import_module("cea")
 
 
@@ -53,7 +52,6 @@ class ThermochemistryError(MadPhyError):
     """CEA could not solve the problem (unknown species, no convergence, bad state)."""
 
 
-# "frozen_*": composition frozen from the chamber (CEA nfz = 1) or from the throat (nfz = 2).
 CHEMISTRY = {"equilibrium": None, "frozen_chamber": 1, "frozen_throat": 2}
 
 _ASSUMPTIONS = (
@@ -111,7 +109,7 @@ def _solve(
         raise ThermochemistryError(
             f"CEA did not converge for {fuel}/{oxidizer}, O/F {of_ratio}, pc {pc_bar} bar"
         )
-    return {  # index 0 = chamber, 1 = throat (iac), -1 = the single assigned exit point
+    return {
         "chamber_temperature": float(sol.T[0]),
         "chamber_gamma": float(sol.gamma_s[0]),
         "throat_gamma": float(sol.gamma_s[1]),
@@ -268,7 +266,6 @@ def _transport_model(index: int, key: str, dim: str, unit: str, what: str) -> Mo
     )(fn)
 
 
-# Chamber transport properties (cea reports viscosity in millipoise, cp in kJ/(kg K)).
 CHAMBER_VISCOSITY = _transport_model(
     0, "chamber_viscosity", "[mass] / [length] / [time]", "Pa*s", "chamber gas viscosity"
 )
@@ -317,8 +314,6 @@ def _injector_end_pressure(
     def residual(p_inj: float) -> float:
         return _fac_inf_pressure(*args, p_inj, contraction_ratio) - pc_bar
 
-    # The Rayleigh loss only lowers pressure, so the root lies above pc; brentq raises
-    # loudly if 2x pc does not bracket it.
     return float(brentq(residual, pc_bar, 2.0 * pc_bar, xtol=1e-9 * pc_bar))
 
 

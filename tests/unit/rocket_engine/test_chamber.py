@@ -31,10 +31,9 @@ def test_convergent_length_45_degrees() -> None:
 
 def test_cylinder_length_closes_the_volume() -> None:
     rc, rt, lconv = Q_(2.0, "cm"), Q_(1.0, "cm"), Q_(1.0, "cm")
-    frustum = math.pi * 1.0 * (4.0 + 2.0 + 1.0) / 3.0  # cm^3
-    vc = Q_(frustum + math.pi * 4.0 * 5.0, "cm^3")  # plus a 5 cm cylinder of radius 2
+    frustum = math.pi * 1.0 * (4.0 + 2.0 + 1.0) / 3.0
+    vc = Q_(frustum + math.pi * 4.0 * 5.0, "cm^3")
     assert cylinder_length(vc, rc, rt, lconv).m_as("cm") == pytest.approx(5.0)
-    # cone alone larger than V_c: negative, reported by the chamber_cylinder_positive check
     assert cylinder_length(Q_(frustum / 2, "cm^3"), rc, rt, lconv).m < 0
 
 

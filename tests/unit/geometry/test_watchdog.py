@@ -11,8 +11,6 @@ from madphy.geometry.watchdog import physical_memory_gb, run_watched
 
 pytestmark = pytest.mark.skipif(sys.platform != "win32", reason="watchdog is Windows-only")
 
-# A venv's python.exe on Windows is a launcher that runs the real interpreter as a child, and
-# only the direct child is watched; so run the base interpreter (these snippets need no imports).
 PY = getattr(sys, "_base_executable", sys.executable)
 
 

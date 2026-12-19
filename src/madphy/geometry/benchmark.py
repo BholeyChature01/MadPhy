@@ -46,17 +46,14 @@ class Contour:
         self.R2 = p["throat_downstream_arc_factor"] * rt
         self.Rb = p["chamber_blend_radius"]
         self.tc, self.te, self.rt, self.rc = tc, te, rt, rc
-        # tangent point of the upstream throat arc and the converging cone
         self.x1 = -self.R1 * math.sin(tc)
         self.r1 = rt + self.R1 * (1 - math.cos(tc))
-        # blend arc centre x (tangent to the chamber cylinder and to the cone)
         self.xb = (
             self.x1
             - self.Rb * math.sin(tc)
             + (self.r1 - rc + self.Rb * (1 - math.cos(tc))) / math.tan(tc)
         )
-        self.xbc = self.xb + self.Rb * math.sin(tc)  # blend / cone tangent point
-        # downstream arc / diverging cone tangent point
+        self.xbc = self.xb + self.Rb * math.sin(tc)
         self.x2 = self.R2 * math.sin(te)
         self.r2 = rt + self.R2 * (1 - math.cos(te))
         self.x_min = self.xb - p["chamber_length"]
@@ -67,7 +64,6 @@ class Contour:
         x = np.asarray(x, dtype=np.float64)
         out = np.empty_like(x)
         seg = np.searchsorted(np.asarray(self.breakpoints[1:-1]), x, side="right")
-        # 0 cylinder, 1 blend arc, 2 converging cone, 3 upstream arc, 4 downstream arc, 5 cone
         out[seg == 0] = self.rc
         m = seg == 1
         out[m] = (self.rc - self.Rb) + np.sqrt(np.maximum(self.Rb**2 - (x[m] - self.xb) ** 2, 0))
@@ -135,7 +131,7 @@ def tables(case: Case, variant: Variant, n: int = 4001) -> dict[str, np.ndarray]
         dtheta = math.tan(beta) * ds / (0.5 * (r_mid[1:] + r_mid[:-1]))
         theta = np.concatenate([[0.0], np.cumsum(dtheta)])
         i0 = int(np.searchsorted(x, case.x_channel_start))
-        t["theta_c"] = theta - theta[i0]  # theta_c = 0 where the channels start
+        t["theta_c"] = theta - theta[i0]
     return t
 
 
@@ -170,7 +166,7 @@ def reference_volume(case: Case, variant: Variant, n: int = 400_001) -> float:
     xr = np.linspace(xm0, xm1, n // 10)
     tr = _layers(case, xr)
     ring = band_volume(xr, tr["r1"], tr["r2"])
-    del variant  # the channel volume does not depend on theta_c (see module docstring)
+    del variant
     return solid - channels - ring
 
 

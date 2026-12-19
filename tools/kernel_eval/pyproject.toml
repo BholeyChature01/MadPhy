@@ -23,5 +23,4 @@ addopts = ["-ra", "--strict-markers"]
 extend = "../../pyproject.toml"
 
 [tool.ruff.lint]
-# V (vertices) and F (faces), R and r (radii) are standard mesh/geometry notation.
 extend-ignore = ["N803", "N806"]

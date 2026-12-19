@@ -64,9 +64,6 @@ OptionValue = str | int | float | bool
 _FROZEN = ConfigDict(frozen=True, extra="forbid")
 
 
-# --- citations and sources ------------------------------------------------------------------
-
-
 class Citation(BaseModel):
     """A public, citable reference (CLAUDE.md §3). ``locator`` is the section, equation or table."""
 
@@ -159,9 +156,6 @@ class Source(BaseModel):
         if self.note:
             return f"{self.name}: {self.note}"
         return f"{self.name} ({self.kind.value})"
-
-
-# --- fidelity, uncertainty, ranges, flags ---------------------------------------------------
 
 
 class Fidelity(StrEnum):
@@ -272,9 +266,6 @@ class RangePolicy(StrEnum):
 
     RAISE = "raise"
     FLAG = "flag"
-
-
-# --- models ---------------------------------------------------------------------------------
 
 
 class ModelInfo(BaseModel):
@@ -420,9 +411,6 @@ def get_model_info(fn: object) -> ModelInfo:
     raise ProvenanceError(f"{fn!r} is not a @model-decorated function")
 
 
-# --- values ---------------------------------------------------------------------------------
-
-
 class Provenance(BaseModel):
     """Everything needed to trace one value back to its sources."""
 
@@ -547,14 +535,12 @@ class ProvenanceGraph(BaseModel):
     def flags(self) -> list[Flag]:
         return [f for v in self.nodes for f in v.provenance.flags]
 
-    # -- constructors ------------------------------------------------------------------
-
     def spec_input(self, name: str, quantity: Quantity, *, defaulted: bool = False) -> Value:
         """Record a quantity taken from the spec (flagged if it is a schema default).
 
         A list-valued quantity is allowed: a spec table column (for example cooling stations).
         """
-        quantity = QuantityAnnotation(allow_array=True).validate(quantity)  # units, finite
+        quantity = QuantityAnnotation(allow_array=True).validate(quantity)
         flags: tuple[Flag, ...] = ()
         if defaulted:
             flags = (

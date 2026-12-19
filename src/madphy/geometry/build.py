@@ -74,14 +74,10 @@ def default_budget_gb() -> float:
 
 
 def _python_cmd() -> tuple[list[str], dict[str, str]]:
-    # A venv python.exe on Windows is a launcher whose child is the real interpreter, and the
-    # watchdog measures only its direct child: run the base interpreter with our import path.
     env = {**os.environ, "PYTHONPATH": os.pathsep.join(p for p in sys.path if p)}
     return [getattr(sys, "_base_executable", sys.executable)], env
 
 
-# Windows STATUS_ACCESS_VIOLATION (0xC0000005) as an unsigned exit code. PicoGK's native code
-# crashed this way once in three featured-engine builds (2026-12-08); rerunning the same job passed.
 ACCESS_VIOLATION = 0xC0000005
 
 
@@ -100,7 +96,7 @@ def _run_backend(
     env: dict[str, str] | None = None
     job_path = out_dir / "job.json"
     job_path.write_text(json.dumps(job_data), encoding="utf-8")
-    (out_dir / "metrics.json").unlink(missing_ok=True)  # a retry must not read the last run's
+    (out_dir / "metrics.json").unlink(missing_ok=True)
     if backend == "picogk":
         exe = ensure_helper(log)
         cmd = [str(exe), str(job_path), str(out_dir), f"{voxel_mm:g}"]
@@ -138,7 +134,6 @@ def _run_backend(
 
 def _mesh_summary(stl: Path, project: BenchmarkProject) -> dict[str, Any]:
     rep = check_stl_full(stl)
-    # Zero-area triangles add no surface; PicoGK meshes always have some (ADR-0003 finding 3).
     clean: dict[str, Any] = rep["degenerates_dropped"] or rep["raw"]
     case = load_case()
     ref_solid = reference_volume(case, project.case)
@@ -259,7 +254,6 @@ def build_geometry(
     return res
 
 
-# Fewest voxels across a feature before the build log warns. A discretization setting, not physics.
 MIN_VOXELS_PER_FEATURE = 4
 
 
@@ -268,9 +262,6 @@ def _parts_mesh_summary(stl: Path, solids: Solids, voxel_mm: float) -> dict[str,
     clean: dict[str, Any] = rep["degenerates_dropped"] or rep["raw"]
     ref = solids.reference_volume()
     expected = solids.components()
-    # Shells enclosing less than one voxel are meshing leftovers (PicoGK leaves 12-triangle,
-    # zero-volume slivers in thin channels), not bodies or cavities: a real sealed cavity or
-    # loose piece encloses far more than one voxel.
     slivers = sum(abs(v) < voxel_mm**3 for v in clean["component_volumes"])
     return {
         "watertight": clean["watertight"],

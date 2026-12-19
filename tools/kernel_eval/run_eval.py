@@ -208,7 +208,7 @@ def main(argv: list[str] | None = None) -> int:
 
     summary = {"reference_solid_mm3": ref_solid, "reference_cavity_mm3": ref_cavity, "rows": rows}
     out = HERE / "results" / "summary.json"
-    if args.only and out.is_file():  # merge with the other kernel's rows
+    if args.only and out.is_file():
         old = json.loads(out.read_text(encoding="utf-8"))
         keep = "picogk" if args.only == "cq" else "cadquery"
         summary["rows"] = [r for r in old["rows"] if r["kernel"] == keep] + rows

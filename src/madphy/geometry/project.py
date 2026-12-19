@@ -19,7 +19,6 @@ __all__ = ["BenchmarkProject", "GeometrySettings", "Kernel", "load_project", "sa
 
 Kernel = Literal["picogk", "cadquery"]
 
-# Fewer stations let the lofted channels cut through the 0.8 mm liner (ADR-0003, finding 6).
 MIN_LOFT_STATIONS = 24
 
 
@@ -32,7 +31,7 @@ class GeometrySettings(BaseModel):
     voxel_size: Length = Q_(0.1, "mm")
     stl_tolerance: Length = Q_(0.01, "mm")
     loft_stations: int = Field(MIN_LOFT_STATIONS, ge=MIN_LOFT_STATIONS)
-    memory_budget_gb: float | None = Field(None, gt=0)  # None: 60 % of physical RAM
+    memory_budget_gb: float | None = Field(None, gt=0)
     fallback_to_cadquery: bool = True
 
     @field_validator("voxel_size", "stl_tolerance")

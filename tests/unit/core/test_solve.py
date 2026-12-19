@@ -73,7 +73,7 @@ def test_draft_request_carries_statement_schema_and_example() -> None:
     solve_problem(STATEMENT, client=fake)
     sent = fake.requests[0]
     assert STATEMENT in sent["messages"][0]["content"]
-    assert '"characteristic_length"' in sent["messages"][0]["content"]  # schema and example
+    assert '"characteristic_length"' in sent["messages"][0]["content"]
     assert sent["output_config"]["format"]["type"] == "json_schema"
 
 
@@ -82,7 +82,7 @@ def test_invalid_draft_is_repaired_then_designed() -> None:
     bad.pop("thrust")
     fake = FakeClient([_draft(bad), _draft(_spec())])
     sol = solve_problem(STATEMENT, client=fake)
-    assert "thrust" in fake.requests[1]["messages"][0]["content"]  # errors sent back
+    assert "thrust" in fake.requests[1]["messages"][0]["content"]
     assert [c.passed for c in sol.candidates] == [True]
     assert sol.open_questions == ["What burn time?"]
     assert sol.choices[1].path == "mixture_ratio" and not sol.choices[1].from_statement
@@ -103,8 +103,8 @@ def test_failing_check_is_fixed_in_round_2() -> None:
     assert "rocket_engine.chamber_cylinder_positive" in [f["check_id"] for f in first.failed]
     assert second.round == 2 and second.reason == "lengthen the chamber"
     assert second.changes == [{"path": "nozzle.chamber.characteristic_length", "new": '"1 m"'}]
-    assert any(h["key"] == "thrust" for h in second.headline)  # solver values
-    assert len(fake.requests) == 2  # no AI call after the passing round
+    assert any(h["key"] == "thrust" for h in second.headline)
+    assert len(fake.requests) == 2
 
 
 def test_loop_stops_at_max_rounds() -> None:

@@ -36,7 +36,7 @@ try:
     import cadquery as cq
     from OCP.BRepGProp import BRepGProp
     from OCP.GProp import GProp_GProps
-except ImportError as exc:  # optional extra
+except ImportError as exc:
     raise ImportError(
         "CadQuery is not installed. Install the geometry extra: uv sync --extra geometry"
     ) from exc
@@ -121,7 +121,7 @@ def _profile(part: RevolvedPart) -> list[tuple[float, float]]:
     """Closed polygon: r_out forward, r_in back; runs of on-axis points reduced to their ends."""
     pts = [*zip(part.x, part.r_out, strict=True), *zip(part.x[::-1], part.r_in[::-1], strict=True)]
     pts = [(float(a), float(b)) for a, b in pts]
-    pts = [p for i, p in enumerate(pts) if p != pts[i - 1]]  # drop repeats (closed ends)
+    pts = [p for i, p in enumerate(pts) if p != pts[i - 1]]
     n = len(pts)
     return [p for i, p in enumerate(pts) if not (p[1] == 0 == pts[i - 1][1] == pts[(i + 1) % n][1])]
 
@@ -148,9 +148,6 @@ def _hole(h: Hole) -> cq.Solid:
     return cq.Solid.makeCylinder(h.diameter / 2.0, (end - start).Length, start, end - start)
 
 
-# Tools per boolean cut (a resource setting, not geometry). Kerolox engine, 90 channels on this
-# laptop: all 90 in one cut passed 14 GB within 10 s; batches of 10 took 213 s at 1.5 GB peak,
-# batches of 30 took 292 s (Phase 6, 2026-12-08).
 CUT_BATCH = 10
 
 
@@ -158,8 +155,6 @@ def build_parts(parts: list[RevolvedPart], cuts: list[Any] | None = None) -> cq.
     """Union of the revolved parts minus the cuts (disjoint parts stay separate solids)."""
     solids = [_revolve(p) for p in parts]
     body = solids[0].fuse(*solids[1:]) if len(solids) > 1 else solids[0]
-    # One multi-tool cut per kind: OCC's multi-tool cut fails (invalid shape) when tools of
-    # different kinds share faces, e.g. a channel floor on a manifold ring's inner cylinder.
     groups: dict[type, list[cq.Shape]] = {ChannelArray: [], RevolvedPart: [], Hole: []}
     for c in cuts or []:
         if isinstance(c, ChannelArray):
@@ -171,7 +166,7 @@ def build_parts(parts: list[RevolvedPart], cuts: list[Any] | None = None) -> cq.
     for tools in groups.values():
         for k in range(0, len(tools), CUT_BATCH):
             body = body.cut(*tools[k : k + CUT_BATCH])
-    return body  # no clean(): merging faces after these cuts leaves an invalid shape
+    return body
 
 
 def _export(shape: cq.Shape, out: Path, tol: float, m: dict[str, Any]) -> None:
@@ -211,7 +206,7 @@ def main(argv: list[str] | None = None) -> int:
         m["build_s"] = time.perf_counter() - t0
         _export(shape, out, tol, m)
         m["ok"] = True
-    except Exception as exc:  # recorded in metrics.json, never hidden
+    except Exception as exc:
         m["ok"] = False
         m["error"] = f"{type(exc).__name__}: {exc}"
         m["traceback"] = traceback.format_exc()

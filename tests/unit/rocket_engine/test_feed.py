@@ -27,7 +27,7 @@ INJ = {
 FEED = {
     "fuel_line_pressure_drop": "3 bar",
     "oxidizer_line_pressure_drop": "2 bar",
-    "fuel_tank_pressure_limit": "75 bar",  # as the example
+    "fuel_tank_pressure_limit": "75 bar",
     "oxidizer_tank_pressure_limit": "35 bar",
 }
 

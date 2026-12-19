@@ -42,7 +42,7 @@ def _m(q: Quantity, unit: str) -> float:
     return float(q.m_as(unit))
 
 
-def test_chamber_and_throat() -> None:  # p. 145, CHAMBER column and c*
+def test_chamber_and_throat() -> None:
     a = _eps(25.0)
     assert _m(c.CHAMBER_TEMPERATURE.at_area_ratio(**a), "K") == pytest.approx(3389.27, rel=T_TOL)
     assert _m(c.CHAMBER_GAMMA.at_area_ratio(**a), "") == pytest.approx(1.1449, rel=TOL)
@@ -59,7 +59,7 @@ def test_chamber_and_throat() -> None:  # p. 145, CHAMBER column and c*
     ],
 )
 def test_assigned_area_ratios(eps: float, ivac: float, mach: float, pe_bar: float) -> None:
-    a = _eps(eps)  # pp. 145-146, supersonic area ratio columns
+    a = _eps(eps)
     assert _m(c.VACUUM_SPECIFIC_IMPULSE.at_area_ratio(**a), "m/s") == pytest.approx(ivac, rel=TOL)
     assert _m(c.EXIT_MACH.at_area_ratio(**a), "") == pytest.approx(mach, rel=TOL)
     assert _m(c.EXIT_PRESSURE.at_area_ratio(**a), "bar") == pytest.approx(pe_bar, rel=AP_TOL)
@@ -74,7 +74,7 @@ def test_assigned_area_ratios(eps: float, ivac: float, mach: float, pe_bar: floa
     ],
 )
 def test_assigned_pressure_ratios(pi_p: float, eps: float, ivac: float, mach: float) -> None:
-    a = _pe(pi_p)  # p. 145, Pinf/P = 10, 100, 1000 columns
+    a = _pe(pi_p)
     assert _m(c.AREA_RATIO.at_exit_pressure(**a), "") == pytest.approx(eps, rel=AP_TOL)
     assert _m(c.VACUUM_SPECIFIC_IMPULSE.at_exit_pressure(**a), "m/s") == pytest.approx(
         ivac, rel=TOL

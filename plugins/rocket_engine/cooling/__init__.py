@@ -122,14 +122,14 @@ _SIGNATURE = inspect.Signature(
 )
 
 
-_STATION_KEYS = {  # card key -> ChannelStation field
+_STATION_KEYS = {
     "channel_station_x": "x",
     "channel_station_count": "count",
     "channel_station_height": "height",
     "channel_station_rib_width": "rib_width",
     "channel_station_liner_thickness": "liner_thickness",
 }
-_THROAT_KEYS = {  # throat scalar card key -> index in segment_geometry's result
+_THROAT_KEYS = {
     "channel_count": 0,
     "channel_height": 1,
     "rib_width": 2,
@@ -200,7 +200,6 @@ def _cooling_model(
 
     compute.__qualname__ = compute.__name__ = f"cooling_{key}"
     compute.__doc__ = f"Cooling march output: {what}."
-    # Same inputs for every output: declare them as keyword parameters for @model.
     compute.__signature__ = _SIGNATURE  # type: ignore[attr-defined]
     return model(
         source=Source(kind=SourceKind.EQUATION, name=f"cooling_march_{key}", citations=_CITES),
@@ -402,7 +401,6 @@ def design_cooling(d: Design, cooling: Cooling | None, cea_args: dict[str, Any])
         }
         for key, q in station_cols.items():
             d.put(key, g.spec_input(key, q))
-        # the user's own table read at the throat (x = 0), for throat-based users
         at_throat = segment_geometry(_stations(station_cols), np.zeros(1))
         for key, i in _THROAT_KEYS.items():
             unit = "" if key == "channel_count" else "m"
@@ -413,7 +411,6 @@ def design_cooling(d: Design, cooling: Cooling | None, cea_args: dict[str, Any])
         "hot_wall_temperature_limit": cooling.hot_wall_temperature_limit,
         "coolant_wall_temperature_limit": cooling.coolant_wall_temperature_limit,
     }
-    # the nozzle has put the ratio when it rounds the throat; a cooling-only ratio is legacy
     if "throat_curvature_ratio" not in d.card and cooling.throat_curvature_ratio is not None:
         spec_inputs["throat_curvature_ratio"] = Q_(cooling.throat_curvature_ratio, "")
     for key, q in spec_inputs.items():
@@ -433,7 +430,7 @@ def design_cooling(d: Design, cooling: Cooling | None, cea_args: dict[str, Any])
     args: dict[str, Any] = {key: d.card[key] for key in _INPUTS}
     assert all(isinstance(v, Value) for v in args.values())
     args |= {"fuel": cea_args["fuel"], "material": cooling.material}
-    try:  # run (and cache) the march once; a coolant that boils in bulk or runs out of pressure
+    try:
         march(_inputs({k: v.quantity if isinstance(v, Value) else v for k, v in args.items()}))
     except (CoolantError, ValueError) as exc:
         d.not_computed("cooling", f"{MARCH_FAILED}: {exc}")

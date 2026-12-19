@@ -103,7 +103,6 @@ def test_build_parts_checks_components_and_volume(
     calls: list[str] = []
     monkeypatch.setattr(build_mod, "_run_backend", _fake(True, calls))
     jobs.clear()
-    # the fake kernel writes a unit cube; a 1 mm^3 cylinder makes the reference volume exact
     r = (1.0 / np.pi) ** 0.5
     part = RevolvedPart("c", np.array([0.0, 1.0]), np.zeros(2), np.array([r, r]))
     settings = _project().geometry
@@ -112,7 +111,6 @@ def test_build_parts_checks_components_and_volume(
     assert res.ok and mc["components_ok"] and mc["components_expected"] == 1
     assert mc["volume_error_pct"] == pytest.approx(0.0, abs=1e-9)
     assert jobs[0]["mode"] == "parts" and jobs[0]["parts"][0]["name"] == "c"
-    # two parts expected, one component built: the build fails the gate
     res2 = build_parts([part, part], settings, tmp_path / "g2", label="test", log=lambda _: None)
     assert not res2.ok and res2.summary["mesh_check"]["components_ok"] is False
 
@@ -135,7 +133,6 @@ def test_picogk_build_warns_when_a_feature_spans_few_voxels(
 def test_sub_voxel_slivers_do_not_count_as_components(
     side: float, ok: bool, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    # unit cube plus a far-away cube of the given side; 0.1 mm voxels -> 1e-3 mm^3 threshold
     extra = np.asarray(CUBE_V) * side + 5.0
     verts = np.vstack([CUBE_V, extra])
     faces = np.vstack([CUBE_F, np.asarray(CUBE_F) + len(CUBE_V)])

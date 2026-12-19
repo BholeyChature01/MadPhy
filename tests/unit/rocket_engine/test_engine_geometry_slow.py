@@ -20,7 +20,7 @@ EXAMPLES = Path(__file__).resolve().parents[3] / "examples"
     [
         ("kerolox_5kN_bell", [1], None),
         ("kerolox_5kN_aerospike", [0, 1], None),
-        ("kerolox_5kN_aerospike", [0, 1], 0.2),  # flat-base truncated plug
+        ("kerolox_5kN_aerospike", [0, 1], 0.2),
     ],
 )
 def test_cadquery_engine_solid(
@@ -30,7 +30,6 @@ def test_cadquery_engine_solid(
     data = json.loads((EXAMPLES / example / "spec.json").read_text(encoding="utf-8"))
     if truncation is not None:
         data["nozzle"]["truncation_fraction"] = truncation
-    # The plain wall solid; the featured engine (assembly) is built in test_assembly.py.
     data.pop("assembly", None)
     spec = tmp_path / "spec.json"
     spec.write_text(json.dumps(data), encoding="utf-8")
@@ -39,7 +38,6 @@ def test_cadquery_engine_solid(
     res = build_run_geometry(run.run_dir, settings, log=lambda _: None)
     mc = res.summary["mesh_check"]
     assert res.ok, res.summary["attempts"]
-    # zero-area triangles at the plug tip are dropped first (ADR-0003 finding 3)
     assert mc["watertight"] and mc["components_ok"] and sorted(mc["genus"]) == genus
     assert abs(mc["volume_error_pct"]) < 0.5
     assert res.summary["attempts"][-1]["metrics"]["is_valid"]

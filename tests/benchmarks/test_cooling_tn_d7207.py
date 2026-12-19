@@ -45,9 +45,9 @@ def _inputs(run: int, correlation: str) -> CoolingInputs:
         "fuel": p["fuel"],
         "oxidizer": p["oxidizer"],
     }
-    perf = {**a, "area_ratio": Q_(4.64, ""), "chemistry": "equilibrium"}  # Table I exit
+    perf = {**a, "area_ratio": Q_(4.64, ""), "chemistry": "equilibrium"}
     t = r["tube_wall_cm"] * CM
-    order = np.argsort(g["x_cm"])  # injector end first
+    order = np.argsort(g["x_cm"])
     x = tuple(float(g["x_cm"][j]) * CM for j in order)
     stations = tuple(
         ChannelStation(

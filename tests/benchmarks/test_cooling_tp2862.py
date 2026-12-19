@@ -29,7 +29,7 @@ def _bartz_band(of: float) -> tuple[float, float]:
         "fuel": c["fuel"],
         "oxidizer": c["oxidizer"],
     }
-    perf = {**a, "area_ratio": Q_(4.0, ""), "chemistry": "equilibrium"}  # exit irrelevant here
+    perf = {**a, "area_ratio": Q_(4.0, ""), "chemistry": "equilibrium"}
     tc = cr.CHAMBER_TEMPERATURE.at_area_ratio(**perf).m_as("K")
     gamma = cr.THROAT_GAMMA.at_area_ratio(**perf).m
     hg = [
@@ -44,7 +44,7 @@ def _bartz_band(of: float) -> tuple[float, float]:
             area_ratio=1.0,
             sigma=k.bartz_sigma(wall_to_stagnation=tw / tc, mach=1.0, gamma=gamma),
         )
-        / 1e4  # W/(cm^2 K)
+        / 1e4
         for rc in (1.0, 2.0)
         for tw in (500.0, 1000.0)
     ]

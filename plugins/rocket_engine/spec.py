@@ -97,7 +97,6 @@ class AreaRatio(BaseModel):
     area_ratio: float = Field(gt=1.0)
 
 
-# Exactly one of the two: extra="forbid" lets only one shape match.
 Expansion = ExitPressure | AreaRatio
 
 
@@ -459,11 +458,10 @@ class Assembly(BaseModel):
     @field_validator("manufacturing_rules")
     @classmethod
     def _known_rules(cls, v: str) -> str:
-        load_rules(v)  # ManufacturingError (a ValueError) lists the known names
+        load_rules(v)
         return v
 
 
-# One model per nozzle type, discriminated on "type".
 Nozzle = Annotated[BellNozzle | AnnularAerospikeNozzle, Field(discriminator="type")]
 
 _V1_HINT = (

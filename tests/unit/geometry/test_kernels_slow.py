@@ -76,6 +76,5 @@ def test_featured_tube_is_one_watertight_body(kernel: str, tmp_path: Path) -> No
     assert open_res.ok, open_res.summary["attempts"]
     assert mc["components"] == 1 and mc["watertight"]
     assert abs(mc["volume_error_pct"]) < (0.1 if kernel == "cadquery" else 2.0)
-    # without ports the channels and rings are sealed inside: a second shell, build not ok
     shut = build_parts(_featured_tube(False), settings, tmp_path / "shut", label="t")  # type: ignore[arg-type]
     assert shut.summary["mesh_check"]["components"] == 2 and not shut.ok

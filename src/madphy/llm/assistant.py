@@ -252,7 +252,7 @@ def validate_data(data: dict[str, Any]) -> SpecBase:
 
 def write_ai_spec(data: dict[str, Any], runs_dir: Path) -> Path:
     """Validate, then write ``data`` as ``<runs_dir>/ai_specs/<name>-ai<N>.json``."""
-    validate_data(data)  # first: the name is checked before it becomes a file name
+    validate_data(data)
     base = re.sub(r"-ai\d+$", "", str(data["name"]))
     out_dir = Path(runs_dir) / "ai_specs"
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -262,7 +262,7 @@ def write_ai_spec(data: dict[str, Any], runs_dir: Path) -> Path:
         if (m := re.fullmatch(rf"{re.escape(base)}-ai(\d+)\.json", p.name))
     ]
     data = {**data, "name": f"{base}-ai{max(taken, default=0) + 1}"}
-    validate_data(data)  # the suffix can push the name past its length limit
+    validate_data(data)
     out = out_dir / f"{data['name']}.json"
     out.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
     return out

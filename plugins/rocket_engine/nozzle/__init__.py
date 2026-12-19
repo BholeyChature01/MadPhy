@@ -58,14 +58,14 @@ def design_bell(d: Design, v: NozzleInputs, spec: Any) -> None:
         "throat_gamma": v.throat_gamma,
     }
     models = BELL_MODELS
-    if spec.throat_curvature_ratio is not None:  # rounded throat (Sauer start line)
+    if spec.throat_curvature_ratio is not None:
         ratio = g.spec_input("throat_curvature_ratio", Q_(spec.throat_curvature_ratio, ""))
         d.put("throat_curvature_ratio", ratio)
         args["throat_curvature_ratio"] = ratio
         models = ROUNDED_BELL_MODELS
     try:
         out = {key: g.evaluate(fn, **args) for key, fn in models.items()}
-    except ValueError as exc:  # the rounded throat cannot reach this M_e (moc explains why)
+    except ValueError as exc:
         if models is BELL_MODELS:
             raise
         raise SpecError(
@@ -83,7 +83,6 @@ def design_bell(d: Design, v: NozzleInputs, spec: Any) -> None:
             bell_length_fraction, nozzle_length=out["nozzle_length"], reference_cone_length=cone
         ),
     )
-    # Fixed-geometry bell: one-dimensional C_F(p_a) over the sweep (RP-1311 eqs. 6.7-6.11).
     d.put(
         "thrust_coefficient_curve",
         g.evaluate(
@@ -185,7 +184,6 @@ def design_annular_aerospike(d: Design, v: NozzleInputs, spec: Any) -> None:
     ]
 
 
-# (design, sized inputs, the spec's nozzle section)
 DESIGNERS: dict[str, Callable[[Design, NozzleInputs, Any], None]] = {
     "bell": design_bell,
     "annular_aerospike": design_annular_aerospike,

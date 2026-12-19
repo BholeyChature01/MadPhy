@@ -24,7 +24,6 @@ __all__ = ["CP", "Coolant", "CoolantError", "CoolantState", "coolant_for"]
 
 CP: Any = importlib.import_module("CoolProp.CoolProp")
 
-# Huber et al. (2009) Table 3, RP-1 surrogate at 288.7 K and 101.325 kPa; critical point.
 _RP1_REF = {"T": 288.7, "p": 101325.0, "rho": 808.1, "mu": 1.90e-3, "k": 112.76e-3}
 _RP1_CRIT = {"T": 677.0, "p": 2210e3}
 
@@ -99,7 +98,7 @@ def _rp1_stand_in_note() -> str:
 def coolant_for(propellant: str) -> Coolant:
     if propellant == "CH4(L)":
         fluid, note = "Methane", None
-    elif propellant == "O2(L)":  # injector oxidizer (Phase 5), never a coolant here
+    elif propellant == "O2(L)":
         fluid, note = "Oxygen", None
     elif propellant == "H2(L)":
         fluid = "ParaHydrogen"

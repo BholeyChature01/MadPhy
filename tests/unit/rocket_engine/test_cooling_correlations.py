@@ -27,7 +27,7 @@ def test_bartz_matches_sp125_eq_4_13_by_hand() -> None:
         0.026 / b["throat_diameter"] ** 0.2
         * b["viscosity"] ** 0.2 * b["cp"] / b["prandtl"] ** 0.6
         * (b["chamber_pressure"] / b["c_star"]) ** 0.8
-        * (1.0 / b["curvature_ratio"] * 2.0) ** 0.1  # D_t / R with R = ratio * r_t
+        * (1.0 / b["curvature_ratio"] * 2.0) ** 0.1
     )  # fmt: skip
     assert k.bartz(**b) == pytest.approx(by_hand, rel=1e-12)
 
@@ -35,14 +35,12 @@ def test_bartz_matches_sp125_eq_4_13_by_hand() -> None:
 def test_bartz_scaling_laws() -> None:
     h = k.bartz(**BARTZ)
     assert k.bartz(**{**BARTZ, "chamber_pressure": 4.0e6}) == pytest.approx(h * 2**0.8)
-    # R scales with r_t, so only D_t^-0.2 remains.
     assert k.bartz(**{**BARTZ, "throat_diameter": 0.1}) == pytest.approx(h * 2**-0.2)
     assert k.bartz(**{**BARTZ, "area_ratio": 4.0}) == pytest.approx(h * 4**-0.9)
 
 
 def test_bartz_sigma_is_one_for_cold_free_stream_at_rest() -> None:
     assert k.bartz_sigma(wall_to_stagnation=1.0, mach=0.0, gamma=1.2) == pytest.approx(1.0)
-    # Cold wall raises sigma above 1 (SP-125 Fig. 4-24 trend).
     assert k.bartz_sigma(wall_to_stagnation=0.3, mach=1.0, gamma=1.2) > 1.0
 
 
@@ -56,12 +54,9 @@ def test_adiabatic_wall_temperature() -> None:
 
 
 def test_gnielinski_hand_value_and_dittus_boelter_overlap() -> None:
-    # Re 1e5, Pr 0.7: f = (0.790 ln 1e5 - 1.64)^-2 = 0.017992 (Petukhov, smooth);
-    # Nu = (f/8)(Re - 1000) Pr / (1 + 12.7 sqrt(f/8)(Pr^(2/3) - 1)) = 178.6 (hand calculation).
     assert k.petukhov_smooth_friction(1.0e5) == pytest.approx(0.017992, rel=1e-4)
     nu = k.gnielinski(1.0e5, 0.7)
     assert nu == pytest.approx(178.6, rel=1e-3)
-    # Where both correlations hold, they agree within their stated scatter (Dittus-Boelter 199).
     assert nu == pytest.approx(0.023 * 1e5**0.8 * 0.7**0.4, rel=0.15)
 
 
@@ -75,7 +70,6 @@ def test_colebrook_satisfies_its_equation_and_rough_limit() -> None:
         f = k.colebrook(re, rr)
         rhs = -2.0 * math.log10(rr / 3.7 + 2.51 / (re * math.sqrt(f)))
         assert 1 / math.sqrt(f) == pytest.approx(rhs, rel=1e-10)
-    # Fully rough limit (Re -> infinity): 1/sqrt(f) = -2 log10(rr/3.7).
     assert k.colebrook(1e12, 1e-2) == pytest.approx((-2 * math.log10(1e-2 / 3.7)) ** -2, rel=1e-4)
 
 
@@ -98,7 +92,6 @@ def test_taylor_known_answer_by_hand() -> None:
 
 
 def test_taylor_reduces_to_constant_property_form() -> None:
-    # T_w/T_b = 1: the property-ratio factor is 1 at any x/D (Dittus-Boelter form, eq. (1)).
     assert k.taylor(2.0e5, 1.2, 1.0, 50.0) == pytest.approx(k.dittus_boelter(2.0e5, 1.2))
 
 

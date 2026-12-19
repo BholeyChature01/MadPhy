@@ -17,10 +17,10 @@ the package `madphy` and ships the Apache-2.0 license text.
 
 ## Amendment (2026-12-15)
 
-The project owner replaced the Apache-2.0 `LICENSE` with the MIT License (commits `77b4436`,
-`dfaef6f` on `main`). All commits so far are the owner's (git names BholeyChature01 and
-Jaskaran Singh), so the relicense needs no other contributor's consent. MIT has no explicit patent grant, which was the reason
-CLAUDE.md §13 recommended Apache-2.0; the owner accepts that. Dependencies under MIT, BSD and
+The project owner replaced the Apache-2.0 `LICENSE` with the MIT License on `main`. All
+commits so far are the owner's (git names BholeyChature01 and Jaskaran Singh), so the
+relicense needs no other contributor's consent. MIT has no explicit patent grant, the reason
+Apache-2.0 was first recommended; the owner accepts that. Dependencies under MIT, BSD and
 Apache-2.0 remain compatible with an MIT project, since they are used, not relicensed.
 
 ## Consequences

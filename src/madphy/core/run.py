@@ -106,7 +106,6 @@ def _deterministic_payloads(design: Design, report: VerificationReport) -> dict[
         "results": [r.model_dump(mode="json") for r in report.results],
     }
     return {
-        # As given (defaults left out), so a re-run sees the same defaults as the original.
         "spec.json": _dumps(design.spec.model_dump(mode="json", exclude_unset=True)),
         "design_card.json": _dumps(card),
         "provenance.json": _dumps(design.graph.model_dump(mode="json")),

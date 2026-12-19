@@ -167,7 +167,7 @@ def thrust_coefficient_at_ambient(
 ) -> Quantity:
     """C_F(p_a) = I_vac/c* - (p_a/p_c) * A_e/A_t. ``ambient_pressure`` may be a list (a sweep)."""
     ivac_c = _f(vacuum_specific_impulse / characteristic_velocity)
-    pa_pc: Any = (ambient_pressure / chamber_pressure).m_as("dimensionless")  # float or array
+    pa_pc: Any = (ambient_pressure / chamber_pressure).m_as("dimensionless")
     return Q_(ivac_c - pa_pc * _f(area_ratio), "")
 
 

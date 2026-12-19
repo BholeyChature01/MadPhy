@@ -16,23 +16,15 @@ from madphy.geometry.project import GeometrySettings, Kernel
 
 __all__ = ["BUDGET_FRACTION", "Choice", "choose_backend", "predict_picogk_peak_gb"]
 
-# Default budget is this share of physical RAM. A safety setting, not physics.
 BUDGET_FRACTION = 0.6
 
-# Measured peak working set of the PicoGK helper on the benchmark section, cases A and B alike
-# (tools/kernel_eval/results/summary.md): (voxel size mm, peak GB).
 _CAL_COARSE = (0.2, 1.0)
 _CAL_FINE = (0.1, 7.2)
 _EXPONENT = math.log(_CAL_FINE[1] / _CAL_COARSE[1]) / math.log(_CAL_COARSE[0] / _CAL_FINE[0])
 
 
-# Size law at 0.2 mm, fitted (log-log least squares) to four PicoGK builds against their surface
-# area (Solids.surface_area(); mesh area for the benchmark section), (area mm^2, peak GB):
-# benchmark section (83.4e3, 0.98), plain kerolox bell (242.6e3, 3.58), plain aerospike
-# (35.7e3, 0.88), featured kerolox engine with 90 channels (521.8e3, 5.04). The fit is off by
-# -17 % to +40 % on those four.
 _AREA_REF_MM2 = 100e3
-_AREA_PEAK_GB = 1.561  # at _AREA_REF_MM2 and 0.2 mm
+_AREA_PEAK_GB = 1.561
 _AREA_EXPONENT = 0.7262
 
 

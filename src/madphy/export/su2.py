@@ -50,9 +50,7 @@ def axis_wall_mesh(x: FArr, r_wall: FArr, *, n_radial: int) -> Su2Mesh:
         raise MadPhyError("wall radius must be > 0 at every station")
     ni, nj = len(x), n_radial + 1
     frac = np.arange(nj) / n_radial
-    points = np.column_stack(
-        [np.repeat(x, nj), (r_wall[:, None] * frac[None, :]).ravel()]
-    )  # node (i, j) is i * nj + j
+    points = np.column_stack([np.repeat(x, nj), (r_wall[:, None] * frac[None, :]).ravel()])
 
     def node(i: IArr | int, j: IArr | int) -> IArr:
         return np.asarray(i, dtype=np.int64) * nj + np.asarray(j, dtype=np.int64)

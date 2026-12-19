@@ -40,18 +40,12 @@ class _AnyQuantityModel(BaseModel):
     q: Annotated[Quantity, QuantityAnnotation()]
 
 
-# --- registry -------------------------------------------------------------------------------
-
-
 def test_single_shared_registry_is_application_registry() -> None:
     assert pint.get_application_registry().get() is ureg
 
 
 def test_q_builds_quantities_in_shared_registry() -> None:
     assert Q_(1.0, "m")._REGISTRY is ureg
-
-
-# --- known answers --------------------------------------------------------------------------
 
 
 def test_one_atmosphere_is_exactly_101325_pa() -> None:
@@ -64,9 +58,6 @@ def test_one_megapascal_is_1e6_pa() -> None:
 
 def test_magnitude_in_converts_to_requested_unit() -> None:
     assert magnitude_in(Q_(2.5, "MPa"), "Pa") == pytest.approx(2.5e6)
-
-
-# --- dimensionality guard -------------------------------------------------------------------
 
 
 def test_require_dimensionality_accepts_matching_quantity() -> None:
@@ -92,9 +83,6 @@ def test_unit_error_is_a_madphy_error() -> None:
 def test_require_dimensionality_rejects_non_finite() -> None:
     with pytest.raises(UnitError, match="finite"):
         require_dimensionality(Q_(math.nan, "Pa"), "[pressure]")
-
-
-# --- pydantic field -------------------------------------------------------------------------
 
 
 @pytest.mark.parametrize(
@@ -173,9 +161,6 @@ def test_length_alias_validates_length() -> None:
 
     with pytest.raises(ValidationError):
         M(x="1 s")  # type: ignore[arg-type]
-
-
-# --- round trips ----------------------------------------------------------------------------
 
 
 def test_pickle_round_trip() -> None:

@@ -128,7 +128,7 @@ def test_ai_suggestion_waits_for_apply_or_skip(designed: AppApi) -> None:
     state = _wait(designed, designed.ai_suggest())
     rows = state["result"]["changes"]
     assert rows[0]["path"] == "nozzle.throat_curvature_ratio" and rows[0]["new"] == "1.5"
-    assert designed.state()["spec_path"] == before  # nothing applied yet
+    assert designed.state()["spec_path"] == before
     designed.ai_skip()
     assert designed.state()["suggestion"] is False
 
@@ -146,9 +146,6 @@ def test_only_one_job_at_a_time(designed: AppApi) -> None:
         designed.ai_answer()
     gate.set()
     _wait(designed, job)
-
-
-# --- server -------------------------------------------------------------------------------
 
 
 def _post(url: str, token: str | None, args: list[Any]) -> tuple[int, Any]:
@@ -198,7 +195,7 @@ def test_problem_statement_rounds_and_accept(tmp_path: Path) -> None:
     assert "spec" not in rounds[0]
     assert state["result"]["choices"][1]["path"] == "mixture_ratio"
     assert any(line.startswith("round 2") for line in state["log"])
-    assert not (tmp_path / "ai_specs").exists()  # nothing saved before Accept
+    assert not (tmp_path / "ai_specs").exists()
     opened = api.problem_accept(2)
     assert opened["name"] == "student-kerolox-ai1"
     assert "chosen by AI: mixture_ratio" in opened["resolved"]["description"]

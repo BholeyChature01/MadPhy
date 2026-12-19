@@ -58,7 +58,7 @@ def rect_area(width: Quantity, height: Quantity) -> Quantity:
     output="[area]",
 )
 def wrong_output(x: Quantity) -> Quantity:
-    return x  # declared [area] but returns [length]: a deliberate bug
+    return x
 
 
 @model(
@@ -70,9 +70,6 @@ def wrong_output(x: Quantity) -> Quantity:
 )
 def scaled(x: Quantity, n: int) -> Quantity:
     return x * n
-
-
-# --- Citation / Source ----------------------------------------------------------------------
 
 
 def test_equation_source_requires_citation() -> None:
@@ -108,9 +105,6 @@ def test_citation_short_text() -> None:
     assert "Sutton" in c.short() and "2017" in c.short() and "Eq. 3-25" in c.short()
 
 
-# --- Uncertainty / ValidRange ---------------------------------------------------------------
-
-
 def test_uncertainty_default_is_explicitly_unquantified() -> None:
     u = Uncertainty()
     assert u.kind == "unquantified"
@@ -133,9 +127,6 @@ def test_valid_range_contains_and_dimension_consistency() -> None:
         ValidRange(min=Q_(1.0, "m"), max=Q_(2.0, "s"))
     with pytest.raises(ValidationError):
         ValidRange(min=Q_(2.0, "m"), max=Q_(1.0, "m"))
-
-
-# --- @model decorator -----------------------------------------------------------------------
 
 
 def test_model_attaches_info() -> None:
@@ -211,9 +202,6 @@ def test_get_model_info_on_plain_function_fails() -> None:
 
     with pytest.raises(ProvenanceError):
         get_model_info(plain)
-
-
-# --- Value / ProvenanceGraph ----------------------------------------------------------------
 
 
 def _graph_with_inputs(width: str = "2 m") -> tuple[ProvenanceGraph, Value, Value]:
@@ -313,7 +301,7 @@ def test_graph_json_round_trip() -> None:
     back = ProvenanceGraph.model_validate_json(text)
     assert back.get(a.id) == a
     assert [v.id for v in back.values()] == [v.id for v in g.values()]
-    json.loads(text)  # valid JSON
+    json.loads(text)
 
 
 def test_graph_rejects_tampered_id_on_load() -> None:
@@ -322,9 +310,6 @@ def test_graph_rejects_tampered_id_on_load() -> None:
     data["nodes"][0]["quantity"]["value"] = 999.0
     with pytest.raises(ValidationError, match="id"):
         ProvenanceGraph.model_validate(data)
-
-
-# --- NotComputed ----------------------------------------------------------------------------
 
 
 def test_not_computed_requires_reason_and_serializes() -> None:

@@ -10,7 +10,6 @@ import pytest
 
 from madphy.geometry.meshcheck import check_mesh, check_stl, check_stl_full, read_stl, write_stl
 
-# Unit cube, outward-facing triangles (counter-clockwise seen from outside).
 CUBE_V = np.array(
     [[0, 0, 0], [1, 0, 0], [1, 1, 0], [0, 1, 0], [0, 0, 1], [1, 0, 1], [1, 1, 1], [0, 1, 1]],
     dtype=float,
@@ -18,17 +17,17 @@ CUBE_V = np.array(
 CUBE_F = np.array(
     [
         [0, 2, 1],
-        [0, 3, 2],  # z = 0 (normal -z)
+        [0, 3, 2],
         [4, 5, 6],
-        [4, 6, 7],  # z = 1
+        [4, 6, 7],
         [0, 1, 5],
-        [0, 5, 4],  # y = 0
+        [0, 5, 4],
         [2, 3, 7],
-        [2, 7, 6],  # y = 1
+        [2, 7, 6],
         [1, 2, 6],
-        [1, 6, 5],  # x = 1
+        [1, 6, 5],
         [0, 4, 7],
-        [0, 7, 3],  # x = 0
+        [0, 7, 3],
     ]
 )
 
@@ -59,7 +58,7 @@ def test_unit_cube_is_closed_genus_zero_volume_one() -> None:
 
 
 def test_open_cube_reports_boundary() -> None:
-    r = check_mesh(CUBE_V, CUBE_F[2:])  # remove the z=0 face
+    r = check_mesh(CUBE_V, CUBE_F[2:])
     assert not r.watertight
     assert r.boundary_edges == 4
 
@@ -73,7 +72,6 @@ def test_flipped_triangle_reports_inconsistent_orientation() -> None:
 
 
 def test_nonmanifold_edge_detected() -> None:
-    # Two cubes sharing exactly one edge, with the second cube's vertices welded onto it.
     V2 = CUBE_V + np.array([1.0, 1.0, 0.0])
     V = np.concatenate([CUBE_V, V2])
     F = np.concatenate([CUBE_F, CUBE_F + 8])
@@ -87,7 +85,6 @@ def test_torus_genus_one_and_volume() -> None:
     r = check_mesh(V, F)
     assert r.watertight
     assert r.genus == [1]
-    # Inscribed polygons lose a leading-order fraction (2 pi/k)^2 / 6 per direction.
     shrink = 1 - (2 * math.pi / m) ** 2 / 6 - (2 * math.pi / n) ** 2 / 6
     assert r.volume == pytest.approx(2 * math.pi**2 * R * rr**2 * shrink, rel=2e-4)
 
@@ -102,7 +99,6 @@ def test_two_components() -> None:
 
 
 def test_internal_cavity_has_negative_component_volume() -> None:
-    # 3x3x3 cube with an inward-facing unit cube inside: solid volume 26, cavity -1.
     outer = CUBE_V * 3.0
     inner = CUBE_V + 1.0
     V = np.concatenate([outer, inner])
@@ -119,13 +115,12 @@ def test_stl_round_trip(tmp_path: Path, binary: bool) -> None:
     p = tmp_path / "cube.stl"
     write_stl(p, CUBE_V, CUBE_F, binary=binary)
     V, F = read_stl(p)
-    assert len(V) == 8 and len(F) == 12  # vertices welded back together
+    assert len(V) == 8 and len(F) == 12
     r = check_stl(p)
     assert r.watertight and r.volume == pytest.approx(1.0)
 
 
 def test_degenerate_triangles_reported_and_droppable(tmp_path: Path) -> None:
-    # Add a zero-area sliver on an existing edge: it breaks manifoldness until dropped.
     F = np.concatenate([CUBE_F, [[0, 1, 1]]])
     raw = check_mesh(CUBE_V, F)
     assert raw.degenerate_triangles == 1 and not raw.watertight

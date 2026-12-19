@@ -33,7 +33,7 @@ def test_minimum_length_bell_vs_rp1104_fig2(p: dict[str, Any]) -> None:
     g = BELL["gamma"]
     m = mach_from_area_ratio(Q_(p["area_ratio"], ""), Q_(g, ""), "supersonic").m_as("")
     nz = minimum_length_nozzle(m, g, axisymmetric=BELL["axisymmetric"])
-    length = (nz.x[-1] - nz.x[0]) / (2.0 * nz.y[0])  # throat radius is the unit length
+    length = (nz.x[-1] - nz.x[0]) / (2.0 * nz.y[0])
     ref = p["length_over_throat_diameter"]
     print(f"RP-1104 A_D={p['area_ratio']}: L/D_t {length:.3f} vs {ref} ({length / ref - 1:+.2%})")
     assert length == pytest.approx(ref, rel=BELL["rel_tol"])
@@ -47,9 +47,9 @@ def test_planar_plug_vs_mueller1971_table2() -> None:
     parameter (scale from the stated throat gap, throat where the contour reaches y_B)."""
     g, me = PLUG["gamma"], PLUG["mach_exit"]
     p = ideal_plug(me, g, axisymmetric=PLUG["axisymmetric"], n_char=200)
-    lip = PLUG["throat_gap_in"] * _area_ratio(me, g)  # lip half-height [in]
+    lip = PLUG["throat_gap_in"] * _area_ratio(me, g)
     xd, yd = np.array(PLUG["table2"]["x_in"]), np.array(PLUG["table2"]["y_in"])
-    tail = slice(int(np.argmax(yd)), None)  # the expansion side, y falling to the base
+    tail = slice(int(np.argmax(yd)), None)
     x_throat = float(np.interp(-p.y[0] * lip, -yd[tail], xd[tail]))
     xi, yi = x_throat + (p.x - p.x[0]) * lip, p.y * lip
     down = xd >= x_throat

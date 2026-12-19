@@ -22,7 +22,7 @@ EXAMPLES = Path(__file__).resolve().parents[3] / "examples"
 def _spec(name: str, **nozzle: Any) -> RocketEngineSpec:
     data = json.loads((EXAMPLES / name / "spec.json").read_text(encoding="utf-8"))
     data["nozzle"] |= nozzle
-    data.pop("assembly", None)  # the plain wall; the featured engine is in test_assembly.py
+    data.pop("assembly", None)
     return RocketEngineSpec.model_validate(data)
 
 
@@ -91,7 +91,7 @@ def test_aerospike_plug_and_cowl_ring() -> None:
     assert cowl.x[-1] - cowl.x[0] == pytest.approx(_mm(c, "cowl_length"))
     assert np.all(cowl.r_in == pytest.approx(r_lip))
     assert np.all(cowl.r_out - cowl.r_in == pytest.approx(_mm(c, "wall_thickness")))
-    assert plug.r_out.max() < r_lip  # disjoint: two components expected
+    assert plug.r_out.max() < r_lip
 
 
 def test_cli_geometry_build_from_a_run_dir(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -107,8 +107,6 @@ def test_cli_geometry_build_from_a_run_dir(tmp_path: Path, monkeypatch: pytest.M
     calls: list[str] = []
     monkeypatch.setattr(build_mod, "_run_backend", _fake(True, calls))
     runner = CliRunner()
-    # Geometry is built only for designs whose checks pass; the example's structure section
-    # fails honestly (room-temperature yield), so build from a copy without it.
     data = json.loads((EXAMPLES / "kerolox_5kN_bell" / "spec.json").read_text(encoding="utf-8"))
     del data["nozzle"]["cooling"]["structure"]
     spec = tmp_path / "spec.json"
@@ -123,9 +121,7 @@ def test_cli_geometry_build_from_a_run_dir(tmp_path: Path, monkeypatch: pytest.M
     summary = json.loads((out / "geometry.json").read_text(encoding="utf-8"))
     assert "not structurally checked" in summary["label"]
     assert summary["mesh_check"]["components_expected"] == 1
-    # the design run itself is untouched by the geometry subfolder
     assert runner.invoke(app, ["verify", str(run_dir)]).exit_code == 0
-    # a tampered design card is refused
     card = run_dir / "design_card.json"
     card.write_text(card.read_text(encoding="utf-8") + " ", encoding="utf-8")
     res = runner.invoke(app, ["geometry", "build", str(run_dir)])
@@ -149,7 +145,7 @@ def test_failing_design_builds_only_on_request_and_is_stamped(
     monkeypatch.setattr(build_mod, "_run_backend", _fake(True, []))
     runner = CliRunner()
     runs = tmp_path / "runs"
-    spec = failing_bell_spec(tmp_path)  # fails structural_allowable_temperature
+    spec = failing_bell_spec(tmp_path)
     assert runner.invoke(app, ["design", str(spec), "--runs-dir", str(runs)]).exit_code == 1
     (run_dir,) = [p for p in runs.iterdir() if p.is_dir()]
     cmd = ["geometry", "build", str(run_dir), "--kernel", "cadquery"]
@@ -157,7 +153,7 @@ def test_failing_design_builds_only_on_request_and_is_stamped(
     assert res.exit_code == EXIT_INPUT_ERROR and "design checks failed" in res.output
     assert not (run_dir / "geometry").exists()
     res = runner.invoke(app, [*cmd, "--allow-failed-checks"])
-    assert res.exit_code == EXIT_CHECKS_FAILED, res.output  # built, but the design still fails
+    assert res.exit_code == EXIT_CHECKS_FAILED, res.output
     assert "NOT FOR MANUFACTURE" in res.output
     (out,) = (run_dir / "geometry").iterdir()
     assert out.name.endswith("-CHECKS-FAILED")

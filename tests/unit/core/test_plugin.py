@@ -74,7 +74,7 @@ def test_discover_from_entry_points(monkeypatch: pytest.MonkeyPatch, empty_regis
         name = "toy"
 
         def load(self) -> Callable[[], ToyPlugin]:
-            return ToyPlugin  # a factory
+            return ToyPlugin
 
     monkeypatch.setattr(plugin_mod, "entry_points", lambda group: [FakeEP()])
     discover_plugins()

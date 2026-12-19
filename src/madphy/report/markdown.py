@@ -57,7 +57,7 @@ def _cell(text: object) -> str:
 
 def _fmt(value: Value) -> str:
     q = value.quantity
-    if is_array(q):  # full list stays in design.json; the report shows a summary
+    if is_array(q):
         lo, hi = q.min(), q.max()
         return f"{q.magnitude.size} points, {lo.magnitude:.6g} to {hi.magnitude:.6g} {q.units:~P}"
     return format(q, ".6g~P")
@@ -135,7 +135,7 @@ def _assumptions_section(design: Design) -> list[str]:
     for a in design.assumptions:
         if a not in seen:
             seen.append(a)
-    by_text: dict[str, list[str]] = {}  # one line per assumption, listing every model using it
+    by_text: dict[str, list[str]] = {}
     for v in design.graph.values():
         for a in v.provenance.assumptions:
             models = by_text.setdefault(a, [])

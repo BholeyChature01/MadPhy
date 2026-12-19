@@ -20,12 +20,10 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-# ADR-0003 kernels: CadQuery here; PicoGK is the C# helper in tools/picogk_helper (.NET 10 SDK).
 geometry = ["cadquery>=2.8,<2.9"]
 ai = [
     "anthropic>=2.18.0",
 ]
-# Desktop app window (madphy app); without it the app opens in the default browser.
 app = ["pywebview>=5"]
 
 [dependency-groups]
@@ -64,7 +62,6 @@ src = ["src", "plugins", "tests"]
 select = ["E", "W", "F", "I", "UP", "B", "SIM", "N", "RUF"]
 
 [tool.ruff.lint.per-file-ignores]
-# V (vertices) and F (faces) are the standard mesh notation.
 "src/madphy/geometry/meshcheck.py" = ["N803", "N806"]
 "tests/unit/geometry/test_meshcheck.py" = ["N803", "N806"]
 

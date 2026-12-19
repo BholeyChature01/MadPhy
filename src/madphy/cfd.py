@@ -24,7 +24,6 @@ from madphy.core.run import load_run_design
 
 __all__ = ["MESH_LEVELS", "CfdRun", "find_su2", "run_cfd", "run_su2"]
 
-# Discretization settings (axial cells, radial cells), refinement ratio 2; not physics.
 MESH_LEVELS: dict[str, tuple[int, int]] = {
     "coarse": (100, 16),
     "medium": (200, 32),
@@ -38,7 +37,7 @@ CONFIG = "nozzle.cfg"
 @dataclass(frozen=True)
 class CfdRun:
     case_dir: Path
-    comparison: Any  # the plugin's comparison result (rows, tolerance_pct, passed)
+    comparison: Any
 
 
 def find_su2(explicit: str | None) -> list[str]:
@@ -65,7 +64,7 @@ def run_su2(
     cancel: threading.Event | None = None,
 ) -> None:
     """Run ``command nozzle.cfg`` in ``case_dir``, streaming its output; stop on ``cancel``."""
-    threads = str(max(1, (os.cpu_count() or 2) // 2))  # leave half the cores free
+    threads = str(max(1, (os.cpu_count() or 2) // 2))
     args = [*command, "-t", threads, CONFIG] if len(command) == 1 else [*command, CONFIG]
     log(f"running: {' '.join(args)} (in {case_dir})")
     with (case_dir / "su2.log").open("w", encoding="utf-8") as out:

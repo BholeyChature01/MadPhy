@@ -18,7 +18,7 @@ def test_prediction_rises_as_voxels_shrink() -> None:
     sizes = [0.4, 0.2, 0.1, 0.05]
     preds = [predict_picogk_peak_gb(v) for v in sizes]
     assert preds == sorted(preds)
-    assert preds[-1] > 17  # 0.05 mm crashed above ~17 GB in the evaluation
+    assert preds[-1] > 17
 
 
 def test_picogk_within_budget() -> None:
@@ -47,9 +47,6 @@ def test_cadquery_requested() -> None:
     assert (c.backend, c.fallback, c.predicted_peak_gb) == ("cadquery", False, None)
 
 
-# Engine builds measured at 0.2 mm (PicoGK peak working set) against Solids.surface_area():
-# plain kerolox bell 242.6e3 mm2 -> 3.58 GB, plain aerospike 35.7e3 -> 0.88 GB,
-# featured kerolox engine (90 channels) 521.8e3 -> 5.04 GB.
 @pytest.mark.parametrize(
     ("area_mm2", "measured_gb", "rel"),
     [(521.8e3, 5.04, 0.30), (242.6e3, 3.58, 0.30), (35.7e3, 0.88, 0.30)],

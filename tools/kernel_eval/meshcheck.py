@@ -56,9 +56,6 @@ class MeshReport:
         return d
 
 
-# --- STL I/O ---------------------------------------------------------------------------------
-
-
 def _weld(tri_vertices: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
     """Merge bit-identical float32 vertex coordinates. Input shape is (m, 3, 3).
 
@@ -91,7 +88,6 @@ def read_stl(path: str | Path) -> tuple[np.ndarray, np.ndarray]:
         (n,) = struct.unpack_from("<I", head, 80)
         if 84 + 50 * n == size:
             rec = np.dtype([("n", "<f4", 3), ("v", "<f4", (3, 3)), ("attr", "<u2")], align=False)
-            # memmap: pages are read on demand instead of holding the whole file in RAM
             tris = np.memmap(path, dtype=rec, mode="r", offset=84, shape=(n,))["v"]
             return _weld(tris)
     text = path.read_text(encoding="ascii", errors="replace")
@@ -122,9 +118,6 @@ def write_stl(path: str | Path, V: np.ndarray, F: np.ndarray, *, binary: bool = 
         lines += ["endloop", "endfacet"]
     lines.append("endsolid mesh")
     Path(path).write_text("\n".join(lines) + "\n", encoding="ascii")
-
-
-# --- checks ----------------------------------------------------------------------------------
 
 
 def _tri_stats(V: np.ndarray, F: np.ndarray, chunk: int = 1 << 20) -> tuple[np.ndarray, np.ndarray]:
@@ -158,7 +151,6 @@ def check_mesh(
         degenerate_mask = degenerate_mask[~degenerate_mask]
     n = len(V)
 
-    # Edges as single int64 keys a*n + b; 1-D sorts are far lighter than unique(axis=0) on rows.
     a = F.ravel().astype(np.int64)
     b = F[:, [1, 2, 0]].ravel().astype(np.int64)
     _, dir_counts = np.unique(a * n + b, return_counts=True)

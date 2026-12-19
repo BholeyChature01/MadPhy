@@ -1,11 +1,7 @@
-// 3D preview built from the geometry builder's parts and cuts (mm), not from the built mesh.
-// Axis = +x. Parts are lathes of r_in/r_out; channels are annular-sector tubes of angular width
-// phi(x) = 2 pi / N - rib / r_in (madphy.geometry.parts); holes are cylinders.
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/OrbitControls.js";
 
 const SEG = 128;
-// Sequential single-hue ramp (dataviz reference blue, dark mode: low = dark, high = light).
 const RAMP = ["#0e3d7e", "#1757ac", "#2370cd", "#338ced", "#6aabf1", "#9dc8f7", "#cce3fd"].map((c) => new THREE.Color(c));
 const ramp = (t) => {
   const u = Math.min(1, Math.max(0, t)) * (RAMP.length - 1), i = Math.min(RAMP.length - 2, Math.floor(u));
@@ -20,8 +16,6 @@ const interp = (xs, ys, x) => {
 };
 const thin = (n, max) => { const s = Math.max(1, Math.ceil(n / max)), out = []; for (let i = 0; i < n; i += s) out.push(i); if (out[out.length - 1] !== n - 1) out.push(n - 1); return out; };
 
-// Lathe angle phi puts a point at (y, z) = (-r sin phi, r cos phi) after the axis rotation.
-// The cut-away removes a 90 degree wedge facing the default camera.
 const WEDGE_MID = -0.35, WEDGE_HALF = Math.PI / 4;
 const PHI0 = WEDGE_MID + WEDGE_HALF, PHI_LEN = 2 * Math.PI - 2 * WEDGE_HALF;
 const inWedge = (y, z) => {
@@ -32,12 +26,11 @@ const inWedge = (y, z) => {
 function lathe(xs, rs, cut) {
   const pts = xs.map((x, i) => new THREE.Vector2(Math.max(rs[i], 1e-4), x));
   const g = cut ? new THREE.LatheGeometry(pts, SEG, PHI0, PHI_LEN) : new THREE.LatheGeometry(pts, SEG);
-  g.rotateZ(-Math.PI / 2); // lathe axis (y) -> x
+  g.rotateZ(-Math.PI / 2);
   return g;
 }
 
 function section(part, angle) {
-  // The part's (x, r) profile as a flat face in the plane at lathe angle `angle`.
   const shape = new THREE.Shape();
   const n = part.x.length;
   shape.moveTo(part.x[0], part.r_out[0]);

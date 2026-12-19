@@ -132,7 +132,6 @@ def run_watched(
         t.start()
 
     k32 = _k32() if sys.platform == "win32" else None
-    # PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_VM_READ
     handle = k32.OpenProcess(0x1000 | 0x0010, 0, proc.pid) if k32 else None
     peak = 0.0
     killed = cancelled = False
@@ -153,7 +152,7 @@ def run_watched(
                 time.sleep(poll_s)
         proc.wait()
         c = _counters(k32, handle) if k32 and handle else None
-        if c is not None:  # the handle keeps the exited process's counters readable
+        if c is not None:
             peak = max(peak, c.PeakWorkingSetSize / _GB, c.PeakPagefileUsage / _GB)
     finally:
         if k32 and handle:

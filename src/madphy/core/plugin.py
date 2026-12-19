@@ -46,7 +46,6 @@ EXTRA_PLUGINS_ENV = "MADPHY_EXTRA_PLUGINS"
 class DomainPlugin(Protocol):
     name: str
     spec_model: type[SpecBase]
-    # Design -> list[madphy.geometry.parts.RevolvedPart], or None if the domain has no solids
     geometry_builder: Callable[..., Any] | None
     export_targets: Sequence[str]
 
@@ -94,7 +93,7 @@ def clear_plugins() -> None:
 
 def _instantiate(obj: object, origin: str) -> object:
     if isinstance(obj, type) or (callable(obj) and not isinstance(obj, DomainPlugin)):
-        return obj()  # a class or factory function
+        return obj()
     if isinstance(obj, DomainPlugin):
         return obj
     raise PluginError(f"{origin}: {obj!r} is neither a plugin nor a plugin factory")

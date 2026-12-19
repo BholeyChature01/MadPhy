@@ -43,8 +43,6 @@ def test_area_is_mass_flow_over_orifice_flux() -> None:
 
 
 def test_supply_state_is_throttled_at_constant_enthalpy() -> None:
-    # Hot methane from the jacket at 50 bar, throttled to a 24 bar manifold (calibration
-    # orifice): the manifold enthalpy is the supply enthalpy, not h(T_supply, p_manifold).
     hot = {
         **LOX,
         "propellant": "CH4(L)",
@@ -73,7 +71,6 @@ def test_triplet_has_two_oxidizer_holes_per_element() -> None:
 
 
 def test_momentum_ratio_is_eq_4_42() -> None:
-    # SP-125 Sample Calc 4-8 (A-1): (121 ft/s x 1941 lb/s) / (144 ft/s x 827 lb/s) = 1.97.
     rm = inj.momentum_ratio(
         oxidizer_mass_flow=Q_(1941, "lb/s"),
         oxidizer_injection_velocity=Q_(121, "ft/s"),
@@ -82,8 +79,6 @@ def test_momentum_ratio_is_eq_4_42() -> None:
     )
     assert rm.m == pytest.approx(1.97, abs=0.005)
 
-
-# --- end to end: the methalox example with an injector section -------------------------------
 
 INJ = {
     "type": "triplet_ofo",
@@ -98,7 +93,7 @@ INJ = {
 def _design(change: dict[str, Any] | None = None, **top: Any) -> Any:
     data = json.loads((EXAMPLES / "methalox_5kN_bell" / "spec.json").read_text(encoding="utf-8"))
     data["injector"] = {**INJ, **(change or {})}
-    del data["nozzle"]["cooling"]["structure"]  # its honest failure is tested elsewhere
+    del data["nozzle"]["cooling"]["structure"]
     data |= top
     return PLUGIN.design(RocketEngineSpec.model_validate(data))
 
@@ -116,7 +111,6 @@ def test_example_with_injector_sizes_and_passes() -> None:
     pi, pc = (d.card[k].quantity.m_as("bar") for k in ("injector_end_pressure", "chamber_pressure"))
     assert pi > pc
     assert d.card["fuel_manifold_pressure"].quantity.m_as("bar") == pytest.approx(pi + 4)
-    # Hot gaseous methane from the jacket: a much faster jet than the liquid oxygen.
     v = {s: d.card[f"{s}_injection_velocity"].quantity.m_as("m/s") for s in ("fuel", "oxidizer")}
     assert v["fuel"] > 5 * v["oxidizer"]
 
@@ -134,7 +128,7 @@ def test_spec_without_injector_reports_not_computed() -> None:
     [
         ({"fuel_discharge_coefficient": 0.95}, "injector_discharge_coefficient_range", "warn"),
         ({"oxidizer_pressure_drop": "2 bar"}, "injector_pressure_drop_fraction", "warn"),
-        ({"fuel_pressure_drop": "30 bar"}, "injector_choked", "warn"),  # p_c/p_m ~ 0.4
+        ({"fuel_pressure_drop": "30 bar"}, "injector_choked", "warn"),
         ({"fuel_pressure_drop": "35 bar"}, "fuel_injection_pressure_available", "fail"),
     ],
 )
@@ -143,7 +137,6 @@ def test_each_injector_check_trips(change: dict[str, Any], check: str, status: s
 
 
 def test_unsupported_oxidizer_fails_sizing_loudly() -> None:
-    # Gaseous O2 has no injector fluid model yet: the sizing fails, it is not skipped.
     d = _design(propellants={
         "fuel": {"name": "CH4(L)", "temperature": "111.64 K"},
         "oxidizer": {"name": "O2", "temperature": "300 K"},

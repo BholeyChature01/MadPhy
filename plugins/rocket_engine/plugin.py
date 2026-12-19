@@ -38,7 +38,7 @@ from rocket_engine.verify.checks import rocket_checks
 
 __all__ = ["PLUGIN", "RocketEnginePlugin"]
 
-_CURVE_POINTS = 21  # display resolution of performance-vs-ambient curves, not physics
+_CURVE_POINTS = 21
 
 _CEA_OUTPUTS = (
     cr.CHAMBER_TEMPERATURE,
@@ -67,21 +67,16 @@ _L0_MODELS = (
 class RocketEnginePlugin:
     name = "rocket_engine"
     spec_model: type[SpecBase] = RocketEngineSpec
-    # design -> list[RevolvedPart] (madphy.geometry.parts); built by madphy.geometry.build
     geometry_builder: Callable[..., Any] | None = staticmethod(engine_parts)
     export_targets: Sequence[str] = ("su2",)
-    # Phase 7 (optional plugin hooks, read by ``madphy cfd``)
     cfd_export = staticmethod(export_case)
     cfd_compare = staticmethod(compare_case)
-    # ADR-0005: CEA outputs the AI's hand calculation may start from (it cannot do equilibrium
-    # chemistry by hand); every other computed value it must work out itself.
     ai_givens: Sequence[str] = (
         "chamber_temperature",
         "chamber_gamma",
         "chamber_molar_mass",
         "throat_gamma",
     )
-    # Card entries shown first in the desktop app's overview (missing ones are skipped).
     headline: Sequence[str] = (
         "thrust",
         "specific_impulse",
@@ -143,7 +138,7 @@ class RocketEnginePlugin:
         }
         cea: dict[str, Value] = {}
         for out in _CEA_OUTPUTS:
-            if out.key != exit_key:  # the given exit quantity is already on the card
+            if out.key != exit_key:
                 cea[out.key] = put(out.key, g.evaluate(getattr(out, mode), **cea_args))
         eps = cea.get("area_ratio", exit_value)
         cstar = cea["characteristic_velocity"]

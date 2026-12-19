@@ -244,7 +244,7 @@ MODELS = (liner_mid_radius, liner_stress, liner_rib_span_stress, jacket_hoop_str
 
 _HOT, _COLD = "hot_wall_temperature_profile", "coolant_wall_temperature_profile"
 _TABLE = "sourced material table, linear interpolation between points; no extrapolation"
-_KINDS = {  # kind -> (table property, inputs, output, assumption)
+_KINDS = {
     "liner_yield_strength": (
         "yield_strength",
         (_HOT, _COLD),
@@ -378,7 +378,7 @@ def design_structure(d: Design, spec: RocketEngineSpec) -> None:
     )
     liner_args: dict[str, Any] = {k: v(k) for k in liner_keys} | {
         "thermal_expansion": v(alpha),
-        "liner_thickness": v("liner_thickness_profile"),  # per segment (cooling stations)
+        "liner_thickness": v("liner_thickness_profile"),
     }
     d.put("liner_stress_profile", g.evaluate(liner_rib_span_stress, **liner_args))
     jacket_keys = (

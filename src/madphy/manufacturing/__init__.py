@@ -67,7 +67,7 @@ def list_rules() -> list[str]:
 
 def load_rules(name: str) -> ProcessRules:
     path = _DIR / f"{name}.json"
-    if not name.isidentifier() or not path.is_file():  # names may come from specs: no paths
+    if not name.isidentifier() or not path.is_file():
         known = ", ".join(list_rules())
         raise ManufacturingError(f"unknown manufacturing rules {name!r}; known: {known}")
     return ProcessRules.model_validate(json.loads(path.read_text(encoding="utf-8")))
@@ -79,7 +79,7 @@ class Features:
 
     sizes: dict[str, float]
     passages: set[str] = field(default_factory=set)
-    links: list[tuple[str, str]] = field(default_factory=list)  # undirected; OUTSIDE is a node
+    links: list[tuple[str, str]] = field(default_factory=list)
 
 
 def _reachable(links: list[tuple[str, str]]) -> set[str]:

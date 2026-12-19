@@ -61,12 +61,9 @@ __all__ = [
     "layout",
 ]
 
-# Discretization settings, not physics.
-PROFILE_STEP_MM = 0.25  # wall resampling: keeps the corner-averaged slope to one step
-# Featured-engine stations: the fewest wall points whose chords stay within this of the 0.25 mm
-# wall polyline (inner and outer); straight runs keep only their ends. Same as the STL tolerance.
+PROFILE_STEP_MM = 0.25
 CHORD_TOLERANCE_MM = 0.01
-EXTEND_MM = 1.0  # cut tools reach this far past the surface they open through
+EXTEND_MM = 1.0
 
 FArr = NDArray[np.float64]
 
@@ -158,8 +155,6 @@ class Layout:
                 raise GeometryError(f"cannot lay out the engine: {key!r} is not computed")
             return round(float(v.quantity.m_as("")))
 
-        # shortcut: geometry builds constant channels only; add tapered and bifurcated channel
-        # arrays when a varying-station design must be printed
         for key in ("channel_station_count", "channel_station_height",
                     "channel_station_rib_width", "channel_station_liner_thickness"):  # fmt: skip
             col = d.card.get(key)
@@ -175,11 +170,9 @@ class Layout:
         self.n_ch, self.rib = n("channel_count"), _f(d, "rib_width")
         mh, ml = a("coolant_manifold", "height"), a("coolant_manifold", "length")
         self.t, self.tl, self.h, self.to, self.mh = t, tl, h, to, mh
-        # coolant rings (cavity x ranges): outlet at the injector end, inlet at the exit
         self.rings = {"outlet": (xf + to, xf + to + ml), "inlet": (xe - to - ml, xe - to)}
         self.d_cp = a("coolant_manifold", "port_diameter")
 
-        # injector
         g = "injector"
         face, gh, sep = (
             a(g, "face_thickness"),
@@ -201,7 +194,7 @@ class Layout:
         self.groove = (xf - face - gh, xf - face)
         self.dome = (self.xb + back, self.xb + back + dh)
         self.face = face
-        self.rb = float(self.outer_r(np.array([xf]))[0])  # body radius = wall outer at the face
+        self.rb = float(self.outer_r(np.array([xf]))[0])
         self.d_pc, self.r_pc = (
             a("chamber_pressure_port", "diameter"),
             a("chamber_pressure_port", "radius"),
@@ -217,8 +210,6 @@ class Layout:
                 a(fl, "bolt_hole_diameter"),
             )
         self.rc = rc
-
-    # -- profiles ------------------------------------------------------------------------------
 
     def _boss_weight(self, x: FArr) -> FArr:
         w = np.zeros_like(x)
@@ -238,8 +229,6 @@ class Layout:
     def _oxidizer_r(self, x: float, sign: int) -> float:
         """Axis radius of the outer (+1) or inner (-1) oxidizer hole at x."""
         return self.re + sign * (self.s + (self.xf - x) * math.tan(self.alpha))
-
-    # -- checks --------------------------------------------------------------------------------
 
     @cached_property
     def clearances(self) -> dict[str, float]:
@@ -358,8 +347,6 @@ class Layout:
             w = 2 * math.pi * float(self._offset(xm, self.tl)[0]) / self.n_ch - self.rib
             ratios.append((x1 - x0) * (self.h + self.mh) / (self.n_ch * w * self.h))
         return min(ratios)
-
-    # -- solids --------------------------------------------------------------------------------
 
     @cached_property
     def _key_x(self) -> FArr:

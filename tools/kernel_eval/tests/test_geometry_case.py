@@ -24,7 +24,7 @@ def test_contour_end_and_throat_radii() -> None:
     assert C.r(np.array([C.x_min]))[0] == pytest.approx(CASE.p["contour"]["chamber_radius"])
     assert C.r(np.array([C.x_max]))[0] == pytest.approx(CASE.p["contour"]["exit_radius"])
     assert C.r(np.array([0.0]))[0] == pytest.approx(CASE.p["contour"]["throat_radius"])
-    assert r.min() == pytest.approx(CASE.p["contour"]["throat_radius"], abs=1e-6)  # grid
+    assert r.min() == pytest.approx(CASE.p["contour"]["throat_radius"], abs=1e-6)
 
 
 def test_contour_is_c1_continuous_at_breakpoints() -> None:

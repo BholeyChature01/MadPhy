@@ -33,7 +33,7 @@ __all__ = [
     "throat_radius",
 ]
 
-REFERENCE_CONE_HALF_ANGLE_DEG = 15.0  # NASA SP-8120 p. 12 ("80% bell" convention)
+REFERENCE_CONE_HALF_ANGLE_DEG = 15.0
 
 _CITES = (
     ALDO_ARGROW_1994.model_copy(update={"locator": "p. 332, eqs. (1a)-(1b), Fig. 1"}),
@@ -47,7 +47,6 @@ _ASSUMPTIONS = (
 )
 _INPUTS = {"throat_area": "[area]", "area_ratio": "[]", "throat_gamma": "[]"}
 
-# Smallest rho_S / y_S in TM 1147's comparison with Oswatitsch and Rothstein (p. 18 table).
 SAUER_COMPARED_MIN_RATIO = 10.0 / 3.0
 _ROUNDED_CITES = (
     *_CITES,

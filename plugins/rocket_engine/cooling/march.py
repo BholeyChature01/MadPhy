@@ -58,7 +58,7 @@ __all__ = [
 STEP_M = 1.0e-3
 """Wall-length step of the march (discretization, not physics; refinement test in tests)."""
 
-GN_RE_RANGE, GN_PR_RANGE = (3.0e3, 5.0e6), (0.5, 2000.0)  # Gnielinski range (Incropera eq. 8.62)
+GN_RE_RANGE, GN_PR_RANGE = (3.0e3, 5.0e6), (0.5, 2000.0)
 
 FloatArray = NDArray[np.float64]
 IntArray = NDArray[np.int64]
@@ -99,7 +99,7 @@ def segment_geometry(
 class CoolingInputs:
     """Everything the march needs, in SI floats (hashable, so the march can be cached)."""
 
-    wall_x: tuple[float, ...]  # inner-wall profile, injector face to exit [m]
+    wall_x: tuple[float, ...]
     wall_r: tuple[float, ...]
     throat_radius: float
     chamber_temperature: float
@@ -115,20 +115,19 @@ class CoolingInputs:
     mass_flow: float
     inlet_temperature: float
     inlet_pressure: float
-    coolant: str  # CEA propellant name
+    coolant: str
     material: str
     step: float = STEP_M
-    # Taylor (NASA TM X-52437) is opt-in, for hydrogen; designs use Gnielinski (owner's choice)
     coolant_correlation: Literal["gnielinski", "taylor"] = "gnielinski"
 
 
 @dataclass(frozen=True)
 class CoolingResult:
-    x: FloatArray  # segment midpoints [m]
+    x: FloatArray
     hot_wall_temperature: FloatArray
     coolant_wall_temperature: FloatArray
-    heat_flux: FloatArray  # gas side [W/m^2]
-    coolant_temperature: FloatArray  # bulk, per segment
+    heat_flux: FloatArray
+    coolant_temperature: FloatArray
     coolant_pressure: FloatArray
     channel_width: FloatArray
     channel_count: IntArray
@@ -137,18 +136,18 @@ class CoolingResult:
     liner_thickness: FloatArray
     reynolds: FloatArray
     coolant_prandtl: FloatArray
-    wall_radius: FloatArray  # gas-side wall radius at the segment midpoint [m]
-    gas_pressure: FloatArray  # local static gas pressure, isentropic (NACA 1135 eq. 44) [Pa]
-    heat_load: float  # total [W]
-    coolant_enthalpy_rise: float  # m_dot * (h_out - h_in) [W]
+    wall_radius: FloatArray
+    gas_pressure: FloatArray
+    heat_load: float
+    coolant_enthalpy_rise: float
     outlet_temperature: float
     outlet_pressure: float
-    momentum_pressure_drop: float  # part of inlet - outlet pressure from acceleration [Pa]
-    boiling: int  # segments with T_wc >= T_sat (subcritical coolant)
-    correlation_out_of_range: int  # segments outside the selected correlation's range
+    momentum_pressure_drop: float
+    boiling: int
+    correlation_out_of_range: int
     laminar: int
     conductivity_clamped: int
-    stations_held: int  # segments outside the station table's x range (end values held)
+    stations_held: int
 
 
 def _segments(x: FloatArray, r: FloatArray, step: float) -> tuple[FloatArray, FloatArray]:
@@ -165,15 +164,15 @@ def _segments(x: FloatArray, r: FloatArray, step: float) -> tuple[FloatArray, Fl
 class ChannelLayout:
     """Wall segments and the channel geometry on them (no thermal solution)."""
 
-    x: FloatArray  # segment midpoints
+    x: FloatArray
     r: FloatArray
-    ds: FloatArray  # segment wall length
+    ds: FloatArray
     count: IntArray
     height: FloatArray
     rib_width: FloatArray
     liner_thickness: FloatArray
-    width: FloatArray  # 2 pi (r + t_w) / N - w_rib
-    held: int  # segments outside the station table's x range
+    width: FloatArray
+    held: int
 
 
 def channel_layout(
@@ -204,7 +203,7 @@ def march(c: CoolingInputs) -> CoolingResult:
     kt, kv = np.asarray(k_table.temperature_k), np.asarray(k_table.values)
 
     def kwall(t: float) -> float:
-        return float(np.interp(t, kt, kv))  # clamps outside the table; counted below
+        return float(np.interp(t, kt, kv))
 
     cool = coolant_for(c.coolant)
     lay = channel_layout(c.wall_x, c.wall_r, c.stations, c.step)
@@ -223,10 +222,10 @@ def march(c: CoolingInputs) -> CoolingResult:
     q_total = wetted = dp_momentum = 0.0
     boiling = db_bad = laminar = clamped = 0
     g_prev = v_prev = None
-    for i in reversed(range(n_seg)):  # counter-flow: exit -> injector face
+    for i in reversed(range(n_seg)):
         s = cool.state(p, h)
-        g = c.mass_flow / (n[i] * width[i] * h_ch[i])  # coolant mass flux per channel
-        if g_prev is not None and v_prev is not None:  # momentum from the previous segment
+        g = c.mass_flow / (n[i] * width[i] * h_ch[i])
+        if g_prev is not None and v_prev is not None:
             dpm = 0.5 * (g + g_prev) * (g / s.density - v_prev)
             p -= dpm
             dp_momentum += dpm
@@ -235,15 +234,13 @@ def march(c: CoolingInputs) -> CoolingResult:
             s = cool.state(p, h)
         g_prev, v_prev = g, g / s.density
         re = g * dh[i] / s.viscosity
-        x_d = (wetted + 0.5 * ds[i]) / dh[i]  # from the coolant inlet (Taylor's x/D)
+        x_d = (wetted + 0.5 * ds[i]) / dh[i]
 
         def h_coolant(
             twc: float, re: float = re, pr: float = s.prandtl, kc: float = s.conductivity,
             tb: float = s.temperature, x_d: float = x_d, d: float = dh[i],
         ) -> float:  # fmt: skip
             if c.coolant_correlation == "taylor":
-                # T_wc < T_b only at the solver's lower bracket (heat flows into the coolant);
-                # below x/D = 2 (range end) the entrance term grows without bound: hold x/D there
                 x_min = k.TAYLOR_RANGE["x_over_d"][0]
                 return k.taylor(re, pr, max(twc / tb, 1.0), max(x_d, x_min)) * kc / d
             return k.gnielinski(re, pr) * kc / d
@@ -266,7 +263,7 @@ def march(c: CoolingInputs) -> CoolingResult:
 
         def coolant_side_wall(twg: float, q: float, s_m: float = s_m, t: float = tw[i]) -> float:
             twc = twg
-            for _ in range(20):  # fixed point on k(T_mean); converges in a few steps
+            for _ in range(20):
                 new = twg - q * t / (kwall(0.5 * (twg + twc)) * s_m)
                 if abs(new - twc) < 1e-9:
                     break

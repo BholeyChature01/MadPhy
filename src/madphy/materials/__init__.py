@@ -44,7 +44,7 @@ class PropertyTable:
     citation: Citation
     temperature_k: tuple[float, ...]
     values: tuple[float, ...]
-    more_citations: tuple[Citation, ...] = ()  # further sources of a spliced table
+    more_citations: tuple[Citation, ...] = ()
 
     def at(self, temperature: Quantity) -> Quantity:
         """Scalar or array temperature in; the same shape out."""
@@ -100,7 +100,7 @@ def _section(material: str, prop: str, s: dict[str, Any], top: dict[str, Any]) -
 
 def load_material(name: str) -> MaterialTable:
     path = _DIR / f"{name}.json"
-    if not name.isidentifier() or not path.is_file():  # names come from specs: no paths
+    if not name.isidentifier() or not path.is_file():
         known = sorted(p.stem for p in _DIR.glob("*.json"))
         raise MaterialError(f"unknown material {name!r}; known: {', '.join(known)}")
     data = json.loads(path.read_text(encoding="utf-8"))

@@ -65,7 +65,7 @@ def test_rounded_bell_starts_level_and_keeps_the_sized_exit_area(rounded: Any) -
     x = rounded.card["nozzle_contour_x"].quantity.m_as("m")
     rt = rounded.card["throat_radius"].quantity.m_as("m")
     assert x[0] == 0.0 and r[0] == pytest.approx(rt, rel=1e-12)
-    assert (r[1] - r[0]) / (x[1] - x[0]) < 0.05  # level at the throat, not a corner
+    assert (r[1] - r[0]) / (x[1] - x[0]) < 0.05
     ratio = rounded.card["nozzle_start_line_mass_ratio"]
     assert isinstance(ratio, Value) and 0.97 < ratio.quantity.m < 1.0
     assert _check(rounded, "nozzle_contour_mass_conservation").status is CheckStatus.PASS
@@ -86,11 +86,10 @@ def test_sauer_range_warns_below_the_compared_ratios(rounded: Any) -> None:
 def test_legacy_cooling_only_ratio_keeps_the_corner() -> None:
     d = PLUGIN.design(RocketEngineSpec.model_validate(_data(None, 1.5)))
     assert "nozzle_start_line_mass_ratio" not in d.card
-    assert d.card["throat_curvature_ratio"].quantity.m == 1.5  # Bartz still gets it
+    assert d.card["throat_curvature_ratio"].quantity.m == 1.5
     assert _check(d, "sauer_start_line_range").status is CheckStatus.NOT_APPLICABLE
 
 
 def test_unreachable_ratio_is_a_spec_error_naming_the_field() -> None:
-    # R 1.0 already over-expands the axis past this engine's M_e ~2.5: a clean input error
     with pytest.raises(SpecError, match="throat_curvature_ratio"):
         PLUGIN.design(RocketEngineSpec.model_validate(_data(1.0, None, cooled=False)))

@@ -124,7 +124,7 @@ def petukhov_smooth_friction(reynolds: float) -> float:
 
 def gnielinski(reynolds: float, prandtl: float) -> float:
     """Nusselt number; roughness not credited (smooth-tube f, conservative)."""
-    if reynolds <= 1000.0:  # Nu <= 0: the correlation has no laminar branch
+    if reynolds <= 1000.0:
         raise ValueError(f"Gnielinski: laminar coolant flow (Re = {reynolds:.0f}), no correlation")
     f8 = petukhov_smooth_friction(reynolds) / 8.0
     return float(
@@ -138,7 +138,7 @@ def gnielinski(reynolds: float, prandtl: float) -> float:
 def colebrook(reynolds: float, relative_roughness: float) -> float:
     """Darcy friction factor from the implicit Colebrook equation (solved for 1/sqrt(f))."""
 
-    def residual(x: float) -> float:  # x = 1/sqrt(f)
+    def residual(x: float) -> float:
         return x + 2.0 * math.log10(relative_roughness / 3.7 + 2.51 * x / reynolds)
 
     x = brentq(residual, 1.0, 100.0, xtol=1e-14, rtol=1e-14)

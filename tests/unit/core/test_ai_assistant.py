@@ -47,7 +47,7 @@ def test_suggest_change_asks_for_structured_json_with_the_default_model(run: Any
     req = fake.requests[0]
     assert req["model"] == DEFAULT_MODEL
     assert req["output_config"]["format"]["type"] == "json_schema"
-    assert "throat_curvature_ratio" in req["messages"][0]["content"]  # the spec is sent
+    assert "throat_curvature_ratio" in req["messages"][0]["content"]
 
 
 def test_model_can_be_set_from_the_environment(run: Any, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -65,7 +65,7 @@ def test_apply_writes_a_new_validated_spec_version(tmp_path: Path) -> None:
     assert spec.nozzle.throat_curvature_ratio == 2.0  # type: ignore[attr-defined]
     assert spec.name == "methalox-5kN-bell-ai1"
     assert apply_suggestion(first, s, tmp_path).name == "methalox-5kN-bell-ai2.json"
-    assert json.loads(SPEC.read_text())["nozzle"]["throat_curvature_ratio"] == 1.5  # untouched
+    assert json.loads(SPEC.read_text())["nozzle"]["throat_curvature_ratio"] == 1.5
 
 
 @pytest.mark.parametrize(
@@ -100,7 +100,7 @@ def test_ai_answer_is_labelled_and_compared_with_the_solver(run: Any) -> None:
     assert "+1.0" in text and "p0 A*/c*" in text
     assert "no solver value" in text
     sent = fake.requests[0]["messages"][0]["content"]
-    assert f"{solver:.4g}" not in sent  # the AI is not shown the solver's answer
+    assert f"{solver:.4g}" not in sent
 
 
 def test_explain_cfd_is_labelled(run: Any) -> None:

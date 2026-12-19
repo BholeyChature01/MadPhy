@@ -116,8 +116,6 @@ SP_125 = Citation(
     url="https://ntrs.nasa.gov/citations/19710019929",
 )
 
-# --- Phase 4 cooling ---------------------------------------------------------------------
-# "unchecked" in a locator: taken from the standard text, not re-read against a copy here.
 
 BARTZ_1957 = Citation(
     key="bartz-1957",
@@ -264,7 +262,6 @@ HUBER_2009 = Citation(
     url="https://tsapps.nist.gov/publication/get_pdf.cfm?pub_id=900238",
 )
 
-# --- Phase 5 structure -------------------------------------------------------------------
 
 ROARK_2002 = Citation(
     key="roark-2002",

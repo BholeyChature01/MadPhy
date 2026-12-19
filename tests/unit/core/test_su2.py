@@ -18,7 +18,7 @@ def _mesh():  # type: ignore[no-untyped-def]
 def test_axis_wall_mesh_counts_and_positive_areas() -> None:
     m = _mesh()
     assert m.points.shape == (9, 2) and m.quads.shape == (4, 4)
-    p = m.points[m.quads]  # (cells, 4, 2): counter-clockwise => positive shoelace area
+    p = m.points[m.quads]
     x, y = p[..., 0], p[..., 1]
     area = 0.5 * np.sum(x * np.roll(y, -1, axis=1) - np.roll(x, -1, axis=1) * y, axis=1)
     assert np.all(area > 0)
@@ -56,9 +56,9 @@ def test_write_mesh_su2_native_format(tmp_path: Path) -> None:
     lines = path.read_text(encoding="ascii").splitlines()
     assert lines[0] == "NDIME= 2"
     assert lines[1] == "NELEM= 4"
-    assert lines[2].split()[0] == "9" and len(lines[2].split()) == 6  # type, 4 nodes, index
+    assert lines[2].split()[0] == "9" and len(lines[2].split()) == 6
     i = lines.index("NPOIN= 9")
-    assert len(lines[i + 1].split()) == 3  # x y index
+    assert len(lines[i + 1].split()) == 3
     j = lines.index("NMARK= 4")
     tags = [ln.split("= ")[1] for ln in lines[j:] if ln.startswith("MARKER_TAG=")]
     assert sorted(tags) == ["axis", "inlet", "outlet", "wall"]

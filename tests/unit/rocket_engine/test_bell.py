@@ -20,7 +20,6 @@ def test_throat_radius_of_circle() -> None:
 
 
 def test_reference_cone_is_15_degrees_from_the_throat() -> None:
-    # area ratio 4 -> exit radius 2 rt; length = rt / tan 15 deg
     length = reference_cone_length(Q_(math.pi, "cm^2"), Q_(4.0, ""))
     assert length.m_as("cm") == pytest.approx(1.0 / math.tan(math.radians(15.0)))
 

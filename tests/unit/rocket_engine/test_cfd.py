@@ -132,7 +132,7 @@ def test_uniform_exit_at_the_predicted_state_reproduces_the_predictions(
     for q in ("mass_flow", "thrust", "exit_mach"):
         assert abs(res.rows[q]["error_pct"]) < 0.2, (q, res.rows[q])
     assert res.rows["exit_flow_angle_max"]["cfd"] == pytest.approx(0.0, abs=1e-12)
-    assert res.passed is None  # no tolerance stated: reported only
+    assert res.passed is None
 
 
 def test_mass_flux_deficit_is_reported_and_judged_against_the_stated_tolerance(

@@ -2,7 +2,7 @@
 
 RP-1104 (bell) is plotted at gamma = 1.2, a perfect gas; the design path takes gamma from CEA,
 so these cases call the designers directly. Errors are printed (``-s``) and the stored
-tolerance is the one achieved (CLAUDE.md §9).
+tolerance is the one achieved (principles §9).
 """
 
 from __future__ import annotations

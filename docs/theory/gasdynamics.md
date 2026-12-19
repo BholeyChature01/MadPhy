@@ -34,7 +34,7 @@ solved with `scipy.optimize.brentq`.
 | M = 2.00 | 0.1278 | 0.2300 | 0.5556 | 1.688 | 26.380° |
 | M = 3.00 | | | | 4.235 | 49.757° |
 
-CLAUDE.md §9 gives A/A\* = 1.6875 and 4.2346 to more digits. ν_max is 130.45°.
+docs/principles.md §9 gives A/A\* = 1.6875 and 4.2346 to more digits. ν_max is 130.45°.
 
 ## Ideal rocket nozzle
 

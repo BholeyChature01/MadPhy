@@ -175,7 +175,7 @@ def design_annular_aerospike(d: Design, v: NozzleInputs, spec: Any) -> None:
         d.not_computed(
             "base_pressure",
             "not estimated: the base pressure of a truncated plug needs CFD or experiment "
-            "(CLAUDE.md 7.3); no truncated-thrust value is claimed",
+            "(principles §7.3); no truncated-thrust value is claimed",
         )
     d.assumptions += [
         "aerospike geometry: plug from the throat point to the tip plus a cowl ring ending at "

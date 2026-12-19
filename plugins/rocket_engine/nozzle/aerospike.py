@@ -118,7 +118,7 @@ _TRUNC_INPUTS = {
 }
 _TRUNC_ASSUMPTIONS = (
     "plug cut normal to the axis at (1 - f) of its length from the throat; flat base",
-    "base pressure and base thrust not estimated (needs CFD or experiment, CLAUDE.md 7.3)",
+    "base pressure and base thrust not estimated (needs CFD or experiment, principles §7.3)",
 )
 
 

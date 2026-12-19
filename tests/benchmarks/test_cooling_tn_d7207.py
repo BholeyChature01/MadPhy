@@ -1,6 +1,6 @@
 """Coolant-side benchmark: the cooling march vs NASA TN D-7207 (LH2-cooled GH2/LOX tube chamber).
 
-Records the error achieved (CLAUDE.md §9); no pass threshold is claimed (owner's decision,
+Records the error achieved (principles §9); no pass threshold is claimed (owner's decision,
 2026-12-09). Ratios are predicted/measured: hot-gas wall temperature against the middle of the
 Fig. 8 range bar; coolant temperature rise and static-pressure drop counted from the Table II
 inlet state, so the ratio shows the model's error rather than the inlet value. The stored

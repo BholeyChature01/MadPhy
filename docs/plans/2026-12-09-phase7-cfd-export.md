@@ -8,7 +8,7 @@ later with faculty. Phases 2, 4 and 6 are recorded as *waived*, not passed.
 config, plus the predictions of the same gas model. `madphy cfd compare <case_dir>
 <surface_flow.csv>` reads SU2's outlet surface file and reports CFD against prediction for
 mass flow, thrust, exit Mach and exit flow angle, with pass/fail only when the user states a
-tolerance (CLAUDE.md §12 Phase 7 gate: "within stated tolerance").
+tolerance (docs/principles.md §12 Phase 7 gate: "within stated tolerance").
 
 **Choices (no new dependency).**
 - SU2 (open source, LGPL-2.1, run by the user; not a MadPhy dependency). Native `.su2` mesh and

@@ -1,6 +1,6 @@
 """Spec base class and JSON loader.
 
-A spec is the single input to a design run (CLAUDE.md §5). Domain plugins subclass
+A spec is the single input to a design run (principles §5). Domain plugins subclass
 :class:`SpecBase`, set ``DOMAIN`` and ``SCHEMA_VERSION`` and add their fields. Specs are
 frozen, reject unknown fields, and must declare ``schema_version`` and ``domain`` explicitly.
 

@@ -3,7 +3,7 @@
 Status: accepted by the project owner, 2026-12-09.
 
 ## Context
-CLAUDE.md made MadPhy a general framework (rocket engines first, other domains such as heat
+docs/principles.md made MadPhy a general framework (rocket engines first, other domains such as heat
 exchangers later), required one engine type to be validated end to end before the next
 (§4.6, §12), and kept turbomachinery out until the rocket core was validated (§7.7).
 The owner asked for MadPhy to cover aerospace engines only: bell and aerospike rockets,
@@ -35,7 +35,7 @@ and the solver work on together.
   design aids only.
 
 ## Consequences
-- CLAUDE.md §1, §4.6, §7.7 and §12 point to this ADR.
+- docs/principles.md §1, §4.6, §7.7 and §12 point to this ADR.
 - Export control: small turbojets and turbofans, ramjets, scramjets and combined-cycle engines
   are on the MTCR Annex (Category II, Item 3), and detailed rocket designs can be controlled
   too. The project stays civilian and educational and uses public textbooks. The owner checks

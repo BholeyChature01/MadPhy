@@ -1,4 +1,4 @@
-"""Domain plugin interface and registry (CLAUDE.md §5, "Plugin interface (keep it small)").
+"""Domain plugin interface and registry (principles §5, "Plugin interface (keep it small)").
 
 A plugin provides a spec schema, ``design()``, its physics models with declared fidelity,
 its verification checks, an optional geometry builder (Phase 3) and its export targets.

@@ -1,4 +1,4 @@
-"""Published-case benchmarks (CLAUDE.md §9 layer 2, Phase 2 gate). One JSON file per case.
+"""Published-case benchmarks (principles §9 layer 2, Phase 2 gate). One JSON file per case.
 
 Drop a file into ``bell/`` or ``annular_aerospike/``; ``tests/benchmarks/test_published_cases.py``
 runs every ``active`` case through ``design()`` and compares the card with the published values.

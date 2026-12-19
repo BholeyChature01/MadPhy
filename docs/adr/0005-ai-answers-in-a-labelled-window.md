@@ -3,7 +3,7 @@
 Status: accepted by the project owner, 2026-12-09.
 
 ## Context
-CLAUDE.md §1 and §18 said an LLM never produces physics or geometry numbers and that nothing
+docs/principles.md §1 and §18 said an LLM never produces physics or geometry numbers and that nothing
 in any output comes from an LLM guess. The owner asked for an AI assistant that, next to the
 solver's answer, shows its own hand calculation (numbers with their steps), clearly marked,
 and that proposes design changes the owner accepts or rejects.

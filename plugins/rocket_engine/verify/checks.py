@@ -1,4 +1,4 @@
-"""Checks run on every rocket engine design (CLAUDE.md §9 sanity bounds and consistency)."""
+"""Checks run on every rocket engine design (principles §9 sanity bounds and consistency)."""
 
 from __future__ import annotations
 

@@ -5,14 +5,14 @@
 
 ## Context
 
-CLAUDE.md §7.2: equilibrium and frozen rocket performance (Tc, γ, molar mass, c\*, Isp) must
+docs/principles.md §7.2: equilibrium and frozen rocket performance (Tc, γ, molar mass, c\*, Isp) must
 come from NASA CEA, never hardcoded, cross-checked with Cantera where species data allow.
 MadPhy is MIT-licensed (ADR-0001; Apache-2.0 when this ADR was written), so every dependency's license must be compatible (§13).
 
 | Option | License | Notes |
 |---|---|---|
 | **`cea`** (NASA's modernized CEA, github.com/nasa/cea; PyPI `cea` 3.3.4) | Apache-2.0 | Published by NASA; Windows/Linux/macOS wheels (cp312 checked); Python API `RocketSolver`; ships NASA's Python reproductions of the RP-1311 example problems |
-| `rocketcea` 1.2.3 | **GPL-3.0** | Named in CLAUDE.md §10; importing it would pull distributions of MadPhy toward GPL terms |
+| `rocketcea` 1.2.3 | **GPL-3.0** | Named in docs/principles.md §10; importing it would pull distributions of MadPhy toward GPL terms |
 | Cantera 3.2 | BSD-3-Clause | Independent equilibrium solver; its standard mechanisms lack RP-1 |
 
 ## Decision

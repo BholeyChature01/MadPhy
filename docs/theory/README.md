@@ -1,6 +1,6 @@
 # Theory and citations
 
-Every equation, correlation and property in MadPhy carries a citation (CLAUDE.md §3).
+Every equation, correlation and property in MadPhy carries a citation (docs/principles.md §3).
 
 ## Conventions
 

@@ -1,6 +1,6 @@
 """MadPhy: an open-source computational engineering framework.
 
-Outputs are design aids, not safety certifications (see CLAUDE.md §14).
+Outputs are design aids, not safety certifications (see principles §14).
 """
 
 from importlib.metadata import PackageNotFoundError, version

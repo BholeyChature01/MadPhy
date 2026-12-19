@@ -1,6 +1,6 @@
 # Printability review checklist (Phase 6 gate)
 
-The Phase 6 gate (CLAUDE.md §12) needs an external printability review: a person or printing
+The Phase 6 gate (docs/principles.md §12) needs an external printability review: a person or printing
 service outside this project confirms that the geometry can be printed, cleaned and inspected.
 MadPhy cannot pass this gate itself. It prepares the material for the review:
 
@@ -19,7 +19,7 @@ the reviewer's questions (`madphy.review.QUESTIONS`).
 Before sending it:
 
 - send only a run whose checks pass; a `CHECKS-FAILED` build is look-only;
-- check the export-control rules that apply to you and to the reviewer (CLAUDE.md §14);
+- check the export-control rules that apply to you and to the reviewer (docs/principles.md §14);
 - the package is a design aid, not a safety certification or an approval to print or test.
 
 Record the outcome here, one entry per review, with the run directory name, the reviewer

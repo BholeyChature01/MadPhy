@@ -57,9 +57,9 @@ uv run pytest -m slow               # real kernel builds
 uv run ruff check . && uv run ruff format --check . && uv run mypy src plugins
 ```
 
-Read `CLAUDE.md` first: the rules (cite everything, no invented numbers, plan before code, tests
+Read `docs/principles.md` first: the rules (cite everything, no invented numbers, plan before code, tests
 first) and the repository layout (§11). Decisions are in `docs/adr/`, equations in
-`docs/theory/`, data sources in `docs/data_sources.md`, plans in `docs/superpowers/plans/`.
+`docs/theory/`, data sources in `docs/data_sources.md`, plans in `docs/plans/`.
 
 ```
 src/madphy/            core: units, specs, provenance, checks, runs, geometry, materials, app, AI

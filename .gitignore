@@ -42,7 +42,6 @@ htmlcov/
 
 # Project-specific
 runs/
-.superpowers/
 scratch/
 *.log
 

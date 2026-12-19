@@ -3,7 +3,7 @@
 Known answers (SP-125's own arithmetic: hole diameters, momentum ratio, stress terms, pressure
 schedule) must reproduce within the book's rounding. Model comparisons (CoolProp densities vs
 the book's fixed densities; CEA finite-area combustor vs Table 3-3) record the error achieved
-(CLAUDE.md §9): the stored values are regressions, no pass threshold is claimed.
+(principles §9): the stored values are regressions, no pass threshold is claimed.
 """
 
 from __future__ import annotations

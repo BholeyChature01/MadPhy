@@ -1,6 +1,6 @@
 """Gas-side benchmark: Bartz throat h_g vs NASA TP-2862 Fig. 10 (LOX/RP-1 calorimeter).
 
-Records the error achieved (CLAUDE.md §9); no pass threshold is claimed. The stored ratios in
+Records the error achieved (principles §9); no pass threshold is claimed. The stored ratios in
 the case file are regression values: this test fails if the model output moves.
 """
 

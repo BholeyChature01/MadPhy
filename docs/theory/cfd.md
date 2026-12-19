@@ -58,7 +58,7 @@ F = int (rho u^2 + p - p_a) 2 pi r dr, mass-averaged Mach and the largest flow a
 |atan(v/u)|. Errors are CFD/prediction - 1 in percent for mass flow, thrust and exit Mach; the
 flow angle is reported (prediction 0). With `--tolerance` the comparison passes when all three
 errors are within it (exit code 1 otherwise); without one it only reports. The tolerance is
-the user's (CLAUDE.md §12, Phase 7 gate "within stated tolerance"); MadPhy sets none.
+the user's (docs/principles.md §12, Phase 7 gate "within stated tolerance"); MadPhy sets none.
 
 The reader needs the columns `x`, `y`, `Density`, `Momentum_x`, `Momentum_y` and `Pressure`
 (matched by name, case-insensitive); the header names are taken from SU2's conservative and

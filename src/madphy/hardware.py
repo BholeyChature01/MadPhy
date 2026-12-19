@@ -1,4 +1,4 @@
-"""Hardware test records and their comparison with a design run (Phase 8, CLAUDE.md §9 layer 3).
+"""Hardware test records and their comparison with a design run (Phase 8, principles §9 layer 3).
 
 A test record (JSON, schema below) lists measured quantities by their design card key, each with
 its value, uncertainty (or none: "unquantified") and method, plus the measured operating point

@@ -1,4 +1,4 @@
-"""Sourced, temperature-dependent material property tables (CLAUDE.md §5 materials DB).
+"""Sourced, temperature-dependent material property tables (principles §5 materials DB).
 
 Each material is a JSON file in this folder. Every property section (any top-level object with
 ``points``) has a unit, a temperature unit and points, and may carry its own ``citation`` (or

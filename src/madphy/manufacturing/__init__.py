@@ -1,4 +1,4 @@
-"""Manufacturing rules and checks (CLAUDE.md §8), domain-agnostic.
+"""Manufacturing rules and checks (principles §8), domain-agnostic.
 
 A rules file (``rules/<name>.json``) holds the machine-readable constraints of one process and
 material basis, each with a citation, plus the rules it does not specify and why. A plugin
@@ -9,7 +9,7 @@ Checks, run on every design that has features:
 
 * ``am_min_feature`` (ERROR): every feature size >= the rules' minimum feature.
 * ``am_powder_removal`` (ERROR): every internal passage connects to ``"outside"`` through the
-  declared links, so powder can leave (CLAUDE.md §8 "powder removal paths"). This checks the
+  declared links, so powder can leave (principles §8 "powder removal paths"). This checks the
   layout as declared; the build's mesh check (one connected component) is the evidence on the
   actual geometry. Whether a path is wide or straight enough to clear is not checked.
 * one WARNING per rule the file does not specify (for example overhang): "not checked".

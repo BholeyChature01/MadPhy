@@ -5,7 +5,7 @@
 
 ## Context
 
-CLAUDE.md §4–§5 require every computed number to record its source (equation or library plus
+docs/principles.md §4–§5 require every computed number to record its source (equation or library plus
 version), inputs, fidelity, assumptions and uncertainty. Three ways of attaching that record
 were considered:
 

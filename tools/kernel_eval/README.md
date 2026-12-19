@@ -1,7 +1,7 @@
 # Geometry kernel evaluation (ADR-0003)
 
 **Throwaway prototype, not part of `madphy`.** It exists to decide which geometry kernel MadPhy
-uses (CLAUDE.md §6, `docs/adr/0003-geometry-kernel.md`). Its dependencies live only in this
+uses (docs/principles.md §6, `docs/adr/0003-geometry-kernel.md`). Its dependencies live only in this
 folder's own uv environment.
 
 The same cooled-nozzle test section is built two ways:

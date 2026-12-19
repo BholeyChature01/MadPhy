@@ -7,7 +7,7 @@
 
 ## Context
 
-CLAUDE.md §6: regenerative cooling channels, manifolds and lattices make up the hard
+docs/principles.md §6: regenerative cooling channels, manifolds and lattices make up the hard
 geometry. The chosen approach must give watertight output, controllable resolution,
 programmatic channel sweeps along curves, booleans at scale, and STL/3MF/STEP export.
 
@@ -94,7 +94,7 @@ machine** and is not run again: the attempts made the laptop unresponsive.
    one nozzle section, which is 8 voxels across the 0.8 mm liner. A full engine at the same
    voxel size is several times larger. CadQuery peaks at 2.8–5.6 GB here, mostly in the
    48-tool boolean.
-5. **STEP.** Only CadQuery produces STEP (CLAUDE.md §6 requires it). PicoGK gives meshes
+5. **STEP.** Only CadQuery produces STEP (docs/principles.md §6 requires it). PicoGK gives meshes
    (STL; 3MF not tried).
 6. **Pitfalls found** (each now handled in the prototype):
    - CadQuery with 12 loft stations broke through the liner (genus 97). `isValid()` alone
@@ -136,7 +136,7 @@ either kernel directly:
    takes the run down.
 4. **Fail loudly.** The backend used, the reason (budget or crash), the voxel size and the
    predicted and measured memory are recorded in provenance and shown in the report.
-5. **STEP always comes from CadQuery.** PicoGK has no STEP output, and CLAUDE.md §6 requires
+5. **STEP always comes from CadQuery.** PicoGK has no STEP output, and docs/principles.md §6 requires
    it. Features that need exact STEP (interfaces, flanges, ports) are built in B-rep.
 6. **PicoGK meshes are cleaned and checked.** Zero-area triangles are removed, then every mesh
    passes the independent mesh check (watertight, genus, per-component volume against an
@@ -146,7 +146,7 @@ Consequences:
 
 - **Two kernels to maintain:** the .NET 10 SDK plus a C# helper for PicoGK, and the
   `cadquery` Python package. Both are added to the main project in Phase 3, once the Phase 3
-  plan is approved (CLAUDE.md §10).
+  plan is approved (docs/principles.md §10).
 - **Results depend on which kernel ran.** PicoGK volumes carry voxel error (+0.12 % at
   0.1 mm, cavity −0.36 %), whereas CadQuery is exact to tessellation. The report states
   which applies, and checks use tolerances suited to each backend.

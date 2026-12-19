@@ -39,7 +39,7 @@ report says "unquantified"; state the coverage, for example k = 2, in `note`), `
   design point, so that comparison is not like for like. MadPhy does not re-predict at the
   measured point.
 - Nothing is calibrated or tuned. Calibration factors, when they come, are separate,
-  versioned files with provenance (CLAUDE.md §9); none exist yet.
+  versioned files with provenance (docs/principles.md §9); none exist yet.
 
 Cold-flow tests usually use water or inert gas, so most design card values (hot-gas flows,
 thrust) do not apply to them: compare only quantities the card predicts for the tested fluid.

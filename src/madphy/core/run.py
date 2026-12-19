@@ -1,4 +1,4 @@
-"""Run manager: one directory per design run, plus a reproducibility check (CLAUDE.md §5).
+"""Run manager: one directory per design run, plus a reproducibility check (principles §5).
 
 Layout of ``<runs_dir>/<UTC timestamp>_<spec name>_<spec hash 8>/``:
 

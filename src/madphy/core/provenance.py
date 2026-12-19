@@ -1,4 +1,4 @@
-"""Provenance: where every number came from (CLAUDE.md §4, §5; ADR-0002).
+"""Provenance: where every number came from (principles §4, §5; ADR-0002).
 
 Hybrid design (ADR-0002):
 
@@ -65,7 +65,7 @@ _FROZEN = ConfigDict(frozen=True, extra="forbid")
 
 
 class Citation(BaseModel):
-    """A public, citable reference (CLAUDE.md §3). ``locator`` is the section, equation or table."""
+    """A public, citable reference (principles §3). ``locator``: section, equation or table."""
 
     model_config = _FROZEN
 
@@ -172,7 +172,7 @@ class Fidelity(StrEnum):
 
 
 class Uncertainty(BaseModel):
-    """Uncertainty statement. The default is explicitly ``unquantified`` (CLAUDE.md §4.3)."""
+    """Uncertainty statement. The default is explicitly ``unquantified`` (principles §4.3)."""
 
     model_config = _FROZEN
 
@@ -251,7 +251,7 @@ class FlagSeverity(StrEnum):
 
 
 class Flag(BaseModel):
-    """Something the report must show prominently (CLAUDE.md §15 "Flag, don't hide")."""
+    """Something the report must show prominently (principles §15 "Flag, don't hide")."""
 
     model_config = _FROZEN
 
@@ -470,7 +470,7 @@ class Value(BaseModel):
 
 
 class NotComputed(BaseModel):
-    """Explicit "not computed" result (CLAUDE.md §4.1). Never replaced by a guess."""
+    """Explicit "not computed" result (principles §4.1). Never replaced by a guess."""
 
     model_config = _FROZEN
 

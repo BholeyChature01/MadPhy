@@ -122,7 +122,7 @@ sec. 2, eqs. (4)–(8), Figs. 2–3; NASA SP-8120 pp. 20–21, Fig. 9.
 axis at (1 − f) of its throat-to-tip length, as Elhirtsi & Zebbiche Table 5 expresses
 truncation, and closed by a flat base (`truncated_contour_x/r`, `base_radius`; the geometry
 uses this contour). `base_pressure` is `not_computed`: a base-pressure value needs CFD or
-experiment (CLAUDE.md §7.3), so no truncated-thrust value is claimed.
+experiment (docs/principles.md §7.3), so no truncated-thrust value is claimed.
 
 ## Code verification (tests/unit/rocket_engine/test_moc.py)
 

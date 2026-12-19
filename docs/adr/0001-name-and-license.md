@@ -5,14 +5,14 @@
 
 ## Context
 
-CLAUDE.md §17 item 1 asks for a project name and license before Phase 0. CLAUDE.md uses the
+docs/principles.md §17 item 1 asks for a project name and license before Phase 0. docs/principles.md uses the
 working name `open-cem`. The repository scaffold, created by the project owner, already names
 the package `madphy` and ships the Apache-2.0 license text.
 
 ## Decision
 
 - **Name:** MadPhy. The Python distribution and import package is `madphy`, and the CLI command is
-  `madphy`. Where CLAUDE.md says `open-cem` / `open_cem`, read `madphy`.
+  `madphy`. Where docs/principles.md says `open-cem` / `open_cem`, read `madphy`.
 - **License:** MIT (full text in `LICENSE`). Originally Apache-2.0; see "Amendment".
 
 ## Amendment (2026-12-15)

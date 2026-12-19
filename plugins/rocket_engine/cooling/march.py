@@ -1,4 +1,4 @@
-"""Regenerative cooling: 1D axial march along the bell wall (L1, CLAUDE.md §7.5).
+"""Regenerative cooling: 1D axial march along the bell wall (L1, principles §7.5).
 
 Geometry: the Phase 3 inner wall (chamber cylinder, straight convergent, MOC divergent), split
 into segments of about ``STEP_M`` of wall length; each segment is one control volume with its

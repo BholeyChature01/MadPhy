@@ -15,7 +15,7 @@ stays the only answer that counts.
 - **Answers come from the solver only.** An alternative AI answer (hand calculation, numbers
   with their steps, no geometry) is shown in a separate window titled "AI's answer (not from
   the solver, not verified)".
-- **Rule change** (CLAUDE.md §1, §18; ADR-0005): LLM numbers may appear only in that labelled
+- **Rule change** (docs/principles.md §1, §18; ADR-0005): LLM numbers may appear only in that labelled
   window; never saved in a run, design card, check or report, never used as an input.
 
 ## Calls made by the builder (owner may correct)

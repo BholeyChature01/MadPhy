@@ -1,4 +1,4 @@
-"""Printability review package for a run directory (Phase 6 gate support, CLAUDE.md §8).
+"""Printability review package for a run directory (Phase 6 gate support, principles §8).
 
 MadPhy cannot pass the external printability review itself. This gathers what a reviewer or a
 printing service needs: the design card, the verification results, the report, every STEP and

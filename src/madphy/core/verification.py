@@ -1,4 +1,4 @@
-"""Verification engine: a registry of checks run automatically on every design (CLAUDE.md §9).
+"""Verification engine: a registry of checks run automatically on every design (principles §9).
 
 Check categories stay separate in reports. Runtime design checks (sanity bounds, margins,
 consistency) are different from model validation against published data and from hardware
@@ -228,7 +228,7 @@ def bounds_check(
     category: CheckCategory = CheckCategory.SANITY,
     severity: Severity = Severity.ERROR,
 ) -> Check:
-    """Check that a card value lies in [lo, hi]. The bounds must be cited (CLAUDE.md §9)."""
+    """Check that a card value lies in [lo, hi]. The bounds must be cited (principles §9)."""
     if not citations:
         raise VerificationError(f"bounds check {id!r} needs a citation for its bounds")
     if lo is None and hi is None:

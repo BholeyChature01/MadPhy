@@ -1,7 +1,7 @@
 # Data sources
 
 Every constant, property table and dataset used by MadPhy is listed here with its source and
-license (CLAUDE.md §3, §13).
+license (docs/principles.md §3, §13).
 
 | Item | Used in | Source | License | Notes |
 |---|---|---|---|---|

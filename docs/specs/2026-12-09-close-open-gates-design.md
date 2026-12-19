@@ -151,7 +151,7 @@ Answers: 1 = (a) and (b) both reported; 2 = 347 if readable, else 304 flagged; 3
 
 ## Order and size
 
-This is a project: three workstreams, each with its own plan (superpowers:writing-plans), small
+This is a project: three workstreams, each with its own written plan, small
 commits, and tests first.
 
 Order:

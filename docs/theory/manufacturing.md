@@ -47,4 +47,4 @@ passage is wide or straight enough for powder to clear is not checked.
 Overhang and support needs, build orientation, build volume, surface roughness of printed
 channels (the cooling march takes roughness as an input), residual stress and distortion, and
 heat treatment. No external printability review has been done, so there is no T2 claim
-(CLAUDE.md §2).
+(docs/principles.md §2).

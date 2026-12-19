@@ -3,7 +3,7 @@
 CEA thermochemistry (L1), ideal nozzle relations (L0), the nozzle designer chosen by
 ``spec.nozzle.type`` (L0 method of characteristics) and, for a bell with a ``cooling`` section,
 the regenerative-cooling march (L1, ``rocket_engine.cooling``). No performance losses. Results
-are T0 foundations (CLAUDE.md §2).
+are T0 foundations (principles §2).
 """
 
 from __future__ import annotations

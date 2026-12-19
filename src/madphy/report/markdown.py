@@ -1,11 +1,11 @@
 """Human-readable Markdown report for a design run.
 
-Order (CLAUDE.md §15 "Flag, don't hide"): safety notice, summary with the tier claim, then
+Order (principles §15 "Flag, don't hide"): safety notice, summary with the tier claim, then
 flags and failed checks *before* anything else, then spec, design card, not-computed list,
 assumptions, verification by category, provenance appendix and environment.
 
 :func:`check_claim_wording` refuses to emit "Noyron" or "validated" because no tier is
-claimed (CLAUDE.md §2, §15 "Honest labels").
+claimed (principles §2, §15 "Honest labels").
 """
 
 from __future__ import annotations
@@ -154,7 +154,7 @@ def _verification_section(report: VerificationReport) -> list[str]:
         "",
         f"**Design checks:** {verdict}.",
         "",
-        "The three verification layers are tracked separately (CLAUDE.md §9). Code "
+        "The three verification layers are tracked separately (principles §9). Code "
         "verification is the unit-test suite (`uv run pytest`) and is not part of a design "
         "run. Model validation and hardware validation results appear below only if checks "
         "of those categories exist.",

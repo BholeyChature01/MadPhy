@@ -1,7 +1,5 @@
 # Phase 2 plug benchmark (B2) and Phase 6 review package (C) Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
-
 **Goal:** published evidence for the Phase 2 aerospike gate (Mueller et al. planar plug), and a
 reviewer package for the Phase 6 printability gate.
 
@@ -13,7 +11,7 @@ reviewer package for the Phase 6 printability gate.
 
 **Tech Stack:** Python 3.12, pytest, typer (existing CLI).
 
-**Spec:** `docs/superpowers/specs/2026-12-09-close-open-gates-design.md` (Workstreams B2 and C).
+**Spec:** `docs/specs/2026-12-09-close-open-gates-design.md` (Workstreams B2 and C).
 
 ## Global Constraints
 
@@ -87,7 +85,7 @@ low M_e) gets its own plan afterwards.
 **Files:**
 - Create: `src/madphy/review.py` (domain-agnostic: copies files and writes a checklist),
   `docs/review/printability_checklist.md`
-- Modify: `src/madphy/cli.py` (`review-package` command), CLAUDE.md §16
+- Modify: `src/madphy/cli.py` (`review-package` command), docs/principles.md §16
 - Test: `tests/unit/test_review_package.py`
 
 **Interfaces:**
@@ -110,7 +108,7 @@ low M_e) gets its own plan afterwards.
 - [ ] **Step 3: Docs.**
   - The checklist file: overhang, powder removal and minimum features in GRCop-42, build
     volume, support strategy, surface finish in the channels, proof test.
-  - CLAUDE.md command line.
+  - docs/principles.md command line.
   - Roadmap Phase 6: "review package ready; the owner must find the reviewer".
 - [ ] **Step 4:** Full verification, then commit
   `review: printability review package for a run (Phase 6 gate support)`.

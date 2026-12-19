@@ -5,7 +5,6 @@
     "**/.pytest_cache": true,
     "**/.ruff_cache": true,
     "**/.hypothesis": true,
-    "**/.superpowers": true,
     "**/bin": true,
     "**/obj": true,
     ".venv": true,

@@ -1,7 +1,7 @@
 """Known-answer and property tests for the isentropic and Prandtl-Meyer relations.
 
 Known answers: NACA Report 1135 (1953), Table II (supersonic flow, gamma = 1.4), rows
-M = 2.00 and M = 3.00, and CLAUDE.md §9.
+M = 2.00 and M = 3.00, and principles §9.
 """
 
 from __future__ import annotations
@@ -50,7 +50,7 @@ def test_naca_1135_table_ii(
 
 
 @pytest.mark.parametrize(("mach", "a", "nu"), [(2.0, 1.6875, 26.38), (3.0, 4.2346, 49.76)])
-def test_claude_md_section_9(mach: float, a: float, nu: float) -> None:
+def test_principles_section_9(mach: float, a: float, nu: float) -> None:
     assert area_ratio(_m(mach), G).m == pytest.approx(a, abs=5e-5)
     assert prandtl_meyer_angle(_m(mach), G).m_as("degree") == pytest.approx(nu, abs=5e-3)
 

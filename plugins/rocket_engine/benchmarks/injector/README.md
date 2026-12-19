@@ -12,7 +12,7 @@ the comparisons).
 | SP-125 Table 3-3, injector-end / nozzle stagnation pressure | model comparison | CEA finite-area combustor 1.083 vs 1.094 (-1.0 %) |
 
 **These are worked examples, not hardware.** They verify the equations and their
-implementation (CLAUDE.md §9 layer 1) and compare property data. They do not validate the
+implementation (docs/principles.md §9 layer 1) and compare property data. They do not validate the
 injector or the structure against measurements. The owner judged the Phase 5 gate met on these
 published examples (2026-12-08); hardware comparison is deferred to Phase 8 / T3.
 

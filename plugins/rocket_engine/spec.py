@@ -1,4 +1,4 @@
-"""Rocket engine spec, schema "3" (CLAUDE.md §7.1, subset).
+"""Rocket engine spec, schema "3" (principles §7.1, subset).
 
 Propellants, mixture ratio, chamber pressure, thrust, nozzle expansion, design ambient and the
 nozzle section, whose ``type`` picks the nozzle designer (``rocket_engine.nozzle.DESIGNERS``).
@@ -101,7 +101,7 @@ Expansion = ExitPressure | AreaRatio
 
 
 class Chamber(BaseModel):
-    """Combustion chamber shape inputs. User-supplied design choices: no defaults (CLAUDE.md §4)."""
+    """Combustion chamber shape inputs. User-supplied choices, no defaults (principles §4)."""
 
     model_config = _FROZEN
 
@@ -181,7 +181,7 @@ class CoolingStation(BaseModel):
 
 
 class Cooling(BaseModel):
-    """Regenerative cooling inputs (Phase 4). All user-supplied, no defaults (CLAUDE.md §4).
+    """Regenerative cooling inputs (Phase 4). All user-supplied, no defaults (principles §4).
 
     The fuel is the coolant. Channels are straight and axial. Give either the four constant
     channel fields (``channel_count``, ``channel_height``, ``rib_width``, ``liner_thickness``)
@@ -443,7 +443,7 @@ class Flange(_PositiveLengths):
 
 class Assembly(BaseModel):
     """Phase 6 engine features (bell with ``cooling`` and ``injector``). All user-supplied
-    design choices, no defaults (CLAUDE.md §4); the fit check verifies they fit together."""
+    design choices, no defaults (principles §4); the fit check verifies they fit together."""
 
     model_config = _FROZEN
 

@@ -19,4 +19,4 @@ Line and valve losses are lumped, user-supplied values. Check `tank_pressure_bud
 requires each required tank pressure to be at or below the user's limit.
 
 **Not modelled:** pressurant, tank sizing, line friction from geometry, valve characteristics
-and start transients. Turbopumps are out of scope (CLAUDE.md §7.7).
+and start transients. Turbopumps are out of scope (docs/principles.md §7.7).

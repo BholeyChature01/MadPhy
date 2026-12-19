@@ -16,7 +16,7 @@ CardEntry = Value | NotComputed
 
 
 class TierClaim(StrEnum):
-    """Capability tier (CLAUDE.md §2). Only ``NONE`` can be claimed until gate evidence exists."""
+    """Capability tier (principles §2). Only ``NONE`` can be claimed until gate evidence exists."""
 
     NONE = "none"
     T0 = "T0"
@@ -59,7 +59,7 @@ class Design(BaseModel):
         if self.tier_claim is not TierClaim.NONE:
             raise ValueError(
                 f"tier claim {self.tier_claim.value} requires gate evidence "
-                "(CLAUDE.md §2); no evidence mechanism exists yet, so only 'none' is allowed"
+                "(principles §2); no evidence mechanism exists yet, so only 'none' is allowed"
             )
         self._check_card_in_graph()
         return self

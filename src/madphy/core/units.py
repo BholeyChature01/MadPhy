@@ -1,6 +1,6 @@
 """Units: one shared pint registry plus pydantic v2 field types for physical quantities.
 
-Rules enforced here (CLAUDE.md §5, "No bare floats across module boundaries"):
+Rules enforced here (principles §5, "No bare floats across module boundaries"):
 
 * There is exactly one :class:`pint.UnitRegistry` (``ureg``). It is also pint's application
   registry, so pickled quantities restore into it (pint docs, "Using Pint in your projects").

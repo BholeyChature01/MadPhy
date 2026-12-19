@@ -1,7 +1,5 @@
 # Phase 4 cooling accuracy and the TN D-7207 benchmark: implementation plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
-
 **Goal:** coolant passages that vary along the axis, hydrogen coolant, an independent supercritical
 coolant correlation, a sourced stainless-steel wall table, and a coolant-side benchmark against
 measured NASA TN D-7207 data, with the errors reported.
@@ -17,12 +15,12 @@ measured NASA TN D-7207 data, with the errors reported.
 **Tech stack:** Python 3.12, numpy/scipy, CoolProp, rocketcea (existing wrappers), pydantic v2,
 pint, pytest. No new dependencies.
 
-**Spec:** `docs/superpowers/specs/2026-12-09-close-open-gates-design.md` (Workstream A).
+**Spec:** `docs/specs/2026-12-09-close-open-gates-design.md` (Workstream A).
 
 ## Global constraints
 
 - No invented numbers: every constant, table and correlation carries a citation in its docstring
-  and in `docs/data_sources.md` or `docs/theory/cooling.md` (CLAUDE.md §3, §15).
+  and in `docs/data_sources.md` or `docs/theory/cooling.md` (docs/principles.md §3, §15).
 - No pass threshold for the benchmark: record the errors achieved; stored values are regression
   values (as in `tp2862_short.json`).
 - No correlation may be benchmarked against the data it was fitted to. TN D-7207's own integrated
@@ -31,7 +29,7 @@ pint, pytest. No new dependencies.
 - The bell examples' check results must not change (constant inputs give bit-identical march
   results).
 - ruff, `ruff format --check` and `mypy --strict` clean; fast suite green after every task.
-- Commit trailer: `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`. Commit only, no push.
+- Commit only, no push.
 - Honest labels: no "validated"; the roadmap stays "gate pending the owner's judgement".
 
 ## Owner decisions this plan relies on (2026-12-09)
@@ -357,7 +355,7 @@ def test_unknown_coolant_lists_h2(): ...  # error message names H2(L)
 - Create: `plugins/rocket_engine/benchmarks/cooling/tn_d7207.json`
 - Create: `tests/benchmarks/test_cooling_tn_d7207.py`
 - Modify: `plugins/rocket_engine/benchmarks/cooling/README.md`, `docs/theory/cooling.md`,
-  `docs/data_sources.md`, `docs/roadmap.md` (Phase 4 row and gaps), CLAUDE.md §16
+  `docs/data_sources.md`, `docs/roadmap.md` (Phase 4 row and gaps), docs/principles.md §16
   (benchmark command line)
 
 **Interfaces:**

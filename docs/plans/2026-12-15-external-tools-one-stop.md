@@ -17,7 +17,7 @@ presses it.
 ## 2. Two lanes (new ADR-0007, which amends ADR-0005)
 
 The owner must approve this ADR first, because generative 3D goes against ADR-0005 ("The AI
-produces no geometry") and CLAUDE.md §1.
+produces no geometry") and docs/principles.md §1.
 
 | Lane | Tools | What it may do |
 |---|---|---|
@@ -132,7 +132,7 @@ Also:
 ### Step 4: Sources tab (fetching from public sites, the lawful way)
 - Use public APIs only, with Python's standard-library `urllib` (no new dependency): NASA NTRS
   (technical reports), arXiv, Crossref (DOIs and citation metadata), and OpenAlex. Wikipedia is
-  for finding sources only and is never cited (CLAUDE.md §3).
+  for finding sources only and is never cited (docs/principles.md §3).
 - Rules: follow each site's terms and robots.txt, send at most one request per second, use a
   generic user agent, and never fetch behind a login or a paywall. Proprietary or leaked
   material is never stored.

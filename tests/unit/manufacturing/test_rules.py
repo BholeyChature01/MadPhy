@@ -1,4 +1,4 @@
-"""AM rules file and the domain-agnostic manufacturing checks (CLAUDE.md §8)."""
+"""AM rules file and the domain-agnostic manufacturing checks (principles §8)."""
 
 from __future__ import annotations
 

@@ -2,7 +2,7 @@
 
 Code: `plugins/rocket_engine/cooling/` (`correlations.py`, `coolant.py`, `march.py`). Runs for
 a bell spec with a `nozzle.cooling` section; otherwise the card says `cooling: not computed`.
-Results are T0 foundations (CLAUDE.md §2): nothing here has been compared with a regeneratively
+Results are T0 foundations (docs/principles.md §2): nothing here has been compared with a regeneratively
 cooled test.
 
 ## Geometry and channel layout

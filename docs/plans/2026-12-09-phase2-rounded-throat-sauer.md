@@ -1,7 +1,5 @@
 # Rounded-throat bell with Sauer's transonic start line: implementation plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans. Steps use checkbox (`- [ ]`) syntax.
-
 **Goal:** the bell contour starts from a rounded throat (circular arc, radius ratio from the spec)
 with Sauer's transonic start line, instead of a sharp corner and a straight sonic line.
 
@@ -16,7 +14,7 @@ with Sauer's transonic start line, instead of a sharp corner and a straight soni
 - **Spec.** The bell gets an optional `nozzle.throat_curvature_ratio`. Cooling uses the same
   value; the two must not disagree.
 
-**Spec:** `docs/superpowers/specs/2026-12-09-close-open-gates-design.md`, Workstream B1.
+**Spec:** `docs/specs/2026-12-09-close-open-gates-design.md`, Workstream B1.
 
 ## Global Constraints
 - Equations from NACA TM 1147 (Sauer 1947): eqs. (8), (13a/b), (14)–(20a/b), read from page
@@ -88,7 +86,7 @@ with Sauer's transonic start line, instead of a sharp corner and a straight soni
     `_START_U` and n, and the RP-1104 re-check (corner case unchanged, by construction);
   - `docs/data_sources.md`: a TM 1147 row;
   - roadmap Phase 2/3 gaps (upstream arc not built);
-  - CLAUDE.md §16.
+  - docs/principles.md §16.
 - Tests:
   - spec validation (mismatch, missing ratio);
   - a rounded-bell design provenance includes TM 1147;

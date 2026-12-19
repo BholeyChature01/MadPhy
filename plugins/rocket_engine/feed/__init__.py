@@ -26,7 +26,7 @@ __all__ = ["MODELS", "design_feed", "tank_pressure"]
     source=Source(
         kind=SourceKind.EQUATION,
         name="feed_pressure_schedule",
-        citations=(SP_125.model_copy(update={"locator": "Table 3-3 p. 70 (pressure schedule)"}),),
+        citations=(SP_125.at("Table 3-3 p. 70 (pressure schedule)"),),
     ),
     fidelity=Fidelity.L0,
     inputs={"downstream_pressure": "[pressure]", "line_pressure_drop": "[pressure]"},

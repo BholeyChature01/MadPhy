@@ -36,7 +36,7 @@ _MACH_GAMMA = {"mach": "[]", "gamma": "[]"}
 
 
 def _cite(locator: str) -> tuple[Citation, ...]:
-    return (NACA_1135.model_copy(update={"locator": locator}),)
+    return (NACA_1135.at(locator),)
 
 
 def _f(q: Quantity) -> float:

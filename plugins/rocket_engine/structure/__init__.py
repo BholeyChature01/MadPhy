@@ -82,7 +82,7 @@ def _thermal(
     source=Source(
         kind=SourceKind.EQUATION,
         name="coaxial_shell_liner_stress",
-        citations=(SP_125.model_copy(update={"locator": "eq. (4-31) p. 109; eq. (4-19)"}),),
+        citations=(SP_125.at("eq. (4-31) p. 109; eq. (4-19)"),),
     ),
     fidelity=Fidelity.L0,
     inputs={
@@ -130,7 +130,7 @@ def liner_stress(
     source=Source(
         kind=SourceKind.EQUATION,
         name="rib_span_liner_stress",
-        citations=(ROARK_2002, SP_125.model_copy(update={"locator": "eq. (4-31) thermal term"})),
+        citations=(ROARK_2002, SP_125.at("eq. (4-31) thermal term")),
     ),
     fidelity=Fidelity.L0,
     inputs={
@@ -183,11 +183,9 @@ def liner_rib_span_stress(
         kind=SourceKind.EQUATION,
         name="closeout_hoop_equilibrium",
         citations=(
-            ROARK_2002.model_copy(
-                update={
-                    "locator": "Table 13.1 case 1a, thin cylinder sigma_2 = q R / t from half-ring "
-                    "equilibrium; applied to a section through a channel (unchecked)"
-                }
+            ROARK_2002.at(
+                "Table 13.1 case 1a, thin cylinder sigma_2 = q R / t from half-ring "
+                "equilibrium; applied to a section through a channel (unchecked)"
             ),
         ),
     ),
@@ -229,7 +227,7 @@ def jacket_hoop_stress(
     source=Source(
         kind=SourceKind.EQUATION,
         name="liner_mid_surface_radius",
-        citations=(SP_125.model_copy(update={"locator": "eq. (4-31) p. 109 (R, inner shell)"}),),
+        citations=(SP_125.at("eq. (4-31) p. 109 (R, inner shell)"),),
     ),
     fidelity=Fidelity.L0,
     inputs={"cooling_wall_radius": "[length]", "liner_thickness": "[length]"},

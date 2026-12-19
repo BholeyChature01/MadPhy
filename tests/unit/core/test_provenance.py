@@ -317,3 +317,11 @@ def test_not_computed_requires_reason_and_serializes() -> None:
     assert NotComputed.model_validate_json(nc.model_dump_json()) == nc
     with pytest.raises(ValidationError):
         NotComputed(reason="   ")
+
+
+def test_citation_at_sets_locator() -> None:
+    base = Citation(key="k", authors="A. Author", title="T", year=2000, locator="p. 1")
+    moved = base.at("eq. (4)")
+    assert moved.locator == "eq. (4)"
+    assert moved.model_dump(exclude={"locator"}) == base.model_dump(exclude={"locator"})
+    assert base.locator == "p. 1"

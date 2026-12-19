@@ -56,26 +56,20 @@ MARCH_FAILED = "cooling march failed"
 
 _UNCHECKED = "locator unchecked against a copy"
 _CITES = (
-    SP_125.model_copy(update={"locator": "eq. (4-13) p. 100, eq. (4-14) p. 101 (Bartz)"}),
+    SP_125.at("eq. (4-13) p. 100, eq. (4-14) p. 101 (Bartz)"),
     BARTZ_1957,
-    TP_2862.model_copy(update={"locator": "eq. (8), p. 10 (adiabatic wall temperature)"}),
-    KAYS_CRAWFORD_1993.model_copy(update={"locator": f"turbulent r = Pr^(1/3); {_UNCHECKED}"}),
+    TP_2862.at("eq. (8), p. 10 (adiabatic wall temperature)"),
+    KAYS_CRAWFORD_1993.at(f"turbulent r = Pr^(1/3); {_UNCHECKED}"),
     GNIELINSKI_1975,
-    INCROPERA_2007.model_copy(
-        update={
-            "locator": (
-                "eqs. 8.62, 8.21 (Gnielinski range, Petukhov f), Table 3.4 (fin efficiency), "
-                f"ch. 8 (Re 2300 transition); {_UNCHECKED}"
-            )
-        }
+    INCROPERA_2007.at(
+        "eqs. 8.62, 8.21 (Gnielinski range, Petukhov f), Table 3.4 (fin efficiency), "
+        f"ch. 8 (Re 2300 transition); {_UNCHECKED}"
     ),
     COLEBROOK_1939,
-    ANDERSON_2003.model_copy(
-        update={"locator": f"ch. 5, quasi-one-dimensional momentum dp = -rho u du; {_UNCHECKED}"}
-    ),
-    TN_D7207.model_copy(update={"locator": "p. 11 (pressure loss = momentum + friction)"}),
+    ANDERSON_2003.at(f"ch. 5, quasi-one-dimensional momentum dp = -rho u du; {_UNCHECKED}"),
+    TN_D7207.at("p. 11 (pressure loss = momentum + friction)"),
     COOLPROP_2014,
-    NACA_1135.model_copy(update={"locator": "eq. (44) (local static gas pressure)"}),
+    NACA_1135.at("eq. (44) (local static gas pressure)"),
 )
 _ASSUMPTIONS = (
     "steady 1D axial march; no axial conduction in the wall; 1D conduction through the liner",

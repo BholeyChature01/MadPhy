@@ -176,7 +176,7 @@ def _output(key: str, dim: str, unit: str, what: str) -> CeaOutput:
             source=Source.from_library(
                 "cea",
                 function=f"RocketSolver: {what}",
-                citations=(RP_1311_P1.model_copy(update={"locator": "ch. 6"}), TP_2002_211556),
+                citations=(RP_1311_P1.at("ch. 6"), TP_2002_211556),
             ),
             fidelity=Fidelity.L1,
             inputs={
@@ -253,7 +253,7 @@ def _transport_model(index: int, key: str, dim: str, unit: str, what: str) -> Mo
         source=Source.from_library(
             "cea",
             function=f"RocketSolver(transport=True): {what}",
-            citations=(RP_1311_P1.model_copy(update={"locator": "ch. 5"}), TP_2002_211556),
+            citations=(RP_1311_P1.at("ch. 5"), TP_2002_211556),
         ),
         fidelity=Fidelity.L1,
         inputs=_COMMON_INPUTS,
@@ -322,7 +322,7 @@ def _injector_end_pressure(
         "cea",
         function="RocketSolver(iac=False, ac_at): finite-area combustor, injector-face pressure",
         citations=(
-            RP_1311_P1.model_copy(update={"locator": "ch. 6, Fig. 6.1 and sec. 6.4 (FAC)"}),
+            RP_1311_P1.at("ch. 6, Fig. 6.1 and sec. 6.4 (FAC)"),
             TP_2002_211556,
         ),
     ),

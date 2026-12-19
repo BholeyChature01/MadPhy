@@ -36,8 +36,8 @@ __all__ = [
 REFERENCE_CONE_HALF_ANGLE_DEG = 15.0
 
 _CITES = (
-    ALDO_ARGROW_1994.model_copy(update={"locator": "p. 332, eqs. (1a)-(1b), Fig. 1"}),
-    NACA_1135.model_copy(update={"locator": "eqs. (43), (80), (171)"}),
+    ALDO_ARGROW_1994.at("p. 332, eqs. (1a)-(1b), Fig. 1"),
+    NACA_1135.at("eqs. (43), (80), (171)"),
 )
 _ASSUMPTIONS = (
     "ideal minimum-length contour: sharp throat corner, straight sonic line (L0)",
@@ -50,7 +50,7 @@ _INPUTS = {"throat_area": "[area]", "area_ratio": "[]", "throat_gamma": "[]"}
 SAUER_COMPARED_MIN_RATIO = 10.0 / 3.0
 _ROUNDED_CITES = (
     *_CITES,
-    SAUER_1947.model_copy(update={"locator": "eqs. (8), (13a/b), (17)-(20a/b); table p. 18"}),
+    SAUER_1947.at("eqs. (8), (13a/b), (17)-(20a/b); table p. 18"),
 )
 _ROUNDED_ASSUMPTIONS = (
     "ideal contour from a rounded throat: circular arc of radius throat_curvature_ratio * r_t "
@@ -144,7 +144,7 @@ def _rounded_model(
     source=Source(
         kind=SourceKind.EQUATION,
         name="circular_throat_radius",
-        citations=(ALDO_ARGROW_1994.model_copy(update={"locator": "p. 332, throat radius"}),),
+        citations=(ALDO_ARGROW_1994.at("p. 332, throat radius"),),
     ),
     fidelity=Fidelity.L0,
     inputs={"throat_area": "[area]"},
@@ -160,7 +160,7 @@ def throat_radius(throat_area: Quantity) -> Quantity:
     source=Source(
         kind=SourceKind.EQUATION,
         name="reference_cone_length",
-        citations=(SP_8120.model_copy(update={"locator": "sec. 2.1.2, p. 12"}),),
+        citations=(SP_8120.at("sec. 2.1.2, p. 12"),),
     ),
     fidelity=Fidelity.L0,
     inputs={"throat_area": "[area]", "area_ratio": "[]"},
@@ -180,7 +180,7 @@ def reference_cone_length(throat_area: Quantity, area_ratio: Quantity) -> Quanti
     source=Source(
         kind=SourceKind.EQUATION,
         name="bell_length_fraction",
-        citations=(SP_8120.model_copy(update={"locator": "sec. 2.1.2, p. 12"}),),
+        citations=(SP_8120.at("sec. 2.1.2, p. 12"),),
     ),
     fidelity=Fidelity.L0,
     inputs={"nozzle_length": "[length]", "reference_cone_length": "[length]"},

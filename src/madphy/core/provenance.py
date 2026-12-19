@@ -78,6 +78,10 @@ class Citation(BaseModel):
     doi: str | None = None
     url: str | None = None
 
+    def at(self, locator: str) -> Citation:
+        """The same reference pointed at a section, equation, table or page."""
+        return self.model_copy(update={"locator": locator})
+
     def short(self) -> str:
         """Return a one-line human-readable reference."""
         parts = [f"{self.authors} ({self.year})" if self.year else self.authors, self.title]

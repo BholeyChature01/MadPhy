@@ -25,10 +25,10 @@ from rocket_engine.references import ALDO_ARGROW_1994, ELHIRTSI_ZEBBICHE_2023, N
 __all__ = ["AEROSPIKE_MODELS", "TRUNCATION_MODELS"]
 
 _CITES = (
-    ELHIRTSI_ZEBBICHE_2023.model_copy(update={"locator": "sec. 2, eqs. (4)-(8), Figs. 2-3"}),
-    SP_8120.model_copy(update={"locator": "sec. 2.1.2.2, pp. 20-21, Fig. 9"}),
-    ALDO_ARGROW_1994.model_copy(update={"locator": "p. 332, eqs. (1a)-(1b)"}),
-    NACA_1135.model_copy(update={"locator": "eqs. (43), (45), (80), (171)"}),
+    ELHIRTSI_ZEBBICHE_2023.at("sec. 2, eqs. (4)-(8), Figs. 2-3"),
+    SP_8120.at("sec. 2.1.2.2, pp. 20-21, Fig. 9"),
+    ALDO_ARGROW_1994.at("p. 332, eqs. (1a)-(1b)"),
+    NACA_1135.at("eqs. (43), (45), (80), (171)"),
 )
 _ASSUMPTIONS = (
     "ideal full-length plug, external expansion only (no shroud), untruncated (L0)",
@@ -108,9 +108,7 @@ AEROSPIKE_MODELS: dict[str, ModelFunction[...]] = {
     ),
 }
 
-_TRUNC_CITE = ELHIRTSI_ZEBBICHE_2023.model_copy(
-    update={"locator": "Table 5 (truncation as a % of the plug length L)"}
-)
+_TRUNC_CITE = ELHIRTSI_ZEBBICHE_2023.at("Table 5 (truncation as a % of the plug length L)")
 _TRUNC_INPUTS = {
     "nozzle_contour_x": "[length]",
     "nozzle_contour_r": "[length]",

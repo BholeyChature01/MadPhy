@@ -39,7 +39,7 @@ _SHAPE = ("cylindrical chamber + straight conical convergent, sharp corners (no 
 
 
 def _src(name: str, locator: str) -> Source:
-    cite = SP_125.model_copy(update={"locator": locator})
+    cite = SP_125.at(locator)
     return Source(kind=SourceKind.EQUATION, name=name, citations=(cite,))
 
 

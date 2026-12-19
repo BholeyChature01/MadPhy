@@ -35,10 +35,10 @@ __all__ = [
 
 
 def _rp(locator: str) -> Citation:
-    return RP_1311_P1.model_copy(update={"locator": locator})
+    return RP_1311_P1.at(locator)
 
 
-_NACA_ISEN = NACA_1135.model_copy(update={"locator": "eqs. (43)-(45)"})
+_NACA_ISEN = NACA_1135.at("eqs. (43)-(45)")
 _IDEAL = (
     "calorically perfect gas (constant gamma)",
     "isentropic, one-dimensional, steady flow",

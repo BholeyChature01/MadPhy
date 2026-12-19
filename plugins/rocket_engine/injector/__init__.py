@@ -45,7 +45,7 @@ def _sp125(name: str, locator: str) -> Source:
     return Source(
         kind=SourceKind.EQUATION,
         name=name,
-        citations=(SP_125.model_copy(update={"locator": locator}),),
+        citations=(SP_125.at(locator),),
     )
 
 
@@ -53,9 +53,7 @@ _ORIFICE_SRC = Source(
     kind=SourceKind.EQUATION,
     name="isentropic_real_fluid_orifice",
     citations=(
-        SP_125.model_copy(
-            update={"locator": "eq. (1-10) p. 5 (energy); eqs. (4-39), (4-40) pp. 128 (orifice)"}
-        ),
+        SP_125.at("eq. (1-10) p. 5 (energy); eqs. (4-39), (4-40) pp. 128 (orifice)"),
         COOLPROP_2014,
     ),
 )
@@ -183,7 +181,7 @@ def hole_diameter(injection_area: Quantity, hole_count: Quantity) -> Quantity:
     source=Source(
         kind=SourceKind.EQUATION,
         name="ofo_triplet_oxidizer_holes",
-        citations=(TP_2862.model_copy(update={"locator": "p. 6 and Fig. 4 (O-F-O triplet)"}),),
+        citations=(TP_2862.at("p. 6 and Fig. 4 (O-F-O triplet)"),),
     ),
     fidelity=Fidelity.L0,
     inputs={"element_count": "[]"},

@@ -578,9 +578,9 @@ def _contour_area(design: Design) -> Outcome:
 
 
 def rocket_checks() -> CheckRegistry:
-    rp = RP_1311_P1.model_copy(update={"locator": "eqs. (6.7), (6.11), (6.13)"})
-    moc = ALDO_ARGROW_1994.model_copy(update={"locator": "p. 332"})
-    sp_inj = SP_125.model_copy(update={"locator": "pp. 128-129, eqs. (4-39)-(4-44)"})
+    rp = RP_1311_P1.at("eqs. (6.7), (6.11), (6.13)")
+    moc = ALDO_ARGROW_1994.at("p. 332")
+    sp_inj = SP_125.at("pp. 128-129, eqs. (4-39)-(4-44)")
     return CheckRegistry(
         [
             bounds_check(
@@ -588,7 +588,7 @@ def rocket_checks() -> CheckRegistry:
                 value_key="exit_mach",
                 lo=Q_(1.0, ""),
                 hi=None,
-                citations=(NACA_1135.model_copy(update={"locator": "eq. (80)"}),),
+                citations=(NACA_1135.at("eq. (80)"),),
                 description="Exit flow is supersonic (A_e/A_t > 1 on the supersonic branch)",
             ),
             margin_check(
@@ -604,7 +604,7 @@ def rocket_checks() -> CheckRegistry:
                 value_key="chamber_temperature",
                 limit="fuel_temperature",
                 kind="min",
-                citations=(RP_1311_P1.model_copy(update={"locator": "ch. 6"}),),
+                citations=(RP_1311_P1.at("ch. 6"),),
                 description="Adiabatic combustion: chamber temperature above the fuel's",
             ),
             margin_check(
@@ -612,7 +612,7 @@ def rocket_checks() -> CheckRegistry:
                 value_key="chamber_temperature",
                 limit="oxidizer_temperature",
                 kind="min",
-                citations=(RP_1311_P1.model_copy(update={"locator": "ch. 6"}),),
+                citations=(RP_1311_P1.at("ch. 6"),),
                 description="Adiabatic combustion: chamber temperature above the oxidizer's",
             ),
             Check(
@@ -629,7 +629,7 @@ def rocket_checks() -> CheckRegistry:
                 CheckCategory.SANITY,
                 Severity.WARNING,
                 _sauer_range,
-                (SAUER_1947.model_copy(update={"locator": "p. 18 table"}),),
+                (SAUER_1947.at("p. 18 table"),),
             ),
             Check(
                 "rocket_engine.nozzle_contour_mass_conservation",
@@ -637,7 +637,7 @@ def rocket_checks() -> CheckRegistry:
                 CheckCategory.CONSISTENCY,
                 Severity.ERROR,
                 _contour_area,
-                (moc, NACA_1135.model_copy(update={"locator": "eq. (80)"})),
+                (moc, NACA_1135.at("eq. (80)")),
             ),
             Check(
                 "rocket_engine.chamber_cylinder_positive",
@@ -645,7 +645,7 @@ def rocket_checks() -> CheckRegistry:
                 CheckCategory.CONSISTENCY,
                 Severity.ERROR,
                 _cylinder_positive,
-                (SP_125.model_copy(update={"locator": "p. 88, eq. (4-5), Fig. 4-9"}),),
+                (SP_125.at("p. 88, eq. (4-5), Fig. 4-9"),),
             ),
             Check(
                 "rocket_engine.plug_wall_is_streamline",
@@ -653,7 +653,7 @@ def rocket_checks() -> CheckRegistry:
                 CheckCategory.CONSISTENCY,
                 Severity.ERROR,
                 _plug_streamline,
-                (ELHIRTSI_ZEBBICHE_2023.model_copy(update={"locator": "sec. 2.2"}),),
+                (ELHIRTSI_ZEBBICHE_2023.at("sec. 2.2"),),
             ),
             Check(
                 "rocket_engine.cooling_computed",
@@ -661,7 +661,7 @@ def rocket_checks() -> CheckRegistry:
                 CheckCategory.CONSISTENCY,
                 Severity.ERROR,
                 _cooling_computed,
-                (SP_125.model_copy(update={"locator": "pp. 105-106, Fig. 4-27"}),),
+                (SP_125.at("pp. 105-106, Fig. 4-27"),),
             ),
             Check(
                 "rocket_engine.hot_wall_temperature_margin",
@@ -671,7 +671,7 @@ def rocket_checks() -> CheckRegistry:
                 _temperature_margin(
                     "max_hot_wall_temperature", "hot_wall_temperature_limit", "gas-side wall T"
                 ),
-                (SP_125.model_copy(update={"locator": "eq. (4-13), p. 100"}),),
+                (SP_125.at("eq. (4-13), p. 100"),),
             ),
             Check(
                 "rocket_engine.coolant_wall_temperature_margin",
@@ -683,7 +683,7 @@ def rocket_checks() -> CheckRegistry:
                     "coolant_wall_temperature_limit",
                     "coolant-side wall T",
                 ),
-                (SP_125.model_copy(update={"locator": "pp. 105-106, Fig. 4-27"}),),
+                (SP_125.at("pp. 105-106, Fig. 4-27"),),
             ),
             Check(
                 "rocket_engine.coolant_outlet_pressure",
@@ -730,7 +730,7 @@ def rocket_checks() -> CheckRegistry:
                 CheckCategory.SANITY,
                 Severity.WARNING,
                 _correlation_validity,
-                (INCROPERA_2007.model_copy(update={"locator": "eq. 8.60; locator unchecked"}),),
+                (INCROPERA_2007.at("eq. 8.60; locator unchecked"),),
             ),
             Check(
                 "rocket_engine.injector_computed",
@@ -762,7 +762,7 @@ def rocket_checks() -> CheckRegistry:
                 CheckCategory.SANITY,
                 Severity.WARNING,
                 _choked,
-                (SP_125.model_copy(update={"locator": "eq. (1-10) p. 5"}),),
+                (SP_125.at("eq. (1-10) p. 5"),),
             ),
             Check(
                 "rocket_engine.fuel_injection_pressure_available",
@@ -770,7 +770,7 @@ def rocket_checks() -> CheckRegistry:
                 CheckCategory.MARGIN,
                 Severity.ERROR,
                 _fuel_pressure_available,
-                (SP_125.model_copy(update={"locator": "eq. (4-44) p. 129; Table 3-3 p. 70"}),),
+                (SP_125.at("eq. (4-44) p. 129; Table 3-3 p. 70"),),
             ),
             Check(
                 "rocket_engine.tank_pressure_budget",
@@ -778,7 +778,7 @@ def rocket_checks() -> CheckRegistry:
                 CheckCategory.MARGIN,
                 Severity.ERROR,
                 _tank_budget,
-                (SP_125.model_copy(update={"locator": "Table 3-3 p. 70"}),),
+                (SP_125.at("Table 3-3 p. 70"),),
             ),
             Check(
                 "rocket_engine.liner_stress_margin",
@@ -792,7 +792,7 @@ def rocket_checks() -> CheckRegistry:
                     "liner_yield_strength_profile",
                     _liner_mean_t,
                 ),
-                (ROARK_2002, SP_125.model_copy(update={"locator": "eq. (4-31) thermal term"})),
+                (ROARK_2002, SP_125.at("eq. (4-31) thermal term")),
             ),
             Check(
                 "rocket_engine.jacket_stress_margin",
@@ -806,7 +806,7 @@ def rocket_checks() -> CheckRegistry:
                     "closeout_yield_strength_profile",
                     _coolant_wall_t,
                 ),
-                (ROARK_2002.model_copy(update={"locator": "Table 13.1 case 1a"}),),
+                (ROARK_2002.at("Table 13.1 case 1a"),),
             ),
             Check(
                 "rocket_engine.structural_allowable_temperature",
@@ -814,7 +814,7 @@ def rocket_checks() -> CheckRegistry:
                 CheckCategory.MARGIN,
                 Severity.ERROR,
                 _allowable_temperature,
-                (SP_125.model_copy(update={"locator": "Sample Calc 4-4 p. 111 (F_ty at T)"}),),
+                (SP_125.at("Sample Calc 4-4 p. 111 (F_ty at T)"),),
             ),
             Check(
                 "rocket_engine.thin_wall_validity",
@@ -822,7 +822,7 @@ def rocket_checks() -> CheckRegistry:
                 CheckCategory.SANITY,
                 Severity.WARNING,
                 _thin_wall,
-                (SP_125.model_copy(update={"locator": "eq. (4-31) p. 109"}),),
+                (SP_125.at("eq. (4-31) p. 109"),),
             ),
             Check(
                 "rocket_engine.c_star_ideal_gas_consistency",
@@ -830,7 +830,7 @@ def rocket_checks() -> CheckRegistry:
                 CheckCategory.CONSISTENCY,
                 Severity.WARNING,
                 _c_star_consistency,
-                (rp, NACA_1135.model_copy(update={"locator": "eqs. (43)-(45)"})),
+                (rp, NACA_1135.at("eqs. (43)-(45)")),
             ),
         ]
     )

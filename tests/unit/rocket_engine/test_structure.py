@@ -15,7 +15,6 @@ from madphy import materials
 from madphy.core.provenance import NotComputed, get_model_info
 from madphy.core.units import Q_
 from madphy.core.verification import CheckStatus, run_checks
-from rocket_engine import structure
 from rocket_engine.plugin import PLUGIN
 from rocket_engine.spec import RocketEngineSpec
 from rocket_engine.structure import (
@@ -23,6 +22,7 @@ from rocket_engine.structure import (
     liner_rib_span_stress,
     liner_stress,
     material_model,
+    material_models,
 )
 from rocket_engine.verify import checks
 
@@ -256,7 +256,7 @@ def test_temperature_outside_the_table_fails(monkeypatch: pytest.MonkeyPatch) ->
         return replace(m, properties={**m.properties, "yield_strength": cut})
 
     material_model.cache_clear()
-    monkeypatch.setattr(structure, "load_material", short)
+    monkeypatch.setattr(material_models, "load_material", short)
     monkeypatch.setattr(checks, "load_material", short)
     try:
         d = _grcop_design()

@@ -13,7 +13,7 @@ from pydantic import ValidationError
 
 from madphy.core.provenance import NotComputed, Value
 from madphy.core.verification import CheckStatus, run_checks
-from rocket_engine.cooling import _INPUTS, _inputs
+from rocket_engine.cooling.design import _INPUTS, _inputs
 from rocket_engine.cooling.march import march
 from rocket_engine.plugin import PLUGIN
 from rocket_engine.spec import RocketEngineSpec

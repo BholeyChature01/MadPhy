@@ -10,8 +10,8 @@ from typing import Any
 import numpy as np
 import pytest
 
-from rocket_engine.cooling import _INPUTS, _inputs
 from rocket_engine.cooling.coolant import coolant_for
+from rocket_engine.cooling.design import _INPUTS, _inputs
 from rocket_engine.cooling.march import ChannelStation, CoolingInputs, march, segment_geometry
 from rocket_engine.plugin import PLUGIN
 from rocket_engine.spec import RocketEngineSpec

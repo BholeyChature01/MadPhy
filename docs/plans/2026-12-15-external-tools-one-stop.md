@@ -27,7 +27,7 @@ produces no geometry") and docs/principles.md §1.
 The amended ADR-0005 rule becomes: "The AI produces no engineering geometry. Look-only meshes are
 allowed in the labelled illustration lane."
 
-Every outside tool follows the same pattern as SU2 in `src/madphy/cfd.py`: find it on the
+Every outside tool follows the same pattern as SU2 in `src/madphy/cfd/runner.py`: find it on the
 machine, export, run only when the owner presses the button, compare, and report errors as they
 are. MadPhy never bundles a tool that its licence does not allow.
 

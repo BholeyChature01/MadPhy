@@ -1,7 +1,7 @@
 # Chamber sizing and engine solids (Phase 3, L0 geometry)
 
 Code: `plugins/rocket_engine/nozzle/chamber.py` (sizing),
-`plugins/rocket_engine/geometry/__init__.py` (solids), `src/madphy/geometry/parts.py` (kernel input).
+`plugins/rocket_engine/geometry/engine.py` (solids), `src/madphy/geometry/parts.py` (kernel input).
 
 ## Chamber from L*
 

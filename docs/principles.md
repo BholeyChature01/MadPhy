@@ -197,13 +197,17 @@ MadPhy/
 │   ├── geometry/             # kernel abstraction, CadQuery + PicoGK backends, build
 │   ├── materials/            # sourced property tables (JSON)
 │   ├── manufacturing/        # AM rules (JSON) + checker
-│   ├── export/  report/      # SU2 case export, Markdown report
+│   ├── cfd/                  # SU2 case writer (su2.py) and the on-demand SU2 run (runner.py)
+│   ├── report/               # Markdown report, printability review package
+│   ├── validation/           # hardware test records compared with a design run (T3)
 │   ├── llm/                  # AI assistant (ADR-0005) and problem-statement loop (solve.py)
 │   ├── app/                  # desktop app: AppApi, local server, window, static page (three.js)
-│   ├── cli.py  cfd.py  hardware.py  review.py
+│   └── cli.py
 ├── plugins/rocket_engine/    # engine-family plugin (import name: rocket_engine)
-│   ├── spec.py  plugin.py  cfd.py
-│   ├── thermochem/ gasdyn/ nozzle/ injector/ cooling/ structure/ feed/ geometry/ verify/
+│   ├── spec.py  plugin.py  cfd.py  references.py
+│   ├── thermochem/ gasdyn/ nozzle/ injector/ cooling/ structure/ feed/ geometry/
+│   │                         # each: design.py puts its results on the card, models in named files
+│   ├── verify/               # one checks file per subsystem, registry.py keeps the report order
 │   └── benchmarks/           # published cases (JSON)
 ├── tests/                    # unit/, benchmarks/, fixtures/, hardware_data/
 ├── examples/                 # kerolox and methalox bells, kerolox aerospike, benchmark section

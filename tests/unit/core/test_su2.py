@@ -1,4 +1,4 @@
-"""SU2 native mesh/config writer and CSV reader (madphy.export.su2)."""
+"""SU2 native mesh/config writer and CSV reader (madphy.cfd.su2)."""
 
 from __future__ import annotations
 
@@ -7,8 +7,8 @@ from pathlib import Path
 import numpy as np
 import pytest
 
+from madphy.cfd.su2 import axis_wall_mesh, read_csv_columns, write_config, write_mesh
 from madphy.core.errors import MadPhyError
-from madphy.export.su2 import axis_wall_mesh, read_csv_columns, write_config, write_mesh
 
 
 def _mesh():  # type: ignore[no-untyped-def]

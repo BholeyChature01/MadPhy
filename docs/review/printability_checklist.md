@@ -14,7 +14,7 @@ uv run madphy review-package runs/<run_dir>          # writes runs/<run_dir>/rev
 the run's geometry builds, and `REVIEW.md`. `REVIEW.md` starts with the check status
 (`Design checks: PASSED` or `CHECKS FAILED`), lists failing checks and warnings (including the
 AM items MadPhy does not check: overhang, build volume, powder-removal hole size) and ends with
-the reviewer's questions (`madphy.review.QUESTIONS`).
+the reviewer's questions (`madphy.report.review_package.QUESTIONS`).
 
 Before sending it:
 

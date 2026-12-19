@@ -12,8 +12,8 @@ from typing import Any
 import numpy as np
 import pytest
 
+from madphy.cfd.su2 import read_csv_columns
 from madphy.core.errors import MadPhyError
-from madphy.export.su2 import read_csv_columns
 from rocket_engine.cfd import compare_case, export_case
 from rocket_engine.geometry.layout import bell_wall
 from rocket_engine.plugin import PLUGIN

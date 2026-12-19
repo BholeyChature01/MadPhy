@@ -10,7 +10,7 @@ from typer.testing import CliRunner
 
 from madphy.cli import app
 from madphy.core.errors import MadPhyError
-from madphy.review import QUESTIONS, write_review_package
+from madphy.report.review_package import QUESTIONS, write_review_package
 
 
 def _result(check_id: str, status: str, message: str) -> dict[str, object]:

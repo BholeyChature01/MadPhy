@@ -33,12 +33,12 @@ import numpy as np
 from numpy.typing import NDArray
 
 from madphy import __version__
+from madphy.cfd.su2 import axis_wall_mesh, read_csv_columns, write_config, write_mesh
 from madphy.core.constants import R_universal
 from madphy.core.design import Design
 from madphy.core.errors import MadPhyError
 from madphy.core.provenance import Value
 from madphy.core.units import Q_
-from madphy.export.su2 import axis_wall_mesh, read_csv_columns, write_config, write_mesh
 from rocket_engine.gasdyn.isentropic import pressure_ratio, temperature_ratio
 from rocket_engine.gasdyn.nozzle_ideal import characteristic_velocity_ideal
 from rocket_engine.geometry.layout import bell_wall

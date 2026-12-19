@@ -13,7 +13,7 @@ from typer.testing import CliRunner
 from madphy.cli import app
 from madphy.core.errors import MadPhyError
 from madphy.core.run import run_design
-from madphy.hardware import TestRecord, compare_test
+from madphy.validation.hardware import TestRecord, compare_test
 
 FIXTURES = Path(__file__).resolve().parents[2] / "fixtures"
 

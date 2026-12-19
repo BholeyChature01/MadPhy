@@ -11,7 +11,7 @@ The run must reproduce (`madphy verify`), the record's `design_run` must name th
 the result goes to `runs/<run_dir>/hardware/<test_id>/` (record copy, `comparison.json`,
 `comparison.md`). A test already compared is not overwritten: records are kept as written.
 
-## Schema (version 1, `madphy.hardware.TestRecord`)
+## Schema (version 1, `madphy.validation.hardware.TestRecord`)
 
 | Field | Meaning |
 |---|---|

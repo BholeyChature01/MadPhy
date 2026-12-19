@@ -18,7 +18,7 @@ from madphy.core.errors import MadPhyError
 from madphy.core.plugin import plugins as registered_plugins
 from madphy.core.run import run_design, verify_run
 from madphy.core.verification import VerificationReport
-from madphy.review import write_review_package
+from madphy.report.review_package import write_review_package
 
 EXIT_CHECKS_FAILED = 1
 EXIT_INPUT_ERROR = 2
@@ -206,7 +206,7 @@ def hardware_compare(
     from pydantic import ValidationError
 
     from madphy.core.spec import format_validation_error
-    from madphy.hardware import compare_test
+    from madphy.validation.hardware import compare_test
 
     try:
         res = compare_test(run_dir, record)

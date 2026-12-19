@@ -24,7 +24,7 @@ from rocket_engine.structure import (
     material_model,
     material_models,
 )
-from rocket_engine.verify import checks
+from rocket_engine.verify import structure as structure_checks
 
 ROOT = Path(__file__).resolve().parents[3]
 EXAMPLES = ROOT / "examples"
@@ -257,7 +257,7 @@ def test_temperature_outside_the_table_fails(monkeypatch: pytest.MonkeyPatch) ->
 
     material_model.cache_clear()
     monkeypatch.setattr(material_models, "load_material", short)
-    monkeypatch.setattr(checks, "load_material", short)
+    monkeypatch.setattr(structure_checks, "load_material", short)
     try:
         d = _grcop_design()
         assert isinstance(d.card["structure"], NotComputed)

@@ -34,7 +34,7 @@ from rocket_engine.spec import BellNozzle, ExitPressure, RocketEngineSpec
 from rocket_engine.structure import MODELS as STRUCTURE_MODELS
 from rocket_engine.structure import design_structure
 from rocket_engine.thermochem import cea_rocket as cr
-from rocket_engine.verify.checks import rocket_checks
+from rocket_engine.verify import rocket_checks
 
 __all__ = ["PLUGIN", "RocketEnginePlugin"]
 

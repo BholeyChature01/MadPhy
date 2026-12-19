@@ -7,6 +7,8 @@ Exit codes: 0 success; 1 design checks failed (the run directory is still writte
 
 from __future__ import annotations
 
+from collections.abc import Iterator
+from contextlib import contextmanager
 from pathlib import Path
 from typing import Annotated
 
@@ -41,6 +43,15 @@ def _fail(message: str, code: int) -> typer.Exit:
     return typer.Exit(code=code)
 
 
+@contextmanager
+def _input_errors() -> Iterator[None]:
+    """Report a MadPhy error as an input error (exit code 2) instead of a traceback."""
+    try:
+        yield
+    except MadPhyError as exc:
+        raise _fail(f"error: {exc}", EXIT_INPUT_ERROR) from exc
+
+
 def _summarize(report: VerificationReport) -> None:
     failures = report.failures()
     verdict = "PASSED" if report.passed else f"FAILED ({len(failures)} failing)"
@@ -59,10 +70,8 @@ def design(
     ] = Path("runs"),
 ) -> None:
     """Design from a spec, run all checks, and write a run directory."""
-    try:
+    with _input_errors():
         result = run_design(spec, runs_dir)
-    except MadPhyError as exc:
-        raise _fail(f"error: {exc}", EXIT_INPUT_ERROR) from exc
     typer.echo(f"Run written to {result.run_dir}")
     flags = result.design.all_flags()
     if flags:
@@ -75,10 +84,8 @@ def design(
 @app.command()
 def verify(run_dir: Annotated[Path, typer.Argument(help="A run directory.")]) -> None:
     """Re-run a stored design and confirm it reproduces byte for byte."""
-    try:
+    with _input_errors():
         result = verify_run(run_dir)
-    except MadPhyError as exc:
-        raise _fail(f"error: {exc}", EXIT_INPUT_ERROR) from exc
     if not result.reproducible:
         typer.echo("NOT reproducible:")
         for d in result.differences:
@@ -93,10 +100,8 @@ def verify(run_dir: Annotated[Path, typer.Argument(help="A run directory.")]) ->
 @app.command("review-package")
 def review_package(run_dir: Annotated[Path, typer.Argument(help="A run directory.")]) -> None:
     """Gather a run's card, checks, report and STEP/STL plus REVIEW.md for a printability review."""
-    try:
+    with _input_errors():
         out = write_review_package(run_dir)
-    except MadPhyError as exc:
-        raise _fail(f"error: {exc}", EXIT_INPUT_ERROR) from exc
     typer.echo(f"Review package written to {out} (start with REVIEW.md)")
 
 
@@ -116,7 +121,7 @@ def cfd_export(
     from madphy.core.plugin import get_plugin
     from madphy.core.run import load_run_design
 
-    try:
+    with _input_errors():
         design, report = load_run_design(run_dir)
         exporter = getattr(get_plugin(design.plugin), "cfd_export", None)
         if exporter is None:
@@ -130,8 +135,6 @@ def cfd_export(
             iterations=iterations,
             source=run_dir.name,
         )
-    except MadPhyError as exc:
-        raise _fail(f"error: {exc}", EXIT_INPUT_ERROR) from exc
     failed = [r.check_id for r in report.failures()]
     if failed:
         typer.echo(f"WARNING: the design failed checks ({', '.join(failed)}); case written anyway")
@@ -151,7 +154,7 @@ def cfd_run(
     """Export the CFD case at a mesh level, run SU2 on it and compare (as the GUI button)."""
     from madphy import cfd
 
-    try:
+    with _input_errors():
         res = cfd.run_cfd(
             run_dir,
             level=level,
@@ -160,8 +163,6 @@ def cfd_run(
             iterations=iterations,
             tolerance_pct=tolerance,
         )
-    except MadPhyError as exc:
-        raise _fail(f"error: {exc}", EXIT_INPUT_ERROR) from exc
     typer.echo((res.case_dir / "comparison.md").read_text(encoding="utf-8"))
     if res.comparison.passed is False:
         raise typer.Exit(code=EXIT_CHECKS_FAILED)
@@ -180,7 +181,7 @@ def cfd_compare(
 
     from madphy.core.plugin import get_plugin
 
-    try:
+    with _input_errors():
         pfile = case_dir / "predictions.json"
         if not pfile.is_file():
             raise MadPhyError(f"{case_dir} is not a MadPhy CFD case (missing predictions.json)")
@@ -189,8 +190,6 @@ def cfd_compare(
         if comparer is None:
             raise MadPhyError(f"plugin {name!r} has no CFD comparison")
         res = comparer(case_dir, surface_csv, tolerance_pct=tolerance)
-    except MadPhyError as exc:
-        raise _fail(f"error: {exc}", EXIT_INPUT_ERROR) from exc
     typer.echo((case_dir / "comparison.md").read_text(encoding="utf-8"))
     if res.passed is False:
         raise typer.Exit(code=EXIT_CHECKS_FAILED)
@@ -222,10 +221,8 @@ def hardware_compare(
 @app.command("plugins")
 def list_plugins() -> None:
     """List domain plugins and their models (fidelity and citations)."""
-    try:
+    with _input_errors():
         found = registered_plugins()
-    except MadPhyError as exc:
-        raise _fail(f"error: {exc}", EXIT_INPUT_ERROR) from exc
     if not found:
         typer.echo("No domain plugins registered.")
         return
@@ -248,10 +245,8 @@ def app_window(
     """Open the desktop app: control panel, spec, edit, calculations, checks, 3D, CFD, AI."""
     from madphy.app.window import main
 
-    try:
+    with _input_errors():
         main(spec, runs_dir, browser=browser)
-    except MadPhyError as exc:
-        raise _fail(f"error: {exc}", EXIT_INPUT_ERROR) from exc
 
 
 @geometry_app.command("build")

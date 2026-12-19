@@ -7,7 +7,7 @@
 
 CLAUDE.md §7.2: equilibrium and frozen rocket performance (Tc, γ, molar mass, c\*, Isp) must
 come from NASA CEA, never hardcoded, cross-checked with Cantera where species data allow.
-MadPhy is Apache-2.0 (ADR-0001), so every dependency's license must be compatible (§13).
+MadPhy is MIT-licensed (ADR-0001; Apache-2.0 when this ADR was written), so every dependency's license must be compatible (§13).
 
 | Option | License | Notes |
 |---|---|---|

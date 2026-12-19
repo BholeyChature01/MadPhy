@@ -72,4 +72,4 @@ tools/                 PicoGK helper (C#), ADR-0003 kernel prototype
 
 ## License
 
-Apache-2.0
+MIT (see `LICENSE`)

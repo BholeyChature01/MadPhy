@@ -7,7 +7,7 @@ name = "madphy"
 version = "0.1.0"
 description = "Open-source computational engineering framework for physics-consistent, manufacturable hardware design"
 readme = "README.md"
-license = { text = "Apache-2.0" }
+license = { text = "MIT" }
 requires-python = ">=3.12"
 dependencies = [
     "cea>=3.3.4,<4",
